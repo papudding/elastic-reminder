@@ -5,6 +5,7 @@ import { useContainer } from '../app/ContainerContext';
 import { localDate } from '../app/format';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TodayCard } from '../components/TodayCard';
 
 export function TodayPage() {
@@ -21,6 +22,7 @@ export function TodayPage() {
   const [busyEnd, setBusyEnd] = useState('10:00');
   const [busyLabel, setBusyLabel] = useState('');
   const [drawNotice, setDrawNotice] = useState<string | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
 
   const load = useCallback(async () => {
     await container.schedule.recommendSlots(date);
@@ -85,7 +87,7 @@ export function TodayPage() {
     <section className="page">
       <div className="page-head">
         <h2 className="page-title">今日 · {date}</h2>
-        <button type="button" className="btn" onClick={() => void run(() => container.dailyFlow.closeDay(date))}>
+        <button type="button" className="btn" onClick={() => setConfirmClose(true)}>
           今日完成
         </button>
       </div>
@@ -169,6 +171,18 @@ export function TodayPage() {
         {!hasFlexible && <span className="muted">今天还没有弹性任务</span>}
       </div>
       {drawNotice !== null && <p className="notice">{drawNotice}</p>}
+
+      <ConfirmDialog
+        open={confirmClose}
+        title="今日完成？"
+        message="没做完的任务会带着进度回到任务库，今日列表会清空。"
+        confirmLabel="确认收工"
+        onConfirm={() => {
+          setConfirmClose(false);
+          void run(() => container.dailyFlow.closeDay(date));
+        }}
+        onCancel={() => setConfirmClose(false)}
+      />
 
       {replaceTarget !== null && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="换一条">
