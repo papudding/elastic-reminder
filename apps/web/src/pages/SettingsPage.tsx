@@ -76,6 +76,39 @@ export function SettingsPage() {
         />
       </label>
 
+      <h3 className="section-title">标签比例</h3>
+      <p className="muted">抽取时按日类型分配工作 / 个人任务的名额，剩余名额给其他任务。</p>
+
+      <label className="field">
+        <span>上班日工作类占比（%）</span>
+        <input
+          className="input"
+          type="number"
+          min={0}
+          max={100}
+          value={Math.round(settings.workdayTagRatio.work * 100)}
+          onChange={(event) => {
+            const work = Number(event.target.value) / 100;
+            void save({ workdayTagRatio: { work, personal: 1 - work } });
+          }}
+        />
+      </label>
+
+      <label className="field">
+        <span>周末工作类占比（%）</span>
+        <input
+          className="input"
+          type="number"
+          min={0}
+          max={100}
+          value={Math.round(settings.weekendTagRatio.work * 100)}
+          onChange={(event) => {
+            const work = Number(event.target.value) / 100;
+            void save({ weekendTagRatio: { work, personal: 1 - work } });
+          }}
+        />
+      </label>
+
       {error !== null && <p className="notice notice-error">{error}</p>}
       {saved && error === null && <p className="notice">已保存</p>}
 

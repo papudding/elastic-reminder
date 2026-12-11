@@ -20,6 +20,7 @@ export function TodayPage() {
   const [busyStart, setBusyStart] = useState('09:00');
   const [busyEnd, setBusyEnd] = useState('10:00');
   const [busyLabel, setBusyLabel] = useState('');
+  const [drawNotice, setDrawNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [todayItems, dayContext, allTasks] = await Promise.all([
@@ -121,12 +122,18 @@ export function TodayPage() {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => void run(() => container.draw.draw(date))}
+          onClick={() =>
+            void run(async () => {
+              const result = await container.draw.draw(date);
+              setDrawNotice(result.reasons[date] ?? null);
+            })
+          }
         >
           去库里抽新的
         </button>
         {!hasFlexible && <span className="muted">今天还没有弹性任务</span>}
       </div>
+      {drawNotice !== null && <p className="notice">{drawNotice}</p>}
 
       {replaceTarget !== null && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="换一条">
