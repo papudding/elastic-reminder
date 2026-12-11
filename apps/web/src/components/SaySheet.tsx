@@ -167,10 +167,12 @@ export function SaySheet({ open, onClose }: SaySheetProps) {
           onChange={(event) => setText(event.target.value)}
         />
 
-        {speechSupported && (
+        {speechSupported ? (
           <button type="button" className="btn" onClick={startVoice}>
             {listening ? '正在听…' : '语音输入'}
           </button>
+        ) : (
+          <p className="muted">当前浏览器不支持语音输入，可直接打字</p>
         )}
 
         {error !== null && <p className="notice notice-error">{error}</p>}
