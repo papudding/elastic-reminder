@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Cycle, DayContext, DayType, DrawCandidate, Task, TodayItem } from '@elastic-reminder/domain';
 import { isRoutineActive, toUserMessage } from '@elastic-reminder/domain';
+import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
 import { useContainer } from '../app/ContainerContext';
 import { localDate } from '../app/format';
 import { useRefresh } from '../app/RefreshContext';
@@ -24,6 +25,7 @@ export function TodayPage() {
   const [drawNotice, setDrawNotice] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [slotSelection, setSlotSelection] = useState<Set<string> | null>(null);
 
   const load = useCallback(async () => {
     await container.schedule.recommendSlots(date);
@@ -106,6 +108,54 @@ export function TodayPage() {
               {type === 'workday' ? '上班日' : '周末'}
             </button>
           ))}
+        </div>
+      )}
+
+      {context !== null && (
+        <div className="row">
+          <span className="muted">今天哪几个时段有空</span>
+          {slotChoices(context.busyBlocks).map((choice) => {
+            const selected = slotSelection === null ? !choice.occupied : slotSelection.has(choice.key);
+            return (
+              <button
+                key={choice.key}
+                type="button"
+                className={selected ? 'chip chip-on' : 'chip'}
+                disabled={choice.occupied}
+                onClick={() =>
+                  setSlotSelection((current) => {
+                    const next = new Set(current ?? slotChoices(context.busyBlocks).filter((item) => !item.occupied).map((item) => item.key));
+                    if (next.has(choice.key)) {
+                      next.delete(choice.key);
+                    } else {
+                      next.add(choice.key);
+                    }
+                    return next;
+                  })
+                }
+              >
+                {choice.label}
+                {choice.occupied ? '（已占用）' : ''}
+              </button>
+            );
+          })}
+          {slotSelection !== null && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                void run(async () => {
+                  const choices = slotChoices(context.busyBlocks);
+                  for (const block of unselectedToBusyBlocks(choices, slotSelection)) {
+                    await container.dayContext.addBusyBlock(date, block);
+                  }
+                  setSlotSelection(null);
+                })
+              }
+            >
+              按勾选抽取
+            </button>
+          )}
         </div>
       )}
 
