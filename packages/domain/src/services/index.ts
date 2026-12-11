@@ -7,6 +7,7 @@ export * from './settingsService.js';
 export * from './dailyFlowService.js';
 export * from './statsService.js';
 export * from './exportService.js';
+export * from './importService.js';
 export * from './scheduleService.js';
 export * from './staleGovernanceService.js';
 export * from './reviewNodeService.js';

@@ -3,6 +3,7 @@ import {
   DayContextService,
   DrawService,
   ExportService,
+  ImportService,
   ReviewNodeService,
   RoutineService,
   ScheduleService,
@@ -45,6 +46,7 @@ export function createHarness(randomValues: number[] = [0], advisor?: AiAdvisor)
   const stale = new StaleGovernanceService({ tasks, settings, clock });
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
   const exportService = new ExportService({ tasks, dayPlans, clock });
+  const importService = new ImportService({ tasks, dayPlans });
   const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
 
   return {
@@ -67,6 +69,7 @@ export function createHarness(randomValues: number[] = [0], advisor?: AiAdvisor)
     stale,
     stats,
     exportService,
+    importService,
     schedule,
   };
 }

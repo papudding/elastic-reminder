@@ -6,6 +6,7 @@ import { advisorRouter } from './routes/advisor.js';
 import { dayContextRouter } from './routes/dayContext.js';
 import { drawRouter } from './routes/draw.js';
 import { exportRouter } from './routes/export.js';
+import { importRouter } from './routes/import.js';
 import { healthRouter } from './routes/health.js';
 import { reviewRouter } from './routes/review.js';
 import { routinesRouter } from './routes/routines.js';
@@ -32,6 +33,7 @@ export function createApp(container: ServerContainer, options: { token?: string 
   app.use('/api/stale', staleRouter(container));
   app.use('/api/stats', statsRouter(container));
   app.use('/api/export', exportRouter(container));
+  app.use('/api/import', importRouter(container));
   app.use('/api/schedule', scheduleRouter(container));
   app.use('/api/advisor', advisorRouter(container));
 
