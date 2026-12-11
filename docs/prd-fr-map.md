@@ -66,7 +66,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-60～FR-62 | P1 | `domain/src/services/staleGovernanceService.ts`、`settings.staleRemindDays`、任务库滞留筛选与扫库排序、`GET /api/stale/remind`、`GET /api/stale/sweep` | 已实现 |
-| FR-63 | P2 | `staleGovernanceService.freezeStale`、`task.status = frozen` | 占位 |
+| FR-63 | P2 | `staleGovernanceService.freezeStale / unfreeze`、`task.status = frozen`、任务库冷冻区与一键冷冻 | 已实现（手动触发，不自动冷冻） |
 
 ## 4.8 AI 能力
 
@@ -82,7 +82,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-80 | P1 | `domain/src/services/statsService.ts`、`GET /api/stats/weekly`、Web 统计页 | 已实现 |
-| FR-81 | P2 | `statsService.poolHealth` | 占位 |
+| FR-81 | P2 | `statsService.poolHealth`、`GET /api/stats/health`、统计页库健康度卡片 | 已实现 |
 
 ## 4.10 手机端交互
 
@@ -111,7 +111,7 @@
 | --- | --- | --- |
 | NFR-01 轻量 | PWA 首屏即今日列表 | 已实现，未做量化测量 |
 | NFR-02 随手可用 | 悬浮快加、卡片内直接操作 | 已实现，未做量化测量 |
-| NFR-03 离线可用 | IndexedDB 本地仓储、PWA service worker | 已实现，未做断网实测 |
+| NFR-03 离线可用 | IndexedDB 本地仓储、PWA service worker | 已实现（生产构建断网重载与应用内读写已实测） |
 | NFR-04 防误触 | `ConfirmDialog` 二次确认、进度 ±10 可撤销 | 已实现 |
 | NFR-05 通知克制 | `settings.notificationsEnabled`、节点勾选 | 已实现 |
 | NFR-06 数据可携 | `domain/src/services/exportService.ts`、`GET /api/export`、设置页「导出数据」 | 已实现 |
