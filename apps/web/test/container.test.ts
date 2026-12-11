@@ -337,3 +337,33 @@ describe('导出与导入覆盖设置与日上下文', () => {
     expect((await container.dayContext.getContext('2026-12-23')).busyBlocks[0]?.label).toBe('晨会');
   });
 });
+
+describe('AI 抽取不卡住界面队列', () => {
+  it('模型还没返回时，其他操作照常完成', async () => {
+    const container = await createContainer();
+    await container.settings.updateSettings({ drawEngine: 'ai' });
+    await container.taskPool.createTask({ title: '慢 AI 任务', kind: 'flexible', weight: 'light' });
+
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      await gate;
+      return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
+    }) as typeof fetch;
+
+    try {
+      const drawing = container.draw.draw('2026-12-24');
+      const pool = await container.taskPool.listPool();
+
+      expect(pool.map((task) => task.title)).toContain('慢 AI 任务');
+      release?.();
+      const result = await drawing;
+      expect(result.entries.length).toBeGreaterThan(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

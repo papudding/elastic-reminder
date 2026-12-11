@@ -1,4 +1,8 @@
 import {
+  type AiAdvisor,
+  type DrawOptions,
+  type DrawResult,
+  type DrawSuggestion,
   DailyFlowService,
   DayContextService,
   DrawService,
@@ -41,8 +45,8 @@ function createSerializer() {
     tail = result.catch(() => undefined);
     return result;
   };
-  return function serialize<T extends object>(service: T): T {
-    return new Proxy(service, {
+  const serialize = <T extends object>(service: T): T =>
+    new Proxy(service, {
       get(target, prop, receiver) {
         const value: unknown = Reflect.get(target, prop, receiver);
         if (typeof value !== 'function') {
@@ -52,7 +56,39 @@ function createSerializer() {
           enqueue(() => (value as (...params: unknown[]) => Promise<unknown>).apply(target, args));
       },
     });
-  };
+  return { serialize, enqueue };
+}
+
+/**
+ * AI 问模型最长 15 秒，放在串行队列里会把界面其他操作一起卡住。
+ * 这里在队列外读输入、问模型，只把落库那一步排进队列；建议仍由 DrawService 按候选校验。
+ */
+function createDrawFacade(
+  raw: DrawService,
+  serialized: DrawService,
+  advisor: AiAdvisor,
+  enqueue: <R>(run: () => Promise<R>) => Promise<R>,
+): DrawService {
+  return new Proxy(serialized, {
+    get(target, prop, receiver) {
+      if (prop !== 'draw') {
+        return Reflect.get(target, prop, receiver);
+      }
+      return async (date: string, options?: DrawOptions): Promise<DrawResult> => {
+        const input = await raw.prepareAiInput(date);
+        if (input.settings.drawEngine !== 'ai' || input.candidates.length === 0) {
+          return enqueue(() => raw.draw(date, options));
+        }
+        let suggestions: DrawSuggestion[] = [];
+        try {
+          suggestions = await advisor.recommendDraw(input);
+        } catch {
+          // 问模型失败就传空建议，由 DrawService 退回规则，不再二次调用。
+        }
+        return enqueue(() => raw.draw(date, { ...options, suggestions }));
+      };
+    },
+  });
 }
 
 function createIdGenerator(): IdGenerator {
@@ -123,11 +159,11 @@ export async function createContainer(): Promise<AppContainer> {
   const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
   const naturalLanguage = new NaturalLanguageService({ taskPool, advisor });
 
-  const serialize = createSerializer();
+  const { serialize, enqueue } = createSerializer();
   return {
     taskPool: serialize(taskPool),
     today: serialize(today),
-    draw: serialize(draw),
+    draw: createDrawFacade(draw, serialize(draw), advisor, enqueue),
     routines: serialize(routines),
     dayContext: serialize(dayContext),
     settings: serialize(settingsService),
