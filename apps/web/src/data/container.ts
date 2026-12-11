@@ -22,6 +22,7 @@ import {
   IndexedDbSettingsRepository,
   IndexedDbTaskRepository,
 } from './indexedDb/repositories';
+import { HttpAdvisor } from './httpAdvisor';
 import { createBrowserNotifier } from './notifier';
 
 const systemClock: Clock = { now: () => new Date() };
@@ -88,7 +89,16 @@ export async function createContainer(): Promise<AppContainer> {
 
   const taskPool = new TaskPoolService({ tasks, clock, ids });
   const today = new TodayService({ dayPlans, tasks, clock, ids });
-  const draw = new DrawService({ tasks, dayPlans, dayContexts, settings, clock, ids, random: systemRandom });
+  const draw = new DrawService({
+    tasks,
+    dayPlans,
+    dayContexts,
+    settings,
+    clock,
+    ids,
+    random: systemRandom,
+    advisor: new HttpAdvisor(),
+  });
   const routines = new RoutineService({ taskPool, tasks, dayPlans, dayContexts, clock, ids });
   const dailyFlow = new DailyFlowService({ today, draw, routines });
   const dayContext = new DayContextService({ dayContexts, ids });

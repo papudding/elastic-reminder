@@ -158,8 +158,51 @@ describe('数据导出', () => {
   });
 });
 
-describe('本地读取兼容性', () => {
-  it('旧记录缺 aiReason 等后加字段时读回默认值', async () => {
+describe('AI 引擎接线', () => {
+  it('AI 服务不可用时退回规则抽取并说明原因', async () => {
+    const container = await createContainer();
+    await container.settings.updateSettings({ drawEngine: 'ai' });
+    await container.taskPool.createTask({ title: '退回规则的任务', kind: 'flexible', weight: 'light' });
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      throw new Error('offline');
+    }) as typeof fetch;
+    try {
+      const result = await container.draw.draw('2026-12-19');
+
+      expect(result.entries.length).toBeGreaterThan(0);
+      expect(result.reasons.fallback).toBe('AI 推荐不可用，已按基础规则抽取');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('AI 建议可用时落库并带上理由', async () => {
+    const container = await createContainer();
+    await container.settings.updateSettings({ drawEngine: 'ai' });
+    const task = await container.taskPool.createTask({ title: 'AI 选中的任务', kind: 'flexible', weight: 'light' });
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          suggestions: [{ taskId: task.id, reason: '上午精力最好', recommendedSlot: null }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )) as typeof fetch;
+    try {
+      const result = await container.draw.draw('2026-12-20');
+
+      expect(result.entries.map((entry) => entry.taskId)).toContain(task.id);
+      expect(result.entries[0]?.aiReason).toBe('上午精力最好');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe('本地读取兼容性', () => {  it('旧记录缺 aiReason 等后加字段时读回默认值', async () => {
     const container = await createContainer();
     const task = await container.taskPool.createTask({ title: '老条目任务', kind: 'flexible', weight: 'light' });
     const db = await openLocalDatabase();

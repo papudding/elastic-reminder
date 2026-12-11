@@ -162,7 +162,7 @@ export function TodayPage() {
           onClick={() =>
             void run(async () => {
               const result = await container.draw.draw(date);
-              setDrawNotice(result.reasons[date] ?? null);
+              setDrawNotice(result.reasons[date] ?? result.reasons.fallback ?? null);
             })
           }
         >

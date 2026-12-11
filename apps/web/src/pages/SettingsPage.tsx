@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { DrawGranularity, Settings } from '@elastic-reminder/domain';
+import type { DrawEngine, DrawGranularity, Settings } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
+import { readAiConfig, writeAiConfig } from '../app/aiConfig';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { localDate } from '../app/format';
@@ -22,6 +23,8 @@ export function SettingsPage() {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
   );
+  const [apiBase, setApiBase] = useState(() => readAiConfig().apiBase);
+  const [token, setToken] = useState(() => readAiConfig().token);
 
   const load = useCallback(async () => {
     setSettings(await container.settings.getSettings());
@@ -182,6 +185,46 @@ export function SettingsPage() {
           启用浏览器通知
         </button>
       )}
+
+      <h3 className="section-title">AI 抽取（FR-17 / FR-70）</h3>
+      <p className="muted">
+        开启后，候选任务的标题、标签、预估耗时与进度会发给你配置的服务端，由 DeepSeek 给出推荐；
+        任务数据仍只存在本机浏览器里。AI 不可用或离线时自动退回基础规则。
+      </p>
+
+      <label className="field">
+        <span>抽取引擎</span>
+        <select
+          className="input"
+          value={settings.drawEngine}
+          onChange={(event) => void save({ drawEngine: event.target.value as DrawEngine })}
+        >
+          <option value="rule">基础规则</option>
+          <option value="ai">AI 推荐</option>
+        </select>
+      </label>
+
+      <label className="field">
+        <span>接口地址（留空表示与页面同源）</span>
+        <input
+          className="input"
+          value={apiBase}
+          placeholder="例如 http://192.0.2.10:8787"
+          onChange={(event) => setApiBase(event.target.value)}
+          onBlur={() => writeAiConfig({ apiBase })}
+        />
+      </label>
+
+      <label className="field">
+        <span>接口 token（服务端配了才需要）</span>
+        <input
+          className="input"
+          type="password"
+          value={token}
+          onChange={(event) => setToken(event.target.value)}
+          onBlur={() => writeAiConfig({ token })}
+        />
+      </label>
 
       <h3 className="section-title">数据导出</h3>
       <p className="muted">把全部任务（含子任务与进度）和每日计划导出成 JSON 文件，数据不锁在本机。</p>
