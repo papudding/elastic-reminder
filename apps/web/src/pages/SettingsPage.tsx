@@ -3,6 +3,7 @@ import type { DrawGranularity, Settings } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
+import { localDate } from '../app/format';
 
 const REVIEW_NODE_OPTIONS = [
   { value: '09:00', label: '09:00 早间抽取' },
@@ -36,6 +37,22 @@ export function SettingsPage() {
       setError(null);
       setSaved(true);
       bump();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    }
+  }
+
+  async function downloadExport(): Promise<void> {
+    try {
+      const bundle = await container.exportService.exportAll();
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `elastic-reminder-${localDate()}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setError(null);
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
     }
@@ -165,6 +182,12 @@ export function SettingsPage() {
           启用浏览器通知
         </button>
       )}
+
+      <h3 className="section-title">数据导出</h3>
+      <p className="muted">把全部任务（含子任务与进度）和每日计划导出成 JSON 文件，数据不锁在本机。</p>
+      <button type="button" className="btn" onClick={() => void downloadExport()}>
+        导出数据
+      </button>
     </section>
   );
 }

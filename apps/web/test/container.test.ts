@@ -142,3 +142,17 @@ describe('并发写入', () => {
     expect(entryIds).toEqual(todayIds);
   });
 });
+
+describe('数据导出', () => {
+  it('导出包含全部任务与每日计划（NFR-06）', async () => {
+    const container = await createContainer();
+    const task = await container.taskPool.createTask({ title: '导出任务', kind: 'flexible', weight: 'light' });
+    await container.draw.drawSpecific('2026-12-17', task.id);
+
+    const bundle = await container.exportService.exportAll();
+
+    expect(bundle.version).toBe(1);
+    expect(bundle.tasks.some((item) => item.id === task.id)).toBe(true);
+    expect(bundle.dayPlans.some((plan) => plan.date === '2026-12-17')).toBe(true);
+  });
+});
