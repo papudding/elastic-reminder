@@ -45,7 +45,7 @@
 | FR-31 | P0 | `rules/drawCandidate.ts`（只抽 `kind = flexible`） | 已实现 |
 | FR-32 | P0 | `todayService.getToday`（固定项置顶、已完成不展示） | 已实现 |
 | FR-33 | P0 | `rules/cycle.isRoutineActive`、`routineService.materializeForDate` | 已实现 |
-| FR-34 | P1 | `dayContext.cycleOverride`、`rules/cycle.isRoutineActive` | 规则已实现，界面无入口 |
+| FR-34 | P1 | `dayContextService.setCycleOverride`、`todayService.skipEntry`、`routineService.demoteToFlexible`、今日页周期 chips 与固定项隐藏、固定项页降级 | 部分实现（跳过次数 PRD 未定口径，未建） |
 
 ## 4.5 日类型与忙碌时段
 
@@ -65,7 +65,7 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-60～FR-62 | P1 | `domain/src/services/staleGovernanceService.ts`、`settings.staleRemindDays` | 占位 |
+| FR-60～FR-62 | P1 | `domain/src/services/staleGovernanceService.ts`、`settings.staleRemindDays`、任务库滞留筛选与扫库排序、`GET /api/stale/remind`、`GET /api/stale/sweep` | 已实现 |
 | FR-63 | P2 | `staleGovernanceService.freezeStale`、`task.status = frozen` | 占位 |
 
 ## 4.8 AI 能力
