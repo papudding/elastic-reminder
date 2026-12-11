@@ -260,3 +260,28 @@ describe('冷冻区与库健康度（FR-63 / FR-81）', () => {
     expect(response.status).toBe(409);
   });
 });
+
+describe('固定项跳过次数（FR-34）', () => {
+  it('隐藏后可按区间查到次数', async () => {
+    const created = await post('/api/routines', { title: '跳过统计项', kind: 'routine', cycle: 'daily' });
+    const routine = (await created.json()) as { id: string };
+    await post('/api/routines/materialize', { date: DATE });
+    const today = await fetch(`${baseUrl}/api/today?date=${DATE}`);
+    const items = (await today.json()) as { entry: { id: string; source: string; taskId: string } }[];
+    const entry = items.find((item) => item.entry.taskId === routine.id);
+    if (entry === undefined) {
+      throw new Error('固定项未投放');
+    }
+    await post(`/api/today/entries/${entry.entry.id}/skip`, { date: DATE });
+
+    const response = await fetch(`${baseUrl}/api/routines/skips?from=${DATE}&to=${DATE}`);
+    expect(response.status).toBe(200);
+    const counts = (await response.json()) as { taskId: string; count: number }[];
+    expect(counts.find((item) => item.taskId === routine.id)).toEqual({ taskId: routine.id, count: 1 });
+  });
+
+  it('缺少日期参数返回 400', async () => {
+    const response = await fetch(`${baseUrl}/api/routines/skips`);
+    expect(response.status).toBe(400);
+  });
+});

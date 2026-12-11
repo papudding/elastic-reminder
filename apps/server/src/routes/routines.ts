@@ -5,6 +5,7 @@ import type { ServerContainer } from '../container.js';
 import { pathParam } from '../http.js';
 
 const materializeBodySchema = z.object({ date: localDateSchema });
+const skipsQuerySchema = z.object({ from: localDateSchema, to: localDateSchema });
 
 export function routinesRouter(container: ServerContainer): Router {
   const router = Router();
@@ -17,6 +18,11 @@ export function routinesRouter(container: ServerContainer): Router {
   router.post('/', async (req, res) => {
     const input = createTaskInputSchema.parse(req.body);
     res.status(201).json(await routines.createRoutine(input));
+  });
+
+  router.get('/skips', async (req, res) => {
+    const { from, to } = skipsQuerySchema.parse(req.query);
+    res.json(await routines.skipCounts(from, to));
   });
 
   router.post('/materialize', async (req, res) => {
