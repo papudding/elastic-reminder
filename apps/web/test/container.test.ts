@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import type { TodayEntry } from '@elastic-reminder/domain';
 import { createContainer } from '../src/data/container';
 import { openLocalDatabase } from '../src/data/indexedDb/database';
 
@@ -154,5 +155,29 @@ describe('数据导出', () => {
     expect(bundle.version).toBe(1);
     expect(bundle.tasks.some((item) => item.id === task.id)).toBe(true);
     expect(bundle.dayPlans.some((plan) => plan.date === '2026-12-17')).toBe(true);
+  });
+});
+
+describe('本地读取兼容性', () => {
+  it('旧记录缺 aiReason 等后加字段时读回默认值', async () => {
+    const container = await createContainer();
+    const task = await container.taskPool.createTask({ title: '老条目任务', kind: 'flexible', weight: 'light' });
+    const db = await openLocalDatabase();
+    // 故意写成缺字段的旧记录：库里的 TodayEntry 类型是全字段，这里按老版本数据结构断言。
+    await db.put('todayEntries', {
+      id: 'legacy-entry',
+      date: '2026-12-18',
+      taskId: task.id,
+      source: 'draw',
+      order: 0,
+      recommendedSlot: null,
+      completedAt: null,
+      createdAt: '2026-12-18T00:00:00.000Z',
+    } as unknown as TodayEntry);
+
+    const plan = await container.today.getToday('2026-12-18');
+
+    expect(plan[0]?.entry.aiReason).toBe('');
+    expect(plan[0]?.entry.slotIgnored).toBe(false);
   });
 });

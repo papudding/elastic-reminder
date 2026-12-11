@@ -1,5 +1,6 @@
 import {
   settingsSchema,
+  todayEntrySchema,
   type DayContext,
   type DayContextRepository,
   type DayPlan,
@@ -87,7 +88,14 @@ export class IndexedDbDayPlanRepository implements DayPlanRepository {
 
   async get(date: string): Promise<DayPlan> {
     const all = await this.db.getAll('todayEntries');
-    return { date, entries: all.filter((entry) => entry.date === date).sort(byOrder) };
+    // 旧记录可能缺后加的字段，读时按 schema 补默认值。
+    return {
+      date,
+      entries: all
+        .filter((entry) => entry.date === date)
+        .map((entry) => todayEntrySchema.parse(entry))
+        .sort(byOrder),
+    };
   }
 
   async save(plan: DayPlan): Promise<void> {
@@ -113,7 +121,7 @@ export class IndexedDbDayPlanRepository implements DayPlanRepository {
         continue;
       }
       const plan = plans.get(entry.date) ?? { date: entry.date, entries: [] };
-      plan.entries.push(entry);
+      plan.entries.push(todayEntrySchema.parse(entry));
       plans.set(entry.date, plan);
     }
     return [...plans.values()].map((plan) => ({ date: plan.date, entries: plan.entries.sort(byOrder) }));

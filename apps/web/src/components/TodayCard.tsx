@@ -63,6 +63,8 @@ export function TodayCard({
 
       <h3 className="card-title">{task.title}</h3>
 
+      {entry.aiReason !== '' && <p className="muted">AI：{entry.aiReason}</p>}
+
       {!isRoutine && (
         <div className="progress">
           <div className="progress-bar" style={{ width: `${task.progress}%` }} />
