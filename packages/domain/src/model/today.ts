@@ -1,0 +1,29 @@
+import { z } from 'zod';
+import { hhmmSchema, isoTimestampSchema, localDateSchema } from './common.js';
+
+export const todayEntrySourceSchema = z.enum(['routine', 'draw', 'manual']);
+export type TodayEntrySource = z.infer<typeof todayEntrySourceSchema>;
+
+export const timeSlotSchema = z.object({
+  start: hhmmSchema,
+  end: hhmmSchema,
+});
+export type TimeSlot = z.infer<typeof timeSlotSchema>;
+
+export const todayEntrySchema = z.object({
+  id: z.string().min(1),
+  date: localDateSchema,
+  taskId: z.string().min(1),
+  source: todayEntrySourceSchema,
+  order: z.number().int().min(0).default(0),
+  recommendedSlot: timeSlotSchema.nullable().default(null),
+  completedAt: isoTimestampSchema.nullable().default(null),
+  createdAt: isoTimestampSchema,
+});
+export type TodayEntry = z.infer<typeof todayEntrySchema>;
+
+export const dayPlanSchema = z.object({
+  date: localDateSchema,
+  entries: z.array(todayEntrySchema).default([]),
+});
+export type DayPlan = z.infer<typeof dayPlanSchema>;
