@@ -1,4 +1,5 @@
 import express, { type Express } from 'express';
+import { createAuthMiddleware } from './auth.js';
 import type { ServerContainer } from './container.js';
 import { errorHandler } from './http.js';
 import { advisorRouter } from './routes/advisor.js';
@@ -15,9 +16,10 @@ import { statsRouter } from './routes/stats.js';
 import { tasksRouter } from './routes/tasks.js';
 import { todayRouter } from './routes/today.js';
 
-export function createApp(container: ServerContainer): Express {
+export function createApp(container: ServerContainer, options: { token?: string | null } = {}): Express {
   const app = express();
   app.use(express.json());
+  app.use('/api', createAuthMiddleware(options.token ?? null));
 
   app.use('/api/health', healthRouter());
   app.use('/api/tasks', tasksRouter(container));

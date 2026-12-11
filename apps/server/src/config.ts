@@ -3,8 +3,12 @@ import { join } from 'node:path';
 
 const dataDir = process.env.ELASTIC_REMINDER_DATA_DIR ?? join(homedir(), '.elastic-reminder');
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+
 export const config = {
+  host: process.env.HOST ?? '127.0.0.1',
   port: Number(process.env.PORT ?? 8787),
+  token: process.env.ELASTIC_REMINDER_TOKEN ?? null,
   dataDir,
   dbPath: process.env.ELASTIC_REMINDER_DB ?? join(dataDir, 'elastic-reminder.db'),
   deepseek: {
@@ -13,3 +17,13 @@ export const config = {
     baseURL: process.env.DEEPSEEK_BASE_URL ?? null,
   },
 };
+
+/** 接口没有任何鉴权，对外监听等于把任务库开放给同网段设备。 */
+export function assertSafeExposure(host: string, token: string | null): void {
+  if (LOOPBACK_HOSTS.has(host) || token !== null) {
+    return;
+  }
+  throw new Error(
+    `监听 ${host} 会把接口暴露到网络上，请设置 ELASTIC_REMINDER_TOKEN 或把 HOST 改回 127.0.0.1`,
+  );
+}

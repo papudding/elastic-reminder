@@ -1,11 +1,13 @@
 import { createApp } from './app.js';
-import { config } from './config.js';
+import { assertSafeExposure, config } from './config.js';
 import { createContainer } from './container.js';
 
-const container = createContainer(config.dbPath);
-const app = createApp(container);
+assertSafeExposure(config.host, config.token);
 
-app.listen(config.port, () => {
-  console.log(`elastic-reminder server 已启动：http://localhost:${config.port}`);
+const container = createContainer(config.dbPath);
+const app = createApp(container, { token: config.token });
+
+app.listen(config.port, config.host, () => {
+  console.log(`elastic-reminder server 已启动：http://${config.host}:${config.port}`);
   console.log(`数据库：${config.dbPath}`);
 });
