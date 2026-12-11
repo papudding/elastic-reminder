@@ -14,6 +14,7 @@ interface TodayCardProps {
   onReplace: () => void;
   onProgress: (value: number) => void;
   onToggleSubtask: (subtaskId: string, done: boolean) => void;
+  onSkip: () => void;
 }
 
 /** FR-90 / FR-91：打开即可操作的单列卡片。 */
@@ -25,6 +26,7 @@ export function TodayCard({
   onReplace,
   onProgress,
   onToggleSubtask,
+  onSkip,
 }: TodayCardProps) {
   const { task, parent, stepIndex, entry } = item;
   const isRoutine = entry.source === 'routine';
@@ -69,9 +71,14 @@ export function TodayCard({
 
       <div className="card-actions">
         {isRoutine ? (
-          <button type="button" className="btn btn-primary" onClick={onComplete}>
-            打卡
-          </button>
+          <>
+            <button type="button" className="btn btn-primary" onClick={onComplete}>
+              打卡
+            </button>
+            <button type="button" className="btn" onClick={onSkip}>
+              今天隐藏
+            </button>
+          </>
         ) : (
           <>
             {subtasks.length === 0 && (

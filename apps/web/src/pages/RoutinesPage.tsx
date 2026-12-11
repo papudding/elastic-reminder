@@ -19,6 +19,7 @@ export function RoutinesPage() {
   const [title, setTitle] = useState('');
   const [cycle, setCycle] = useState<Cycle>('daily');
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
+  const [pendingDemote, setPendingDemote] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -83,12 +84,30 @@ export function RoutinesPage() {
           </div>
           <h3 className="card-title">{routine.title}</h3>
           <div className="card-actions">
+            <button type="button" className="btn" onClick={() => setPendingDemote(routine)}>
+              降级进弹性库
+            </button>
             <button type="button" className="btn btn-danger" onClick={() => setPendingDelete(routine)}>
               删除
             </button>
           </div>
         </article>
       ))}
+
+      <ConfirmDialog
+        open={pendingDemote !== null}
+        title="降级进弹性库"
+        message={`把「${pendingDemote?.title ?? ''}」降级为弹性任务？不再每天投放，改为参与抽取。`}
+        confirmLabel="降级"
+        onCancel={() => setPendingDemote(null)}
+        onConfirm={() => {
+          const target = pendingDemote;
+          setPendingDemote(null);
+          if (target !== null) {
+            void run(() => container.routines.demoteToFlexible(target.id));
+          }
+        }}
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}

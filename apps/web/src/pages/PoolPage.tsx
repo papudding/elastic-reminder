@@ -6,16 +6,17 @@ import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
 import { PoolTaskCard } from '../components/PoolTaskCard';
 
-type PoolFilter = 'all' | 'work' | 'personal' | 'light';
+type PoolFilter = 'all' | 'work' | 'personal' | 'light' | 'stale';
 
 const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'all', label: '全部' },
   { key: 'work', label: '工作' },
   { key: 'personal', label: '个人' },
   { key: 'light', label: '轻量' },
+  { key: 'stale', label: '滞留' },
 ];
 
-function matchesFilter(task: Task, filter: PoolFilter): boolean {
+function matchesFilter(task: Task, filter: PoolFilter, staleIds: Set<string>): boolean {
   if (filter === 'work') {
     return task.tags.includes('work');
   }
@@ -24,6 +25,9 @@ function matchesFilter(task: Task, filter: PoolFilter): boolean {
   }
   if (filter === 'light') {
     return task.weight === 'light';
+  }
+  if (filter === 'stale') {
+    return staleIds.has(task.id);
   }
   return true;
 }
@@ -35,12 +39,17 @@ export function PoolPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [children, setChildren] = useState<Record<string, Task[]>>({});
   const [filter, setFilter] = useState<PoolFilter>('all');
+  const [staleIds, setStaleIds] = useState<Set<string>>(new Set());
+  const [sweepSort, setSweepSort] = useState(false);
   const [title, setTitle] = useState('');
   const [weight, setWeight] = useState<TaskWeight>('medium');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const all = await container.taskPool.listPool();
+    const [all, remind] = await Promise.all([
+      container.taskPool.listPool(),
+      container.stale.listRemindCandidates(),
+    ]);
     setTasks(
       all.filter(
         (task) =>
@@ -50,6 +59,7 @@ export function PoolPage() {
       ),
     );
     setChildren(groupChildren(all));
+    setStaleIds(new Set(remind.map((task) => task.id)));
   }, [container]);
 
   useEffect(() => {
@@ -68,12 +78,24 @@ export function PoolPage() {
     }
   }
 
-  const visible = tasks.filter((task) => matchesFilter(task, filter));
+  const visible = tasks.filter((task) => matchesFilter(task, filter, staleIds));
+  if (sweepSort) {
+    visible.sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt));
+  }
 
   return (
     <section className="page">
       <h2 className="page-title">任务库</h2>
       <p className="page-description">弹性任务池：想做但不必今天做的事，抽取的唯一来源。</p>
+
+      {staleIds.size > 0 && filter !== 'stale' && (
+        <p className="notice">
+          {staleIds.size} 条任务超过一年没触动，这事儿还想去吗？
+          <button type="button" className="btn" onClick={() => setFilter('stale')}>
+            只看滞留
+          </button>
+        </p>
+      )}
 
       <div className="row">
         {FILTERS.map((item) => (
@@ -86,6 +108,13 @@ export function PoolPage() {
             {item.label}
           </button>
         ))}
+        <button
+          type="button"
+          className={sweepSort ? 'chip chip-on' : 'chip'}
+          onClick={() => setSweepSort((current) => !current)}
+        >
+          最久未触动在前
+        </button>
       </div>
 
       <div className="row">

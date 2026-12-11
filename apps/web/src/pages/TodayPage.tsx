@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { DayContext, DayType, DrawCandidate, Task, TodayItem } from '@elastic-reminder/domain';
-import { toUserMessage } from '@elastic-reminder/domain';
+import type { Cycle, DayContext, DayType, DrawCandidate, Task, TodayItem } from '@elastic-reminder/domain';
+import { isRoutineActive, toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { localDate } from '../app/format';
 import { useRefresh } from '../app/RefreshContext';
@@ -28,7 +28,13 @@ export function TodayPage() {
       container.dayContext.getContext(date),
       container.taskPool.listPool(),
     ]);
-    setItems(todayItems);
+    setItems(
+      todayItems.filter(
+        (item) =>
+          item.entry.source !== 'routine' ||
+          isRoutineActive(item.task.cycle ?? 'daily', date, dayContext),
+      ),
+    );
     setContext(dayContext);
     setChildren(groupChildren(allTasks));
   }, [container, date]);
@@ -99,6 +105,32 @@ export function TodayPage() {
         </div>
       )}
 
+      {context !== null && (
+        <div className="row">
+          <span className="muted">周期</span>
+          {([
+            { value: null, label: '跟随自然' },
+            { value: 'daily', label: '按每天' },
+            { value: 'weekday', label: '按工作日' },
+            { value: 'weekend', label: '按周末' },
+          ] as { value: Cycle | null; label: string }[]).map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              className={context.cycleOverride === option.value ? 'chip chip-on' : 'chip'}
+              onClick={() =>
+                void run(async () => {
+                  await container.dayContext.setCycleOverride(date, option.value);
+                  await container.routines.materializeForDate(date);
+                })
+              }
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error !== null && <p className="notice notice-error">{error}</p>}
 
       {items.length === 0 && <div className="empty-state">今天还没有任务，去库里抽一条</div>}
@@ -115,6 +147,7 @@ export function TodayPage() {
           onToggleSubtask={(subtaskId, done) =>
             void run(() => container.taskPool.toggleSubtask(subtaskId, done))
           }
+          onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
         />
       ))}
 

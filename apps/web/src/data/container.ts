@@ -5,6 +5,7 @@ import {
   ReviewNodeService,
   RoutineService,
   SettingsService,
+  StaleGovernanceService,
   TaskPoolService,
   TodayService,
   type Clock,
@@ -41,6 +42,7 @@ export interface AppContainer {
   settings: SettingsService;
   dailyFlow: DailyFlowService;
   reviewNode: ReviewNodeService;
+  stale: StaleGovernanceService;
 }
 
 /** FR-110 / NFR-03：单用户本地数据，离线可用，数据存在浏览器 IndexedDB 里。 */
@@ -74,5 +76,6 @@ export async function createContainer(): Promise<AppContainer> {
       settings,
       notifier: createBrowserNotifier(),
     }),
+    stale: new StaleGovernanceService({ tasks, settings, clock }),
   };
 }

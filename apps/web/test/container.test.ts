@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { createContainer } from '../src/data/container';
+import { openLocalDatabase } from '../src/data/indexedDb/database';
 
 describe('本地容器（IndexedDB）', () => {
   it('加任务 → 抽取 → 改进度 → 完成归档', async () => {
@@ -92,5 +93,20 @@ describe('本地容器（IndexedDB）', () => {
     expect(result.recycled.map((item) => item.id)).toContain(task.id);
     expect(result.drawn).toHaveLength(0);
     expect((await container.taskPool.getTask(task.id)).status).toBe('pool');
+  });
+
+  it('滞留提醒按最后触动时间识别（FR-61）', async () => {
+    const container = await createContainer();
+    const task = await container.taskPool.createTask({ title: '老任务', kind: 'flexible' });
+    const db = await openLocalDatabase();
+    const stored = await db.get('tasks', task.id);
+    if (stored === undefined) {
+      throw new Error('任务未写入');
+    }
+    await db.put('tasks', { ...stored, lastTouchedAt: '2020-01-01T00:00:00.000Z' });
+
+    const candidates = await container.stale.listRemindCandidates();
+
+    expect(candidates.map((item) => item.id)).toContain(task.id);
   });
 });

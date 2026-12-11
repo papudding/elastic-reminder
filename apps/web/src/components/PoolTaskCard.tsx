@@ -63,6 +63,7 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
             #{tag === 'work' ? '工作' : tag === 'personal' ? '个人' : tag}
           </span>
         ))}
+        <span className="muted">触动于 {task.lastTouchedAt.slice(0, 10)}</span>
       </div>
 
       {editing ? (
