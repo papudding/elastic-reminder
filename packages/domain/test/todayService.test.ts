@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import { ConflictError } from '../src/index.js';
+import { createHarness } from './harness.js';
+
+const DATE = '2026-12-11';
+
+describe('getToday', () => {
+  it('固定项置顶，已完成的条目不再展示', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({
+      title: '背单词',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    const flexible = await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    await harness.routines.materializeForDate(DATE);
+    const drawn = await harness.draw.draw(DATE);
+
+    const before = await harness.today.getToday(DATE);
+    expect(before.map((item) => item.entry.source)).toEqual(['routine', 'draw']);
+
+    await harness.today.completeEntry(DATE, before[0]?.entry.id ?? '');
+    const after = await harness.today.getToday(DATE);
+
+    expect(after).toHaveLength(1);
+    expect(after[0]?.task.id).toBe(flexible.id);
+    expect(drawn.entries).toHaveLength(1);
+    expect(routine.status).toBe('pool');
+  });
+});
+
+describe('completeEntry', () => {
+  it('进度未满不能完成', async () => {
+    const harness = createHarness();
+    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE);
+
+    await expect(harness.today.completeEntry(DATE, drawn.entries[0]?.id ?? '')).rejects.toThrow(ConflictError);
+  });
+
+  it('进度做满后完成并归档，不再出现在今日列表', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE);
+    await harness.taskPool.setProgress(task.id, 100);
+
+    await harness.today.completeEntry(DATE, drawn.entries[0]?.id ?? '');
+
+    expect((await harness.tasks.get(task.id))?.status).toBe('archived');
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+  });
+
+  it('固定项勾完即消失，任务本身保持可再次投放', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({
+      title: '背单词',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    const plan = await harness.routines.materializeForDate(DATE);
+
+    await harness.today.completeEntry(DATE, plan.entries[0]?.id ?? '');
+
+    expect((await harness.tasks.get(routine.id))?.status).toBe('pool');
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+  });
+});
+
+describe('recycleUnfinished', () => {
+  it('未完成的带进度回库，已完成的条目保留', async () => {
+    const harness = createHarness();
+    const first = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
+    const second = await harness.taskPool.createTask({ title: '整理房间', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE, { count: 2 });
+    await harness.taskPool.setProgress(first.id, 40);
+    await harness.taskPool.setProgress(second.id, 100);
+    const secondEntry = drawn.entries.find((entry) => entry.taskId === second.id);
+    await harness.today.completeEntry(DATE, secondEntry?.id ?? '');
+
+    const recycled = await harness.today.recycleUnfinished(DATE);
+
+    expect(recycled.map((task) => task.id)).toEqual([first.id]);
+    expect(recycled[0]?.status).toBe('pool');
+    expect(recycled[0]?.progress).toBe(40);
+    const plan = await harness.dayPlans.get(DATE);
+    expect(plan.entries).toHaveLength(1);
+    expect(plan.entries[0]?.completedAt).not.toBeNull();
+  });
+
+  it('固定项条目在今日结束时移除', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.routines.materializeForDate(DATE);
+
+    await harness.today.recycleUnfinished(DATE);
+
+    expect((await harness.dayPlans.get(DATE)).entries).toHaveLength(0);
+  });
+});
+
+describe('returnToPool', () => {
+  it('手动放回库里，任务回到在库状态', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE);
+
+    const returned = await harness.today.returnToPool(DATE, drawn.entries[0]?.id ?? '');
+
+    expect(returned.status).toBe('pool');
+    expect((await harness.tasks.get(task.id))?.status).toBe('pool');
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+  });
+});
+
+describe('replaceEntry', () => {
+  it('把今日的一条任务换成库里的另一条', async () => {
+    const harness = createHarness();
+    const first = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
+    const second = await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE, { count: 1 });
+    const entry = drawn.entries[0];
+    const inToday = entry?.taskId === first.id ? first : second;
+    const inPool = entry?.taskId === first.id ? second : first;
+
+    const plan = await harness.today.replaceEntry(DATE, entry?.id ?? '', inPool.id);
+
+    expect(plan.entries).toHaveLength(1);
+    expect(plan.entries[0]?.taskId).toBe(inPool.id);
+    expect((await harness.tasks.get(inToday.id))?.status).toBe('pool');
+    expect((await harness.tasks.get(inPool.id))?.status).toBe('today');
+  });
+
+  it('固定项不能被替换', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    const plan = await harness.routines.materializeForDate(DATE);
+    const flexible = await harness.taskPool.createTask({ title: '看书', kind: 'flexible' });
+
+    await expect(
+      harness.today.replaceEntry(DATE, plan.entries[0]?.id ?? '', flexible.id),
+    ).rejects.toThrow(ConflictError);
+  });
+});

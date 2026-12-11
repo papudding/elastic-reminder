@@ -1,6 +1,14 @@
-import { NotImplementedError } from '../errors.js';
-import type { DayPlan, Task, TodayEntry, TodayEntrySource } from '../model/index.js';
-import type { DayPlanRepository, TaskRepository } from '../ports/index.js';
+import { ConflictError, NotFoundError } from '../errors.js';
+import {
+  taskSchema,
+  todayEntrySchema,
+  type DayPlan,
+  type Task,
+  type TodayEntry,
+  type TodayEntrySource,
+} from '../model/index.js';
+import type { Clock, DayPlanRepository, IdGenerator, TaskRepository } from '../ports/index.js';
+import { assertTransition, deriveProgress, isDrawable, isProgressComplete } from '../rules/index.js';
 
 export interface TodayItem {
   entry: TodayEntry;
@@ -12,6 +20,8 @@ export interface TodayItem {
 export interface TodayServiceDeps {
   dayPlans: DayPlanRepository;
   tasks: TaskRepository;
+  clock: Clock;
+  ids: IdGenerator;
 }
 
 const SOURCE_PRIORITY: Record<TodayEntrySource, number> = { routine: 0, draw: 1, manual: 2 };
@@ -44,23 +54,169 @@ export class TodayService {
     );
   }
 
-  /** FR-24：完成后归档，不再进入抽取池。 */
-  async completeEntry(_date: string, _entryId: string): Promise<void> {
-    throw new NotImplementedError('FR-24 完成今日条目');
+  /** FR-24：进度做满才能完成，完成后归档不再进抽取池；固定项勾完即消失。 */
+  async completeEntry(date: string, entryId: string): Promise<void> {
+    const plan = await this.deps.dayPlans.get(date);
+    const entry = this.findEntry(plan, entryId);
+    const task = await this.requireTask(entry.taskId);
+    const now = this.now();
+
+    if (entry.source !== 'routine') {
+      if (!isProgressComplete(task.progress)) {
+        throw new ConflictError('进度未满，还不能标记完成');
+      }
+      assertTransition(task.status, 'done');
+      assertTransition('done', 'archived');
+      await this.deps.tasks.update(
+        taskSchema.parse({
+          ...task,
+          status: 'archived',
+          archivedAt: now,
+          updatedAt: now,
+          lastTouchedAt: now,
+        }),
+      );
+      if (task.parentId !== null) {
+        await this.refreshParentProgress(task.parentId, now);
+      }
+    }
+
+    const entries = plan.entries.map((item) =>
+      item.id === entryId ? todayEntrySchema.parse({ ...item, completedAt: now }) : item,
+    );
+    await this.deps.dayPlans.save({ date, entries });
   }
 
   /** FR-21：回顾节点或点击「今日完成」时，扫描未完成条目连同进度放回总库。 */
-  async recycleUnfinished(_date: string): Promise<Task[]> {
-    throw new NotImplementedError('FR-21 未完成任务自动回库');
+  async recycleUnfinished(date: string): Promise<Task[]> {
+    const plan = await this.deps.dayPlans.get(date);
+    const now = this.now();
+    const remaining: TodayEntry[] = [];
+    const recycled: Task[] = [];
+
+    for (const entry of plan.entries) {
+      if (entry.completedAt !== null) {
+        remaining.push(entry);
+        continue;
+      }
+      const task = await this.deps.tasks.get(entry.taskId);
+      if (task === null || entry.source === 'routine') {
+        continue;
+      }
+      assertTransition(task.status, 'pool');
+      const updated = taskSchema.parse({
+        ...task,
+        status: 'pool',
+        updatedAt: now,
+        lastTouchedAt: now,
+      });
+      await this.deps.tasks.update(updated);
+      recycled.push(updated);
+    }
+
+    await this.deps.dayPlans.save({ date, entries: remaining });
+    return recycled;
   }
 
   /** FR-22：中途想停随时可退。 */
-  async returnToPool(_date: string, _entryId: string): Promise<Task> {
-    throw new NotImplementedError('FR-22 手动放回库里');
+  async returnToPool(date: string, entryId: string): Promise<Task> {
+    const plan = await this.deps.dayPlans.get(date);
+    const entry = this.findEntry(plan, entryId);
+    const task = await this.requireTask(entry.taskId);
+    const now = this.now();
+
+    let result = task;
+    if (entry.source !== 'routine') {
+      assertTransition(task.status, 'pool');
+      result = taskSchema.parse({ ...task, status: 'pool', updatedAt: now, lastTouchedAt: now });
+      await this.deps.tasks.update(result);
+    }
+
+    await this.deps.dayPlans.save({
+      date,
+      entries: plan.entries.filter((item) => item.id !== entryId),
+    });
+    return result;
   }
 
   /** FR-14：从库里换掉一条今日任务。 */
-  async replaceEntry(_date: string, _entryId: string, _taskId: string): Promise<DayPlan> {
-    throw new NotImplementedError('FR-14 手动更换今日任务');
+  async replaceEntry(date: string, entryId: string, taskId: string): Promise<DayPlan> {
+    const plan = await this.deps.dayPlans.get(date);
+    const entry = this.findEntry(plan, entryId);
+    if (entry.source === 'routine') {
+      throw new ConflictError('每日固定项不能从任务库里替换');
+    }
+
+    const oldTask = await this.requireTask(entry.taskId);
+    const newTask = await this.requireTask(taskId);
+    if (!isDrawable(newTask)) {
+      throw new ConflictError('只能换成在库的弹性任务');
+    }
+    if (plan.entries.some((item) => item.taskId === taskId)) {
+      throw new ConflictError('这条任务已经在今日列表里');
+    }
+
+    const now = this.now();
+    assertTransition(oldTask.status, 'pool');
+    await this.deps.tasks.update(
+      taskSchema.parse({ ...oldTask, status: 'pool', updatedAt: now, lastTouchedAt: now }),
+    );
+    assertTransition(newTask.status, 'today');
+    await this.deps.tasks.update(
+      taskSchema.parse({ ...newTask, status: 'today', updatedAt: now, lastTouchedAt: now }),
+    );
+
+    const entries = plan.entries.filter((item) => item.id !== entryId);
+    entries.push(
+      todayEntrySchema.parse({
+        id: this.deps.ids.next(),
+        date,
+        taskId,
+        source: 'manual',
+        order: entries.length,
+        recommendedSlot: null,
+        completedAt: null,
+        createdAt: now,
+      }),
+    );
+    const next: DayPlan = { date, entries };
+    await this.deps.dayPlans.save(next);
+    return next;
+  }
+
+  private findEntry(plan: DayPlan, entryId: string): TodayEntry {
+    const entry = plan.entries.find((item) => item.id === entryId);
+    if (entry === undefined) {
+      throw new NotFoundError(`今日条目 ${entryId}`);
+    }
+    return entry;
+  }
+
+  private async requireTask(taskId: string): Promise<Task> {
+    const task = await this.deps.tasks.get(taskId);
+    if (task === null) {
+      throw new NotFoundError(`任务 ${taskId}`);
+    }
+    return task;
+  }
+
+  private async refreshParentProgress(parentId: string, now: string): Promise<void> {
+    const parent = await this.deps.tasks.get(parentId);
+    if (parent === null) {
+      return;
+    }
+    const siblings = await this.deps.tasks.list({ parentId });
+    await this.deps.tasks.update(
+      taskSchema.parse({
+        ...parent,
+        progress: deriveProgress(parent, siblings),
+        updatedAt: now,
+        lastTouchedAt: now,
+      }),
+    );
+  }
+
+  private now(): string {
+    return this.deps.clock.now().toISOString();
   }
 }

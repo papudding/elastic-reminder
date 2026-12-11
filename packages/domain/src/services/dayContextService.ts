@@ -1,11 +1,16 @@
-import { NotImplementedError } from '../errors.js';
-import type { CreateBusyBlockInput, DayContext, DayType } from '../model/index.js';
-import { defaultDayContext } from '../rules/index.js';
-import type { Clock, DayContextRepository, IdGenerator } from '../ports/index.js';
+import { ConflictError, NotFoundError } from '../errors.js';
+import {
+  createBusyBlockInputSchema,
+  dayContextSchema,
+  type CreateBusyBlockInput,
+  type DayContext,
+  type DayType,
+} from '../model/index.js';
+import { defaultDayContext, toMinutes } from '../rules/index.js';
+import type { DayContextRepository, IdGenerator } from '../ports/index.js';
 
 export interface DayContextServiceDeps {
   dayContexts: DayContextRepository;
-  clock: Clock;
   ids: IdGenerator;
 }
 
@@ -22,15 +27,35 @@ export class DayContextService {
     return saved ?? defaultDayContext(date);
   }
 
-  async setDayType(_date: string, _dayType: DayType): Promise<DayContext> {
-    throw new NotImplementedError('FR-40 标记当天日类型');
+  async setDayType(date: string, dayType: DayType): Promise<DayContext> {
+    const context = await this.getContext(date);
+    const next = dayContextSchema.parse({ ...context, dayType });
+    await this.deps.dayContexts.save(next);
+    return next;
   }
 
-  async addBusyBlock(_date: string, _block: CreateBusyBlockInput): Promise<DayContext> {
-    throw new NotImplementedError('FR-41 填入忙碌时段');
+  async addBusyBlock(date: string, block: CreateBusyBlockInput): Promise<DayContext> {
+    const input = createBusyBlockInputSchema.parse(block);
+    if (toMinutes(input.start) >= toMinutes(input.end)) {
+      throw new ConflictError('忙碌时段的结束时间必须晚于开始时间');
+    }
+    const context = await this.getContext(date);
+    const next = dayContextSchema.parse({
+      ...context,
+      busyBlocks: [...context.busyBlocks, { ...input, id: this.deps.ids.next() }],
+    });
+    await this.deps.dayContexts.save(next);
+    return next;
   }
 
-  async removeBusyBlock(_date: string, _blockId: string): Promise<DayContext> {
-    throw new NotImplementedError('FR-41 删除忙碌时段');
+  async removeBusyBlock(date: string, blockId: string): Promise<DayContext> {
+    const context = await this.getContext(date);
+    const busyBlocks = context.busyBlocks.filter((block) => block.id !== blockId);
+    if (busyBlocks.length === context.busyBlocks.length) {
+      throw new NotFoundError(`忙碌时段 ${blockId}`);
+    }
+    const next = dayContextSchema.parse({ ...context, busyBlocks });
+    await this.deps.dayContexts.save(next);
+    return next;
   }
 }

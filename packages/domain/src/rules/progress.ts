@@ -16,6 +16,6 @@ export function deriveProgress(task: Task, subtasks: Task[]): number {
   if (subtasks.length === 0) {
     return task.progress;
   }
-  const done = subtasks.filter((subtask) => subtask.status === 'done').length;
+  const done = subtasks.filter((subtask) => subtask.status === 'done' || subtask.status === 'archived').length;
   return clampProgress((done / subtasks.length) * 100);
 }

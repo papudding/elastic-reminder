@@ -35,7 +35,7 @@ export type Task = z.infer<typeof taskSchema>;
 
 export const createTaskInputSchema = z.object({
   parentId: z.string().min(1).nullable().default(null),
-  title: z.string().min(1).max(200),
+  title: z.string().min(1, '标题不能为空').max(200, '标题最多 200 字'),
   note: z.string().default(''),
   kind: taskKindSchema,
   tags: z.array(z.string().min(1)).default([]),
@@ -43,20 +43,20 @@ export const createTaskInputSchema = z.object({
   cycle: cycleSchema.nullable().default(null),
   estimatedMinutes: z.number().int().positive().nullable().default(null),
 });
-export type CreateTaskInput = z.infer<typeof createTaskInputSchema>;
+export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
 
 export const updateTaskInputSchema = z.object({
-  title: z.string().min(1).max(200).optional(),
+  title: z.string().min(1, '标题不能为空').max(200, '标题最多 200 字').optional(),
   note: z.string().optional(),
   tags: z.array(z.string().min(1)).optional(),
   weight: taskWeightSchema.optional(),
   cycle: cycleSchema.nullable().optional(),
   estimatedMinutes: z.number().int().positive().nullable().optional(),
 });
-export type UpdateTaskInput = z.infer<typeof updateTaskInputSchema>;
+export type UpdateTaskInput = z.input<typeof updateTaskInputSchema>;
 
 export const setProgressInputSchema = z.object({
-  progress: z.number().int().min(0).max(100),
+  progress: z.number().int().min(0, '进度需在 0～100 之间').max(100, '进度需在 0～100 之间'),
 });
 export type SetProgressInput = z.infer<typeof setProgressInputSchema>;
 

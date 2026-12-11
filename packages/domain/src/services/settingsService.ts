@@ -1,5 +1,5 @@
-import { NotImplementedError } from '../errors.js';
-import type { Settings } from '../model/index.js';
+import { ConflictError } from '../errors.js';
+import { settingsSchema, type Settings } from '../model/index.js';
 import type { SettingsRepository } from '../ports/index.js';
 
 export interface SettingsServiceDeps {
@@ -18,7 +18,13 @@ export class SettingsService {
   }
 
   /** FR-15 / FR-16：抽取粒度与标签比例写入设置。 */
-  async updateSettings(_patch: Partial<Settings>): Promise<Settings> {
-    throw new NotImplementedError('FR-15 更新设置');
+  async updateSettings(patch: Partial<Settings>): Promise<Settings> {
+    const current = await this.deps.settings.get();
+    const next = settingsSchema.parse({ ...current, ...patch });
+    if (next.drawCountMin > next.drawCountMax) {
+      throw new ConflictError('抽取条数下限不能大于上限');
+    }
+    await this.deps.settings.save(next);
+    return next;
   }
 }

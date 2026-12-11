@@ -3,3 +3,4 @@ export * from './busy.js';
 export * from './progress.js';
 export * from './status.js';
 export * from './drawCandidate.js';
+export * from './drawSelection.js';

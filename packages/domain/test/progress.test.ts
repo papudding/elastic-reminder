@@ -33,4 +33,13 @@ describe('deriveProgress', () => {
   it('没有子任务时沿用手填进度', () => {
     expect(deriveProgress(makeTask({ progress: 40 }), [])).toBe(40);
   });
+
+  it('已归档的子任务同样算作完成', () => {
+    const parent = makeTask({ id: 'parent' });
+    const subtasks = [
+      makeTask({ id: 's1', parentId: 'parent', status: 'done' }),
+      makeTask({ id: 's2', parentId: 'parent', status: 'archived' }),
+    ];
+    expect(deriveProgress(parent, subtasks)).toBe(100);
+  });
 });

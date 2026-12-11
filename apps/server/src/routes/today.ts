@@ -9,11 +9,21 @@ const replaceBodySchema = z.object({ taskId: z.string().min(1) });
 
 export function todayRouter(container: ServerContainer): Router {
   const router = Router();
-  const today = container.services.today;
+  const { today, dailyFlow } = container.services;
 
   router.get('/', async (req, res) => {
     const { date } = todayQuerySchema.parse(req.query);
     res.json(await today.getToday(date));
+  });
+
+  router.post('/open', async (req, res) => {
+    const { date } = todayQuerySchema.parse(req.body);
+    res.json(await dailyFlow.openDay(date));
+  });
+
+  router.post('/close', async (req, res) => {
+    const { date } = todayQuerySchema.parse(req.body);
+    res.json(await dailyFlow.closeDay(date));
   });
 
   router.post('/recycle', async (req, res) => {

@@ -14,7 +14,7 @@ export const busyBlockSchema = z.object({
 export type BusyBlock = z.infer<typeof busyBlockSchema>;
 
 export const createBusyBlockInputSchema = busyBlockSchema.omit({ id: true });
-export type CreateBusyBlockInput = z.infer<typeof createBusyBlockInputSchema>;
+export type CreateBusyBlockInput = z.input<typeof createBusyBlockInputSchema>;
 
 export const dayContextSchema = z.object({
   date: localDateSchema,

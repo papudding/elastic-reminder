@@ -1,6 +1,14 @@
-import { NotFoundError, NotImplementedError } from '../errors.js';
-import type { CreateTaskInput, Task, UpdateTaskInput } from '../model/index.js';
+import { ConflictError, NotFoundError } from '../errors.js';
+import {
+  createTaskInputSchema,
+  taskSchema,
+  updateTaskInputSchema,
+  type CreateTaskInput,
+  type Task,
+  type UpdateTaskInput,
+} from '../model/index.js';
 import type { Clock, IdGenerator, TaskFilter, TaskRepository } from '../ports/index.js';
+import { assertTransition, clampProgress, deriveProgress } from '../rules/index.js';
 
 export interface TaskPoolServiceDeps {
   tasks: TaskRepository;
@@ -28,33 +36,130 @@ export class TaskPoolService {
     return task;
   }
 
-  async createTask(_input: CreateTaskInput): Promise<Task> {
-    throw new NotImplementedError('FR-01 新增任务');
+  async createTask(input: CreateTaskInput): Promise<Task> {
+    const parsed = createTaskInputSchema.parse(input);
+    const parent = parsed.parentId === null ? null : await this.getTask(parsed.parentId);
+    if (parent !== null && parent.parentId !== null) {
+      throw new ConflictError('只有主任务可以拆分子任务');
+    }
+
+    const siblings = await this.deps.tasks.list({ parentId: parsed.parentId });
+    const now = this.now();
+    const task = taskSchema.parse({
+      ...parsed,
+      kind: parent === null ? parsed.kind : parent.kind,
+      id: this.deps.ids.next(),
+      order: siblings.length,
+      progress: 0,
+      status: 'pool',
+      lastTouchedAt: now,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+    });
+    await this.deps.tasks.insert(task);
+    return task;
   }
 
-  async updateTask(_id: string, _input: UpdateTaskInput): Promise<Task> {
-    throw new NotImplementedError('FR-01 编辑任务');
+  async updateTask(id: string, input: UpdateTaskInput): Promise<Task> {
+    const task = await this.getTask(id);
+    const patch = updateTaskInputSchema.parse(input);
+    const now = this.now();
+    const updated = taskSchema.parse({ ...task, ...patch, updatedAt: now, lastTouchedAt: now });
+    await this.deps.tasks.update(updated);
+    return updated;
   }
 
   /** FR-01：删除属破坏性动作，调用方必须先过二次确认（FR-25 / FR-112）。 */
-  async deleteTask(_id: string): Promise<void> {
-    throw new NotImplementedError('FR-01 删除任务');
+  async deleteTask(id: string): Promise<void> {
+    const task = await this.getTask(id);
+    const children = await this.deps.tasks.list({ parentId: task.id });
+    for (const child of children) {
+      await this.deps.tasks.remove(child.id);
+    }
+    await this.deps.tasks.remove(task.id);
   }
 
-  async archiveTask(_id: string): Promise<Task> {
-    throw new NotImplementedError('FR-01 / FR-24 归档任务');
+  async archiveTask(id: string): Promise<Task> {
+    const task = await this.getTask(id);
+    assertTransition(task.status, 'archived');
+    const now = this.now();
+    const updated = taskSchema.parse({
+      ...task,
+      status: 'archived',
+      archivedAt: now,
+      updatedAt: now,
+      lastTouchedAt: now,
+    });
+    await this.deps.tasks.update(updated);
+    return updated;
   }
 
-  async addSubtask(_parentId: string, _input: CreateTaskInput): Promise<Task> {
-    throw new NotImplementedError('FR-02 拆分子任务');
+  async addSubtask(parentId: string, input: CreateTaskInput): Promise<Task> {
+    const parent = await this.getTask(parentId);
+    if (parent.parentId !== null) {
+      throw new ConflictError('只有主任务可以拆分子任务');
+    }
+    return this.createTask({ ...createTaskInputSchema.parse(input), parentId: parent.id, kind: parent.kind });
   }
 
-  async toggleSubtask(_id: string, _done: boolean): Promise<Task> {
-    throw new NotImplementedError('FR-02 / FR-23 勾选子任务并回写主任务进度');
+  async toggleSubtask(id: string, done: boolean): Promise<Task> {
+    const subtask = await this.getTask(id);
+    if (subtask.parentId === null) {
+      throw new ConflictError('只有子任务可以勾选完成');
+    }
+    const parent = await this.getTask(subtask.parentId);
+
+    // 子任务的勾选是独立于主任务生命周期的小状态，不走 status.ts 的流转表。
+    const checkable = subtask.status === 'pool' || subtask.status === 'today';
+    if (done && !checkable) {
+      throw new ConflictError('当前状态不能勾选完成');
+    }
+    if (!done && subtask.status !== 'done') {
+      throw new ConflictError('只有已完成的子任务可以取消勾选');
+    }
+
+    const now = this.now();
+    const updatedSubtask = taskSchema.parse({
+      ...subtask,
+      status: done ? 'done' : 'pool',
+      progress: done ? 100 : 0,
+      updatedAt: now,
+      lastTouchedAt: now,
+    });
+    await this.deps.tasks.update(updatedSubtask);
+
+    const siblings = await this.deps.tasks.list({ parentId: parent.id });
+    const updatedParent = taskSchema.parse({
+      ...parent,
+      progress: deriveProgress(parent, siblings),
+      updatedAt: now,
+      lastTouchedAt: now,
+    });
+    await this.deps.tasks.update(updatedParent);
+
+    return updatedSubtask;
   }
 
   /** FR-03：进度只前进不归零，未做满即视为未完成。 */
-  async setProgress(_id: string, _progress: number): Promise<Task> {
-    throw new NotImplementedError('FR-03 记录任务进度');
+  async setProgress(id: string, progress: number): Promise<Task> {
+    const task = await this.getTask(id);
+    const children = await this.deps.tasks.list({ parentId: task.id });
+    if (children.length > 0) {
+      throw new ConflictError('有子任务的任务，进度由子任务决定');
+    }
+    const now = this.now();
+    const updated = taskSchema.parse({
+      ...task,
+      progress: clampProgress(progress),
+      updatedAt: now,
+      lastTouchedAt: now,
+    });
+    await this.deps.tasks.update(updated);
+    return updated;
+  }
+
+  private now(): string {
+    return this.deps.clock.now().toISOString();
   }
 }

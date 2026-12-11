@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createContainer } from '../src/container.js';
 
+const DATE = '2026-12-11';
+
 let server: Server;
 let baseUrl: string;
 
@@ -23,6 +25,14 @@ afterAll(async () => {
   });
 });
 
+async function post(path: string, body: unknown): Promise<Response> {
+  return fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 describe('GET /api/health', () => {
   it('返回 ok', async () => {
     const response = await fetch(`${baseUrl}/api/health`);
@@ -31,11 +41,27 @@ describe('GET /api/health', () => {
   });
 });
 
-describe('任务库读路径', () => {
+describe('任务库', () => {
   it('空库返回空数组', async () => {
     const response = await fetch(`${baseUrl}/api/tasks`);
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual([]);
+  });
+
+  it('新增任务后可在库里查到', async () => {
+    const created = await post('/api/tasks', { title: '看书', kind: 'flexible', weight: 'light' });
+    expect(created.status).toBe(201);
+    const task = (await created.json()) as { id: string; status: string };
+    expect(task.status).toBe('pool');
+
+    const listed = await fetch(`${baseUrl}/api/tasks`);
+    const tasks = (await listed.json()) as { id: string }[];
+    expect(tasks.some((item) => item.id === task.id)).toBe(true);
+  });
+
+  it('参数不合法返回 400', async () => {
+    const response = await post('/api/tasks', { kind: 'flexible' });
+    expect(response.status).toBe(400);
   });
 
   it('未知任务返回 404', async () => {
@@ -44,24 +70,21 @@ describe('任务库读路径', () => {
   });
 });
 
-describe('写路径占位', () => {
-  it('新增任务返回 501 并带上 FR 编号', async () => {
-    const response = await fetch(`${baseUrl}/api/tasks`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title: '看书', kind: 'flexible' }),
-    });
-    expect(response.status).toBe(501);
-    const body = (await response.json()) as { error: string };
-    expect(body.error).toContain('FR-01');
-  });
+describe('每日主流程', () => {
+  it('打开当天会抽取任务，关闭当天把未完成的放回库', async () => {
+    await post('/api/tasks', { title: '写报告', kind: 'flexible', weight: 'light' });
 
-  it('参数不合法返回 400', async () => {
-    const response = await fetch(`${baseUrl}/api/tasks`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind: 'flexible' }),
-    });
-    expect(response.status).toBe(400);
+    const opened = await post('/api/today/open', { date: DATE });
+    expect(opened.status).toBe(200);
+    const items = (await opened.json()) as { entry: { source: string } }[];
+    expect(items.length).toBeGreaterThan(0);
+
+    const closed = await post('/api/today/close', { date: DATE });
+    expect(closed.status).toBe(200);
+    const recycled = (await closed.json()) as { status: string }[];
+    expect(recycled.every((task) => task.status === 'pool')).toBe(true);
+
+    const today = await fetch(`${baseUrl}/api/today?date=${DATE}`);
+    await expect(today.json()).resolves.toEqual([]);
   });
 });

@@ -1,0 +1,139 @@
+import {
+  NotFoundError,
+  settingsSchema,
+  type Clock,
+  type DayContext,
+  type DayContextRepository,
+  type DayPlan,
+  type DayPlanRepository,
+  type IdGenerator,
+  type RandomSource,
+  type Settings,
+  type SettingsRepository,
+  type Task,
+  type TaskFilter,
+  type TaskRepository,
+} from '../src/index.js';
+
+function byOrderThenCreatedAt(a: Task, b: Task): number {
+  return a.order - b.order || a.createdAt.localeCompare(b.createdAt);
+}
+
+export class FakeTaskRepository implements TaskRepository {
+  readonly items = new Map<string, Task>();
+
+  async get(id: string): Promise<Task | null> {
+    return this.items.get(id) ?? null;
+  }
+
+  async list(filter?: TaskFilter): Promise<Task[]> {
+    let result = [...this.items.values()];
+    if (filter?.status !== undefined) {
+      result = result.filter((task) => filter.status?.includes(task.status) === true);
+    }
+    if (filter?.kind !== undefined) {
+      result = result.filter((task) => task.kind === filter.kind);
+    }
+    if (filter?.tag !== undefined) {
+      result = result.filter((task) => task.tags.includes(filter.tag as string));
+    }
+    if (filter?.parentId !== undefined) {
+      result = result.filter((task) => task.parentId === filter.parentId);
+    }
+    return result.sort(byOrderThenCreatedAt);
+  }
+
+  async insert(task: Task): Promise<void> {
+    this.items.set(task.id, task);
+  }
+
+  async update(task: Task): Promise<void> {
+    if (!this.items.has(task.id)) {
+      throw new NotFoundError(`任务 ${task.id}`);
+    }
+    this.items.set(task.id, task);
+  }
+
+  async remove(id: string): Promise<void> {
+    this.items.delete(id);
+  }
+}
+
+export class FakeDayPlanRepository implements DayPlanRepository {
+  readonly plans = new Map<string, DayPlan>();
+
+  async get(date: string): Promise<DayPlan> {
+    const plan = this.plans.get(date);
+    return plan === undefined ? { date, entries: [] } : { date, entries: [...plan.entries] };
+  }
+
+  async save(plan: DayPlan): Promise<void> {
+    this.plans.set(plan.date, { date: plan.date, entries: [...plan.entries] });
+  }
+
+  async listRange(from: string, to: string): Promise<DayPlan[]> {
+    return [...this.plans.values()].filter((plan) => plan.date >= from && plan.date <= to);
+  }
+}
+
+export class FakeDayContextRepository implements DayContextRepository {
+  readonly contexts = new Map<string, DayContext>();
+
+  async get(date: string): Promise<DayContext | null> {
+    return this.contexts.get(date) ?? null;
+  }
+
+  async save(context: DayContext): Promise<void> {
+    this.contexts.set(context.date, context);
+  }
+}
+
+export class FakeSettingsRepository implements SettingsRepository {
+  private current: Settings = settingsSchema.parse({});
+
+  async get(): Promise<Settings> {
+    return this.current;
+  }
+
+  async save(settings: Settings): Promise<void> {
+    this.current = settings;
+  }
+}
+
+export class FixedClock implements Clock {
+  private current: Date;
+
+  constructor(iso = '2026-12-11T09:00:00.000Z') {
+    this.current = new Date(iso);
+  }
+
+  now(): Date {
+    return this.current;
+  }
+
+  advance(minutes: number): void {
+    this.current = new Date(this.current.getTime() + minutes * 60_000);
+  }
+}
+
+export class SequenceIds implements IdGenerator {
+  private counter = 0;
+
+  next(): string {
+    this.counter += 1;
+    return `id-${this.counter}`;
+  }
+}
+
+/** 按给定序列返回随机数，用完循环，便于复现抽取结果。 */
+export class SequenceRandom implements RandomSource {
+  private index = 0;
+
+  constructor(private readonly values: number[] = [0]) {}
+
+  next(): number {
+    const value = this.values[this.index % this.values.length] ?? 0;
+    this.index += 1;
+    return value;
+  }
+}

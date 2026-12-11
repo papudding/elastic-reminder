@@ -15,8 +15,8 @@ export const tagRatioSchema = z.object({
 export type TagRatio = z.infer<typeof tagRatioSchema>;
 
 export const settingsSchema = z.object({
-  drawCountMin: z.number().int().min(1).max(5).default(DRAW_COUNT_MIN),
-  drawCountMax: z.number().int().min(1).max(5).default(DRAW_COUNT_MAX),
+  drawCountMin: z.number().int().min(1, '抽取条数需在 1～5 之间').max(5, '抽取条数需在 1～5 之间').default(DRAW_COUNT_MIN),
+  drawCountMax: z.number().int().min(1, '抽取条数需在 1～5 之间').max(5, '抽取条数需在 1～5 之间').default(DRAW_COUNT_MAX),
   drawGranularity: drawGranularitySchema.default('parent'),
   drawEngine: drawEngineSchema.default('rule'),
   workdayTagRatio: tagRatioSchema.default({ work: 0.7, personal: 0.3 }),

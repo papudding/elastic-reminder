@@ -12,10 +12,14 @@ describe('canTransition', () => {
     expect(canTransition('pool', 'frozen')).toBe(true);
   });
 
-  it('拒绝跳过今日直接完成、完成后回库等流转', () => {
+  it('拒绝跳过今日直接完成、今日直接归档等流转', () => {
     expect(canTransition('pool', 'done')).toBe(false);
     expect(canTransition('today', 'archived')).toBe(false);
-    expect(canTransition('done', 'pool')).toBe(false);
+    expect(canTransition('frozen', 'today')).toBe(false);
+  });
+
+  it('允许撤销完成（NFR-04 进度变更可撤销）', () => {
+    expect(canTransition('done', 'pool')).toBe(true);
   });
 
   it('同状态视为合法', () => {

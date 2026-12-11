@@ -1,10 +1,22 @@
-import { NotImplementedError } from '../errors.js';
-import type { CreateTaskInput, DayPlan, Task, UpdateTaskInput } from '../model/index.js';
-import type { Clock, DayPlanRepository, IdGenerator, TaskRepository } from '../ports/index.js';
+import { ConflictError } from '../errors.js';
+import {
+  createTaskInputSchema,
+  todayEntrySchema,
+  type CreateTaskInput,
+  type DayPlan,
+  type Task,
+  type TodayEntry,
+  type UpdateTaskInput,
+} from '../model/index.js';
+import type { Clock, DayContextRepository, DayPlanRepository, IdGenerator, TaskRepository } from '../ports/index.js';
+import { isRoutineActive } from '../rules/index.js';
+import type { TaskPoolService } from './taskPoolService.js';
 
 export interface RoutineServiceDeps {
+  taskPool: TaskPoolService;
   tasks: TaskRepository;
   dayPlans: DayPlanRepository;
+  dayContexts: DayContextRepository;
   clock: Clock;
   ids: IdGenerator;
 }
@@ -21,20 +33,57 @@ export class RoutineService {
     return this.deps.tasks.list({ kind: 'routine', parentId: null });
   }
 
-  async createRoutine(_input: CreateTaskInput): Promise<Task> {
-    throw new NotImplementedError('FR-30 新增每日固定项');
+  async createRoutine(input: CreateTaskInput): Promise<Task> {
+    const parsed = createTaskInputSchema.parse(input);
+    if (parsed.cycle === null) {
+      throw new ConflictError('每日固定项必须指定周期');
+    }
+    return this.deps.taskPool.createTask({ ...parsed, kind: 'routine', parentId: null });
   }
 
-  async updateRoutine(_id: string, _input: UpdateTaskInput): Promise<Task> {
-    throw new NotImplementedError('FR-30 编辑每日固定项');
+  async updateRoutine(id: string, input: UpdateTaskInput): Promise<Task> {
+    return this.deps.taskPool.updateTask(id, input);
   }
 
-  async deleteRoutine(_id: string): Promise<void> {
-    throw new NotImplementedError('FR-30 删除每日固定项');
+  async deleteRoutine(id: string): Promise<void> {
+    await this.deps.taskPool.deleteTask(id);
   }
 
   /** FR-31 / FR-32 / FR-33：按周期投放进今日列表最前，不占弹性抽取名额。 */
-  async materializeForDate(_date: string): Promise<DayPlan> {
-    throw new NotImplementedError('FR-33 固定项按周期投放');
+  async materializeForDate(date: string): Promise<DayPlan> {
+    const context = await this.deps.dayContexts.get(date);
+    const routines = await this.deps.tasks.list({ kind: 'routine', parentId: null });
+    const plan = await this.deps.dayPlans.get(date);
+    const existing = new Set(plan.entries.map((entry) => entry.taskId));
+    const now = this.deps.clock.now().toISOString();
+
+    const added: TodayEntry[] = [];
+    for (const routine of routines) {
+      if (existing.has(routine.id) || routine.status === 'archived' || routine.status === 'frozen') {
+        continue;
+      }
+      if (!isRoutineActive(routine.cycle ?? 'daily', date, context)) {
+        continue;
+      }
+      added.push(
+        todayEntrySchema.parse({
+          id: this.deps.ids.next(),
+          date,
+          taskId: routine.id,
+          source: 'routine',
+          order: added.length,
+          recommendedSlot: null,
+          completedAt: null,
+          createdAt: now,
+        }),
+      );
+    }
+
+    if (added.length === 0) {
+      return plan;
+    }
+    const next: DayPlan = { date, entries: [...plan.entries, ...added] };
+    await this.deps.dayPlans.save(next);
+    return next;
   }
 }
