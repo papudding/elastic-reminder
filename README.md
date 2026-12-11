@@ -37,7 +37,7 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 - **领域层**：任务增删改归档、子任务拆分与勾选、进度记录、每日抽取（至少一条轻量）、固定项周期投放、今日列表、自动/手动回库、日类型与忙碌时段、设置读写。
 - **Web 端**：四个页面（今日 / 任务库 / 固定项 / 设置）、快速加任务悬浮按钮、编辑与删除确认、忙碌时段录入。
 - **服务端**：与领域层同套逻辑，读接口与写接口均可用，可用于脚本或外部调用。
-- **测试**：领域层规则与服务、SQLite 接口、IndexedDB 本地容器共 194 项（另有 1 项 DeepSeek 真实调用用例，未配 key 时跳过）。
+- **测试**：领域层规则与服务、SQLite 接口、IndexedDB 本地容器共 200 项（另有 1 项 DeepSeek 真实调用用例，未配 key 时跳过）。
 
 **P1 第一批已实现并在真实浏览器里验证过**：
 
@@ -78,6 +78,8 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 
 - 依赖：`ai@7` + `@ai-sdk/deepseek@3`（Vercel AI SDK 官方 DeepSeek provider，仓库 vercel/ai），只装进 `apps/server`；默认模型 `deepseek-flash`，可用 `DEEPSEEK_MODEL` / `DEEPSEEK_BASE_URL` 覆盖。
 - 调用频次：每个会抽取的回顾节点最多一次（09:00 / 14:00 / 17:00），手动点「去库里抽新的」也算一次；22:00 收官不抽取因而不调用。
+- 护栏：单次调用总预算 15 秒（`AbortSignal.timeout(15_000)`，含一次 `maxRetries: 1` 重试），不设每日调用上限；超时或失败直接退回规则并在 `reasons.fallback` 说明。注意 `generateObject` 的类型显式排除 `timeout` 选项，只能用 abortSignal 实现。
+- 推荐理由：模型给的 `reason` 写入今日条目 `aiReason`，今日卡片显示「AI：一句话理由」；退回规则抽取时该字段为空、不显示。落库为 SQLite `today_entries.ai_reason` 列（含旧库迁移），IndexedDB 侧读时按 schema 补默认值、无需升库版本。
 - API key 只从服务端环境变量 `DEEPSEEK_API_KEY` 读取，不进浏览器、不落库；`GET /api/advisor/status` 返回 `{ configured, model, engine }`。
 - 兜底（FR-72）：模型输出先过校验——候选外的 id 与重复 id 丢掉、超名额截断；建议里没有轻量时强制换入一条；调用失败或没有可用建议时退回基础规则并在抽取结果里说明。人工纠偏沿用「换一条 / 放进今日 / 放回库里」。
 - 切换方式：`PUT /api/settings {"drawEngine":"ai"}`。**Web PWA 仍走规则**——AI 需要服务端在跑，PWA 的离线优先不受影响。
