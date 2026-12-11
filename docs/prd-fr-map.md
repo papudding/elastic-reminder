@@ -10,7 +10,7 @@
 | FR-02 | P0 | `taskPoolService.addSubtask / toggleSubtask` | 已实现 |
 | FR-03 | P0 | `taskPoolService.setProgress`、`domain/src/rules/progress.ts` | 已实现 |
 | FR-04 | P0 | `model/task.ts`（`tags` / `weight`）、快速加任务与编辑表单 | 已实现 |
-| FR-05 | P1 | `model/task.ts`（`estimatedMinutes`） | 字段已定义，界面未录入 |
+| FR-05 | P1 | `model/task.ts`（`estimatedMinutes`）、快速加任务与编辑表单录入、卡片展示 | 已实现 |
 | FR-06 | P1 | `ports/repositories.ts`（`TaskFilter`）、任务库筛选 chips | 已实现 |
 
 ## 4.2 每日抽取
@@ -23,7 +23,7 @@
 | FR-13 | P0 | `rules/drawCandidate.ts`（只取 `status = pool`） | 已实现 |
 | FR-14 | P0 | `todayService.replaceEntry`、`drawService.drawSpecific` | 已实现 |
 | FR-15 | P0 | `settings.drawGranularity`、`settingsService.updateSettings` | 已实现 |
-| FR-16 | P1 | `settings.workdayTagRatio / weekendTagRatio` | 字段已定义，抽取未按比例 |
+| FR-16 | P1 | `settings.workdayTagRatio / weekendTagRatio`、`rules/drawSelection.ts`（配额）、设置页比例录入 | 已实现 |
 | FR-17 | P1 | `settings.drawEngine`、`ports/aiAdvisor.ts` | 占位 |
 
 ## 4.3 今日列表与进度回收
@@ -53,7 +53,7 @@
 | --- | --- | --- | --- |
 | FR-40 | P0 | `domain/src/services/dayContextService.ts`、今日页日类型切换 | 已实现 |
 | FR-41 | P0 | `rules/busy.ts`、`dayContextService.addBusyBlock / removeBusyBlock`、今日页录入 | 已实现（当天窗口被占满时不抽取；时段排布属 P1） |
-| FR-42 | P1 | `rules/busy.freeWindows` | 规则已实现，抽取未按缝隙挑任务 |
+| FR-42 | P1 | `rules/busy.freeWindows`、`drawService.draw`（缝隙过滤与碎片优先） | 已实现（时段排布 FR-73/74 仍属 P1） |
 
 ## 4.6 每日回顾节点（P1）
 
