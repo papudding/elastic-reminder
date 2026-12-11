@@ -2,6 +2,7 @@ import type { Task, TodayEntry } from '../model/index.js';
 import type { Notifier, SettingsRepository } from '../ports/index.js';
 import type { DailyFlowService } from './dailyFlowService.js';
 import type { DrawService } from './drawService.js';
+import type { RoutineService } from './routineService.js';
 import type { TodayService } from './todayService.js';
 
 export type ReviewNode = '09:00' | '14:00' | '17:00' | '22:00';
@@ -17,6 +18,7 @@ export interface ReviewNodeServiceDeps {
   dailyFlow: DailyFlowService;
   today: TodayService;
   draw: DrawService;
+  routines: RoutineService;
   settings: SettingsRepository;
   notifier: Notifier;
 }
@@ -46,7 +48,9 @@ export class ReviewNodeService {
       recycled = await this.deps.today.recycleUnfinished(date);
       body = recycled.length === 0 ? '今日收官，没有剩余任务' : `今日收官：${recycled.length} 条已留库，明天再抽`;
     } else {
-      recycled = await this.deps.today.recycleUnfinished(date);
+      // 日间回顾自己负责投放固定项：当天没开过应用、直接跑下午节点时也不能漏。
+      await this.deps.routines.materializeForDate(date);
+      recycled = await this.deps.today.recycleUnfinished(date, { keepRoutineEntries: true });
       drawn = (await this.deps.draw.draw(date)).entries;
       body = `回收 ${recycled.length} 条，补抽 ${drawn.length} 条`;
     }

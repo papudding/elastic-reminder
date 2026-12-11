@@ -53,6 +53,46 @@ describe('runNode 14:00 / 17:00（FR-51 / FR-52）', () => {
 
     expect(result.recycled).toHaveLength(0);
   });
+
+  it('当天没开过、直接跑 17:00 时固定项照样投放', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+
+    await harness.reviewNode.runNode('17:00', DATE);
+
+    const items = await harness.today.getToday(DATE);
+    expect(items.some((item) => item.entry.source === 'routine')).toBe(true);
+  });
+
+  it('14:00 节点不把已投放的固定项从今日里清掉', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    await harness.reviewNode.runNode('09:00', DATE);
+
+    await harness.reviewNode.runNode('14:00', DATE);
+
+    const items = await harness.today.getToday(DATE);
+    expect(items.filter((item) => item.entry.source === 'routine')).toHaveLength(1);
+  });
+
+  it('今天隐藏的固定项在 14:00 节点后不会复活', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.reviewNode.runNode('09:00', DATE);
+    const before = await harness.today.getToday(DATE);
+    const routineEntry = before.find((item) => item.task.id === routine.id);
+    if (routineEntry === undefined) {
+      throw new Error('固定项未投放');
+    }
+    await harness.today.skipEntry(DATE, routineEntry.entry.id);
+
+    await harness.reviewNode.runNode('14:00', DATE);
+
+    const items = await harness.today.getToday(DATE);
+    expect(items.some((item) => item.task.id === routine.id)).toBe(false);
+  });
 });
 
 describe('runNode 22:00（FR-53）', () => {
@@ -68,6 +108,28 @@ describe('runNode 22:00（FR-53）', () => {
     expect(result.drawn).toHaveLength(0);
     expect(await harness.today.getToday(DATE)).toHaveLength(0);
     expect((await harness.taskPool.listPool()).every((task) => task.status === 'pool')).toBe(true);
+  });
+
+  it('收官把没打卡的固定项也清出今日', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.reviewNode.runNode('09:00', DATE);
+
+    await harness.reviewNode.runNode('22:00', DATE);
+
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+  });
+});
+
+describe('今日完成（closeDay）', () => {
+  it('把没打卡的固定项清出今日', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.dailyFlow.openDay(DATE);
+
+    await harness.dailyFlow.closeDay(DATE);
+
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
   });
 });
 

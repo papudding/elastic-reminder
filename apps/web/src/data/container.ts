@@ -97,6 +97,7 @@ export async function createContainer(): Promise<AppContainer> {
     dailyFlow,
     today,
     draw,
+    routines,
     settings,
     notifier: createBrowserNotifier(),
   });

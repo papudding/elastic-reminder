@@ -140,6 +140,7 @@ export function createContainer(dbPath: string): ServerContainer {
         dailyFlow,
         today,
         draw,
+        routines,
         settings: repositories.settings,
         notifier: consoleNotifier,
       }),

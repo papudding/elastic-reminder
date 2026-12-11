@@ -89,7 +89,7 @@ export class TodayService {
   }
 
   /** FR-21：回顾节点或点击「今日完成」时，扫描未完成条目连同进度放回总库。 */
-  async recycleUnfinished(date: string): Promise<Task[]> {
+  async recycleUnfinished(date: string, options: { keepRoutineEntries?: boolean } = {}): Promise<Task[]> {
     const plan = await this.deps.dayPlans.get(date);
     const now = this.now();
     const remaining: TodayEntry[] = [];
@@ -101,7 +101,14 @@ export class TodayService {
         continue;
       }
       const task = await this.deps.tasks.get(entry.taskId);
-      if (task === null || entry.source === 'routine') {
+      if (task === null) {
+        continue;
+      }
+      if (entry.source === 'routine') {
+        // 日间回顾不碰固定项：没打卡的留在今日，收官与「今日完成」才清出。
+        if (options.keepRoutineEntries === true) {
+          remaining.push(entry);
+        }
         continue;
       }
       assertTransition(task.status, 'pool');
