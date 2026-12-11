@@ -176,8 +176,19 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
-      {!readOnly && (
+      {task.status === 'archived' ? (
         <div className="card-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void run(() => container.taskPool.restoreTask(task.id))}
+          >
+            放回库里
+          </button>
+        </div>
+      ) : (
+        !readOnly && (
+          <div className="card-actions">
           {editing ? (
             <>
               <button
@@ -241,7 +252,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
               </button>
             </>
           )}
-        </div>
+          </div>
+        )
       )}
 
       <ConfirmDialog

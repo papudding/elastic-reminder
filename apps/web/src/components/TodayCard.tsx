@@ -72,6 +72,8 @@ export function TodayCard({
         </div>
       )}
 
+      {!isRoutine && subtasks.length > 0 && <p className="muted">进度由子任务决定，勾选子任务即可</p>}
+
       {subtasks.length > 0 && (
         <ul className="subtasks">
           {subtasks.map((subtask) => (
