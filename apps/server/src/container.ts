@@ -13,7 +13,6 @@ import {
   StatsService,
   TaskPoolService,
   TodayService,
-  type AiAdvisor,
   type Clock,
   type DayContextRepository,
   type DayPlanRepository,
@@ -45,7 +44,7 @@ const consoleNotifier: Notifier = {
 export interface ServerContainer {
   db: DatabaseSync;
   /** 未配置 DEEPSEEK_API_KEY 时为 undefined，抽取一律走规则。 */
-  advisor: AiAdvisor | undefined;
+  advisor: DeepSeekAdvisor | undefined;
   repositories: {
     tasks: TaskRepository;
     dayPlans: DayPlanRepository;
@@ -84,7 +83,7 @@ export function createContainer(dbPath: string): ServerContainer {
     clock: systemClock,
     ids: uuidGenerator,
   });
-  const advisor: AiAdvisor | undefined =
+  const advisor: DeepSeekAdvisor | undefined =
     config.deepseek.apiKey === null
       ? undefined
       : new DeepSeekAdvisor({

@@ -1,4 +1,4 @@
-import type { DayContext, DrawSuggestion, TaskWeight, TimeSlot } from '@elastic-reminder/domain';
+import type { DayContext, DrawSuggestion, Task, TaskWeight, TimeSlot } from '@elastic-reminder/domain';
 
 export interface RawSuggestion {
   taskId: string;
@@ -13,6 +13,18 @@ export interface PromptCandidate {
   tags: string[];
   estimatedMinutes: number | null;
   progress: number;
+}
+
+/** 只把提示词需要的字段发给模型，任务备注等不外传。 */
+export function toPromptCandidate(task: Task): PromptCandidate {
+  return {
+    id: task.id,
+    title: task.title,
+    weight: task.weight,
+    tags: task.tags,
+    estimatedMinutes: task.estimatedMinutes,
+    progress: task.progress,
+  };
 }
 
 const HHMM_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;

@@ -11,7 +11,7 @@ import {
   type TaskIntent,
   type TodayEntry,
 } from '@elastic-reminder/domain';
-import { toDrawSuggestions, buildDrawPrompt, type RawSuggestion } from './suggestionMap.js';
+import { toDrawSuggestions, buildDrawPrompt, toPromptCandidate, type PromptCandidate, type RawSuggestion } from './suggestionMap.js';
 
 const suggestionSchema = z.object({
   suggestions: z.array(
@@ -47,7 +47,24 @@ export class DeepSeekAdvisor implements AiAdvisor {
     context: DayContext;
     settings: Settings;
   }): Promise<DrawSuggestion[]> {
-    const count = Math.max(input.settings.drawCountMin, 1);
+    return this.recommendFromCandidates({
+      date: input.date,
+      candidates: input.candidates.map(toPromptCandidate),
+      context: input.context,
+      count: Math.max(input.settings.drawCountMin, 1),
+    });
+  }
+
+  /**
+   * 无状态建议：只吃提示词需要的候选字段，不读写任务库。
+   * 手机端把本地候选发过来，服务端只负责问模型。
+   */
+  async recommendFromCandidates(input: {
+    date: string;
+    candidates: readonly PromptCandidate[];
+    context: DayContext;
+    count: number;
+  }): Promise<DrawSuggestion[]> {
     const result = await generateObject({
       model: this.provider(this.model),
       schema: suggestionSchema,
@@ -55,17 +72,17 @@ export class DeepSeekAdvisor implements AiAdvisor {
         date: input.date,
         candidates: input.candidates,
         context: input.context,
-        count,
+        count: input.count,
       }),
       // 护栏：generateObject 不接受 timeout 选项，用 AbortSignal 卡 15 秒总预算
-      // （含一次重试）；超时或失败由 DrawService 退回规则抽取。
+      // （含一次重试）；超时或失败由调用方退回规则抽取。
       abortSignal: AbortSignal.timeout(15_000),
       maxRetries: 1,
     });
     return toDrawSuggestions(
       result.object.suggestions as RawSuggestion[],
       input.candidates.map((candidate) => candidate.id),
-      count,
+      input.count,
     );
   }
 
