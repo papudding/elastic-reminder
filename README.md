@@ -90,7 +90,10 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 - 调用频次：每个会抽取的回顾节点最多一次（09:00 / 14:00 / 17:00），手动点「去库里抽新的」也算一次；22:00 收官不抽取因而不调用。
 - 护栏：单次调用总预算 15 秒（`AbortSignal.timeout(15_000)`，含一次 `maxRetries: 1` 重试），不设每日调用上限；超时或失败直接退回规则并在 `reasons.fallback` 说明。注意 `generateObject` 的类型显式排除 `timeout` 选项，只能用 abortSignal 实现。
 - 推荐理由：模型给的 `reason` 写入今日条目 `aiReason`，今日卡片显示「AI：一句话理由」；退回规则抽取时该字段为空、不显示。落库为 SQLite `today_entries.ai_reason` 列（含旧库迁移），IndexedDB 侧读时按 schema 补默认值、无需升库版本。
-- API key 只从服务端环境变量 `DEEPSEEK_API_KEY` 读取，不进浏览器、不落库；`GET /api/advisor/status` 返回 `{ configured, model, engine }`。
+- API key 有两个来源：服务端环境变量 `DEEPSEEK_API_KEY`（默认），或设置页填写的 key。页面填的 key 存在本机浏览器 localStorage（`elastic-reminder.ai-config`，与接口地址、接口 token 一起），每次 AI 请求用 `x-deepseek-key` 头发给服务端；服务端只在内存里按 key 复用顾问实例，**不落盘、不写日志**。两者都没有时接口返回 503。
+  - 接口地址走非本机的明文 http 且填了 key 时，设置页会警告 key 会明文传输。
+  - 模型调用失败返回 502 并带上原因；设置页「测试连接」用一次最小解析请求验证配置，能直接看到 DeepSeek 的报错。
+  - `GET /api/advisor/status` 返回 `{ configured, acceptsRequestKey, model, engine }`。
 - 兜底（FR-72）：模型输出先过校验——候选外的 id 与重复 id 丢掉、超名额截断；建议里没有轻量时强制换入一条；调用失败或没有可用建议时退回基础规则并在抽取结果里说明。人工纠偏沿用「换一条 / 放进今日 / 放回库里」。
 - 切换方式：设置页「AI 抽取」里选「AI 推荐」（写 `settings.drawEngine`），或 `PUT /api/settings {"drawEngine":"ai"}`。
 - 手机端接入：Web PWA 在线时把本地候选（id / 标题 / 轻重 / 标签 / 预估 / 进度）、当天日类型、忙碌时段与近 7 天完成情况 POST 给 `POST /api/advisor/draw`，服务端只问模型、**不读写任务库**；接口地址与 token 存在浏览器本地（留空表示同源）。离线、503、超时都自动退回规则，今日页显示「AI 推荐不可用，已按基础规则抽取」。任务数据始终只在本机浏览器里。
