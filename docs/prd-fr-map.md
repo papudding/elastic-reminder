@@ -11,7 +11,7 @@
 | FR-03 | P0 | `taskPoolService.setProgress`、`domain/src/rules/progress.ts` | 已实现 |
 | FR-04 | P0 | `model/task.ts`（`tags` / `weight`）、快速加任务与编辑表单 | 已实现 |
 | FR-05 | P1 | `model/task.ts`（`estimatedMinutes`）、快速加任务与编辑表单录入、卡片展示 | 已实现 |
-| FR-06 | P1 | `ports/repositories.ts`（`TaskFilter`）、任务库筛选 chips | 已实现 |
+| FR-06 | P1 | `ports/repositories.ts`（`TaskFilter`）、任务库筛选 chips（含「已归档」只读视图） | 已实现 |
 
 ## 4.2 每日抽取
 
@@ -24,7 +24,7 @@
 | FR-14 | P0 | `todayService.replaceEntry`、`drawService.drawSpecific` | 已实现 |
 | FR-15 | P0 | `settings.drawGranularity`、`settingsService.updateSettings` | 已实现 |
 | FR-16 | P1 | `settings.workdayTagRatio / weekendTagRatio`、`rules/drawSelection.ts`（配额）、设置页比例录入 | 已实现 |
-| FR-17 | P1 | `settings.drawEngine`、`apps/server/src/ai/deepSeekAdvisor.ts`、`GET /api/advisor/status` | 已实现（服务端 DeepSeek provider；Web PWA 仍走规则，见 README 说明） |
+| FR-17 | P1 | `settings.drawEngine`、`apps/server/src/ai/deepSeekAdvisor.ts`、`POST /api/advisor/draw`、`apps/web/src/data/httpAdvisor.ts`、设置页「AI 抽取」 | 已实现（服务端 DeepSeek provider；手机端在线时走无状态建议端点，失败退回规则） |
 
 ## 4.3 今日列表与进度回收
 

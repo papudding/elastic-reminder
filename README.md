@@ -84,8 +84,12 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 - 推荐理由：模型给的 `reason` 写入今日条目 `aiReason`，今日卡片显示「AI：一句话理由」；退回规则抽取时该字段为空、不显示。落库为 SQLite `today_entries.ai_reason` 列（含旧库迁移），IndexedDB 侧读时按 schema 补默认值、无需升库版本。
 - API key 只从服务端环境变量 `DEEPSEEK_API_KEY` 读取，不进浏览器、不落库；`GET /api/advisor/status` 返回 `{ configured, model, engine }`。
 - 兜底（FR-72）：模型输出先过校验——候选外的 id 与重复 id 丢掉、超名额截断；建议里没有轻量时强制换入一条；调用失败或没有可用建议时退回基础规则并在抽取结果里说明。人工纠偏沿用「换一条 / 放进今日 / 放回库里」。
-- 切换方式：`PUT /api/settings {"drawEngine":"ai"}`。**Web PWA 仍走规则**——AI 需要服务端在跑，PWA 的离线优先不受影响。
+- 切换方式：设置页「AI 抽取」里选「AI 推荐」（写 `settings.drawEngine`），或 `PUT /api/settings {"drawEngine":"ai"}`。
+- 手机端接入：Web PWA 在线时把本地候选（id / 标题 / 轻重 / 标签 / 预估 / 进度）与当天日类型、忙碌时段 POST 给 `POST /api/advisor/draw`，服务端只问模型、**不读写任务库**；接口地址与 token 存在浏览器本地（留空表示同源）。离线、503、超时都自动退回规则，今日页显示「AI 推荐不可用，已按基础规则抽取」。任务数据始终只在本机浏览器里。
+- 知情提示（NFR-07）：设置页开启 AI 时写明候选字段会发给服务端。
 - 真实调用未验证：本环境没有 API key。带 key 跑一次即可验证：`DEEPSEEK_API_KEY=... npm test`（`apps/server/test/ai.test.ts` 里那条被跳过的用例会自动执行）。
+
+**归档视图已实现（FR-06 / FR-24）**：任务库「已归档」筛选按完成时间倒序展示已完成任务，卡片只读（无编辑、拆分、放进今日、归档、删除），显示完成日期。归档任务不再出现在其他筛选里。
 
 **NFR-03 离线可用已断网实测**：生产构建下 service worker 接管后断网重载，应用外壳正常渲染，IndexedDB 读写照常（添加任务、打开当天自动抽取均可离线完成）。
 
