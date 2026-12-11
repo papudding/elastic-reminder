@@ -5,12 +5,15 @@ import {
   dayContextSchema,
   dayTypeSchema,
   localDateSchema,
+  taskKindSchema,
+  taskStatusSchema,
   taskWeightSchema,
 } from '@elastic-reminder/domain';
 import { config } from '../config.js';
 import type { ServerContainer } from '../container.js';
 
 const MAX_CANDIDATES = 50;
+const MAX_PARSE_TASKS = 200;
 
 const drawBodySchema = z.object({
   date: localDateSchema,
@@ -29,6 +32,20 @@ const drawBodySchema = z.object({
       }),
     )
     .max(MAX_CANDIDATES),
+});
+
+const parseBodySchema = z.object({
+  text: z.string().min(1).max(500),
+  tasks: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string().min(1).max(200),
+        kind: taskKindSchema,
+        status: taskStatusSchema,
+      }),
+    )
+    .max(MAX_PARSE_TASKS),
 });
 
 export function advisorRouter(container: ServerContainer): Router {
@@ -71,6 +88,21 @@ export function advisorRouter(container: ServerContainer): Router {
       count: body.count,
     });
     res.json({ suggestions });
+  });
+
+  /**
+   * FR-75：无状态指令解析。只把库里的任务 id / 标题 / 种类 / 状态发给模型用于定位，
+   * 意图由手机端确认后自行落库。
+   */
+  router.post('/parse', async (req, res) => {
+    const body = parseBodySchema.parse(req.body);
+    const advisor = container.advisor;
+    if (advisor === undefined) {
+      res.status(503).json({ error: '未配置 AI 服务（DEEPSEEK_API_KEY）' });
+      return;
+    }
+    const intents = await advisor.parseInstruction({ text: body.text, tasks: body.tasks });
+    res.json({ intents });
   });
 
   return router;
