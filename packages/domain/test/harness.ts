@@ -2,6 +2,7 @@ import {
   DailyFlowService,
   DayContextService,
   DrawService,
+  ReviewNodeService,
   RoutineService,
   SettingsService,
   TaskPoolService,
@@ -10,6 +11,7 @@ import {
 import {
   FakeDayContextRepository,
   FakeDayPlanRepository,
+  FakeNotifier,
   FakeSettingsRepository,
   FakeTaskRepository,
   FixedClock,
@@ -33,6 +35,8 @@ export function createHarness(randomValues: number[] = [0]) {
   const dayContext = new DayContextService({ dayContexts, ids });
   const settingsService = new SettingsService({ settings });
   const dailyFlow = new DailyFlowService({ today, draw, routines });
+  const notifier = new FakeNotifier();
+  const reviewNode = new ReviewNodeService({ dailyFlow, today, draw, settings, notifier });
 
   return {
     tasks,
@@ -49,6 +53,8 @@ export function createHarness(randomValues: number[] = [0]) {
     dayContext,
     settingsService,
     dailyFlow,
+    notifier,
+    reviewNode,
   };
 }
 

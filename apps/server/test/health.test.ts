@@ -88,3 +88,27 @@ describe('每日主流程', () => {
     await expect(today.json()).resolves.toEqual([]);
   });
 });
+
+describe('回顾节点', () => {
+  it('22:00 节点回收未完成条目且不补抽', async () => {
+    await post('/api/tasks', { title: '晚间任务', kind: 'flexible', weight: 'light' });
+    await post('/api/today/open', { date: DATE });
+
+    const response = await post('/api/review/run', { node: '22:00', date: DATE });
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as {
+      ran: boolean;
+      recycled: { status: string }[];
+      drawn: unknown[];
+    };
+    expect(result.ran).toBe(true);
+    expect(result.recycled.length).toBeGreaterThan(0);
+    expect(result.recycled.every((task) => task.status === 'pool')).toBe(true);
+    expect(result.drawn).toEqual([]);
+  });
+
+  it('非法节点返回 400', async () => {
+    const response = await post('/api/review/run', { node: '12:30', date: DATE });
+    expect(response.status).toBe(400);
+  });
+});

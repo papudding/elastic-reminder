@@ -7,6 +7,8 @@ import {
   type DayPlan,
   type DayPlanRepository,
   type IdGenerator,
+  type Notification,
+  type Notifier,
   type RandomSource,
   type Settings,
   type SettingsRepository,
@@ -135,5 +137,13 @@ export class SequenceRandom implements RandomSource {
     const value = this.values[this.index % this.values.length] ?? 0;
     this.index += 1;
     return value;
+  }
+}
+
+export class FakeNotifier implements Notifier {
+  readonly sent: Notification[] = [];
+
+  async notify(notification: Notification): Promise<void> {
+    this.sent.push(notification);
   }
 }

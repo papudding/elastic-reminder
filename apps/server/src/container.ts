@@ -4,6 +4,7 @@ import {
   DailyFlowService,
   DayContextService,
   DrawService,
+  ReviewNodeService,
   RoutineService,
   SettingsService,
   TaskPoolService,
@@ -12,6 +13,7 @@ import {
   type DayContextRepository,
   type DayPlanRepository,
   type IdGenerator,
+  type Notifier,
   type RandomSource,
   type SettingsRepository,
   type TaskRepository,
@@ -27,6 +29,11 @@ import {
 const systemClock: Clock = { now: () => new Date() };
 const uuidGenerator: IdGenerator = { next: () => randomUUID() };
 const systemRandom: RandomSource = { next: () => Math.random() };
+const consoleNotifier: Notifier = {
+  notify: async (notification) => {
+    console.log(`[review ${notification.node ?? '-'}] ${notification.body}`);
+  },
+};
 
 export interface ServerContainer {
   db: DatabaseSync;
@@ -44,6 +51,7 @@ export interface ServerContainer {
     dayContext: DayContextService;
     settings: SettingsService;
     dailyFlow: DailyFlowService;
+    reviewNode: ReviewNodeService;
   };
 }
 
@@ -81,6 +89,8 @@ export function createContainer(dbPath: string): ServerContainer {
     ids: uuidGenerator,
   });
 
+  const dailyFlow = new DailyFlowService({ today, draw, routines });
+
   return {
     db,
     repositories,
@@ -91,7 +101,14 @@ export function createContainer(dbPath: string): ServerContainer {
       routines,
       dayContext: new DayContextService({ dayContexts: repositories.dayContexts, ids: uuidGenerator }),
       settings: new SettingsService({ settings: repositories.settings }),
-      dailyFlow: new DailyFlowService({ today, draw, routines }),
+      dailyFlow,
+      reviewNode: new ReviewNodeService({
+        dailyFlow,
+        today,
+        draw,
+        settings: repositories.settings,
+        notifier: consoleNotifier,
+      }),
     },
   };
 }

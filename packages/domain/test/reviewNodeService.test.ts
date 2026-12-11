@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { createHarness } from './harness.js';
+
+const DATE = '2026-12-11';
+
+describe('runNode 09:00（FR-50）', () => {
+  it('投放固定项并抽取弹性任务，发出轻通知', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible' });
+
+    const result = await harness.reviewNode.runNode('09:00', DATE);
+
+    expect(result.ran).toBe(true);
+    const items = await harness.today.getToday(DATE);
+    expect(items).toHaveLength(3);
+    expect(result.notified).toBe(true);
+    expect(harness.notifier.sent[0]?.node).toBe('09:00');
+  });
+});
+
+describe('runNode 14:00 / 17:00（FR-51 / FR-52）', () => {
+  it('回收未完成条目（带进度）并补抽', async () => {
+    const harness = createHarness();
+    for (const title of ['任务一', '任务二', '任务三', '任务四']) {
+      await harness.taskPool.createTask({ title, kind: 'flexible' });
+    }
+    const drawn = await harness.draw.draw(DATE);
+    const first = drawn.entries[0]?.taskId ?? '';
+    await harness.taskPool.setProgress(first, 50);
+
+    const result = await harness.reviewNode.runNode('14:00', DATE);
+
+    expect(result.recycled).toHaveLength(2);
+    expect(result.recycled.some((task) => task.id === first && task.progress === 50)).toBe(true);
+    expect(result.drawn).toHaveLength(2);
+    expect(result.notified).toBe(true);
+  });
+
+  it('完成的条目不被回收', async () => {
+    const harness = createHarness();
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE);
+    const entry = drawn.entries[0];
+    if (entry === undefined) {
+      throw new Error('未抽到任务');
+    }
+    await harness.taskPool.setProgress(entry.taskId, 100);
+    await harness.today.completeEntry(DATE, entry.id);
+
+    const result = await harness.reviewNode.runNode('17:00', DATE);
+
+    expect(result.recycled).toHaveLength(0);
+  });
+});
+
+describe('runNode 22:00（FR-53）', () => {
+  it('剩余全部留库，不再补抽', async () => {
+    const harness = createHarness();
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible' });
+    await harness.draw.draw(DATE);
+
+    const result = await harness.reviewNode.runNode('22:00', DATE);
+
+    expect(result.recycled).toHaveLength(2);
+    expect(result.drawn).toHaveLength(0);
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+    expect((await harness.taskPool.listPool()).every((task) => task.status === 'pool')).toBe(true);
+  });
+});
+
+describe('节点开关与通知密度（NFR-05）', () => {
+  it('设置里关掉的节点不执行', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ reviewNodes: ['09:00', '22:00'] });
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible' });
+    await harness.draw.draw(DATE);
+
+    const result = await harness.reviewNode.runNode('14:00', DATE);
+
+    expect(result.ran).toBe(false);
+    expect(result.recycled).toHaveLength(0);
+    expect(harness.notifier.sent).toHaveLength(0);
+    expect(await harness.today.getToday(DATE)).toHaveLength(1);
+  });
+
+  it('关闭通知后节点照常执行但不发通知', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ notificationsEnabled: false });
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible' });
+    await harness.draw.draw(DATE);
+
+    const result = await harness.reviewNode.runNode('22:00', DATE);
+
+    expect(result.recycled).toHaveLength(1);
+    expect(result.notified).toBe(false);
+    expect(harness.notifier.sent).toHaveLength(0);
+  });
+});
