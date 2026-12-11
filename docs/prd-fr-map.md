@@ -103,3 +103,15 @@
 | FR-110 | P0 | Web 端 IndexedDB 本地数据，无账号体系 | 已实现 |
 | FR-111 | P1 | 外部 AI 接口鉴权 | 未建 |
 | FR-112 | P0 | 同 FR-25 | 已实现 |
+
+## 非功能需求
+
+| 编号 | 落点 | 状态 |
+| --- | --- | --- |
+| NFR-01 轻量 | PWA 首屏即今日列表 | 已实现，未做量化测量 |
+| NFR-02 随手可用 | 悬浮快加、卡片内直接操作 | 已实现，未做量化测量 |
+| NFR-03 离线可用 | IndexedDB 本地仓储、PWA service worker | 已实现，未做断网实测 |
+| NFR-04 防误触 | `ConfirmDialog` 二次确认、进度 ±10 可撤销 | 已实现 |
+| NFR-05 通知克制 | `settings.notificationsEnabled`、节点勾选 | 已实现 |
+| NFR-06 数据可携 | `domain/src/services/exportService.ts`、`GET /api/export`、设置页「导出数据」 | 已实现 |
+| NFR-07 隐私 | 纯本地数据，无账号、无上云 | 已实现（AI 调用前的用户知情随 AI 能力一起做） |
