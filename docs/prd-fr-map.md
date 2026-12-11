@@ -80,7 +80,7 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-80 | P1 | `domain/src/services/statsService.ts` | 占位 |
+| FR-80 | P1 | `domain/src/services/statsService.ts`、`GET /api/stats/weekly`、Web 统计页 | 已实现 |
 | FR-81 | P2 | `statsService.poolHealth` | 占位 |
 
 ## 4.10 手机端交互
