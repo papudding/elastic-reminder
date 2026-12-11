@@ -55,7 +55,9 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
   return (
     <article className="card">
       <div className="card-head">
-        <span className="badge">{task.status === 'today' ? '今日' : '在库'}</span>
+        <span className="badge">
+          {task.status === 'frozen' ? '冷冻' : task.status === 'today' ? '今日' : '在库'}
+        </span>
         <span className="muted">{WEIGHT_LABEL[task.weight]}</span>
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
         {task.tags.map((tag) => (
@@ -193,6 +195,11 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
             <button type="button" className="btn" onClick={() => setExpanded((current) => !current)}>
               {expanded ? '收起' : '拆子任务'}
             </button>
+            {task.status === 'frozen' && (
+              <button type="button" className="btn" onClick={() => void run(() => container.stale.unfreeze(task.id))}>
+                解冻
+              </button>
+            )}
             {task.status === 'pool' && (
               <button
                 type="button"

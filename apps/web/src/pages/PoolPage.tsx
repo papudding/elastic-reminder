@@ -6,7 +6,7 @@ import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
 import { PoolTaskCard } from '../components/PoolTaskCard';
 
-type PoolFilter = 'all' | 'work' | 'personal' | 'light' | 'stale';
+type PoolFilter = 'all' | 'work' | 'personal' | 'light' | 'stale' | 'frozen';
 
 const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -14,6 +14,7 @@ const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'personal', label: '个人' },
   { key: 'light', label: '轻量' },
   { key: 'stale', label: '滞留' },
+  { key: 'frozen', label: '冷冻区' },
 ];
 
 function matchesFilter(task: Task, filter: PoolFilter, staleIds: Set<string>): boolean {
@@ -29,7 +30,10 @@ function matchesFilter(task: Task, filter: PoolFilter, staleIds: Set<string>): b
   if (filter === 'stale') {
     return staleIds.has(task.id);
   }
-  return true;
+  if (filter === 'frozen') {
+    return task.status === 'frozen';
+  }
+  return task.status !== 'frozen';
 }
 
 /** FR-01～FR-04 / FR-93：弹性任务库，按类型筛选。 */
@@ -40,26 +44,30 @@ export function PoolPage() {
   const [children, setChildren] = useState<Record<string, Task[]>>({});
   const [filter, setFilter] = useState<PoolFilter>('all');
   const [staleIds, setStaleIds] = useState<Set<string>>(new Set());
+  const [freezeIds, setFreezeIds] = useState<Set<string>>(new Set());
   const [sweepSort, setSweepSort] = useState(false);
   const [title, setTitle] = useState('');
   const [weight, setWeight] = useState<TaskWeight>('medium');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [all, remind] = await Promise.all([
+    const [all, remind, settings] = await Promise.all([
       container.taskPool.listPool(),
       container.stale.listRemindCandidates(),
+      container.settings.getSettings(),
     ]);
     setTasks(
       all.filter(
         (task) =>
           task.kind === 'flexible' &&
           task.parentId === null &&
-          (task.status === 'pool' || task.status === 'today'),
+          (task.status === 'pool' || task.status === 'today' || task.status === 'frozen'),
       ),
     );
     setChildren(groupChildren(all));
     setStaleIds(new Set(remind.map((task) => task.id)));
+    const freezable = await container.stale.scanStale(settings.staleFreezeDays);
+    setFreezeIds(new Set(freezable.map((task) => task.id)));
   }, [container]);
 
   useEffect(() => {
@@ -70,6 +78,17 @@ export function PoolPage() {
     try {
       await container.taskPool.createTask({ title, kind: 'flexible', weight });
       setTitle('');
+      setError(null);
+      await load();
+      bump();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    }
+  }
+
+  async function freezeNow(): Promise<void> {
+    try {
+      await container.stale.freezeStale();
       setError(null);
       await load();
       bump();
@@ -93,6 +112,15 @@ export function PoolPage() {
           {staleIds.size} 条任务超过一年没触动，这事儿还想去吗？
           <button type="button" className="btn" onClick={() => setFilter('stale')}>
             只看滞留
+          </button>
+        </p>
+      )}
+
+      {freezeIds.size > 0 && filter !== 'frozen' && (
+        <p className="notice">
+          {freezeIds.size} 条任务超过半年没碰，可以先冷冻起来不占视野。
+          <button type="button" className="btn" onClick={() => void freezeNow()}>
+            一键冷冻
           </button>
         </p>
       )}
@@ -140,7 +168,9 @@ export function PoolPage() {
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
-      {visible.length === 0 && <div className="empty-state">库里还没有任务</div>}
+      {visible.length === 0 && (
+        <div className="empty-state">{filter === 'frozen' ? '冷冻区是空的' : '库里还没有任务'}</div>
+      )}
 
       {visible.map((task) => (
         <PoolTaskCard

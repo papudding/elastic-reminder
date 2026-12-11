@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { WeeklyCompletion } from '@elastic-reminder/domain';
+import type { PoolHealth, WeeklyCompletion } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
@@ -7,11 +7,12 @@ import { localDate } from '../app/format';
 
 const RANGES = [4, 8, 12];
 
-/** FR-80：按周展示实际完成量，便于调整抽取数量与节奏。 */
+/** FR-80 / FR-81：按周完成量与库健康度。 */
 export function StatsPage() {
   const container = useContainer();
   const { version } = useRefresh();
   const [weeks, setWeeks] = useState<WeeklyCompletion[]>([]);
+  const [health, setHealth] = useState<PoolHealth | null>(null);
   const [range, setRange] = useState(4);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,7 +20,12 @@ export function StatsPage() {
     const to = new Date();
     const from = new Date();
     from.setDate(from.getDate() - (range * 7 - 1));
-    setWeeks(await container.stats.weeklyCompletion(localDate(from), localDate(to)));
+    const [weekly, poolHealth] = await Promise.all([
+      container.stats.weeklyCompletion(localDate(from), localDate(to)),
+      container.stats.poolHealth(),
+    ]);
+    setWeeks(weekly);
+    setHealth(poolHealth);
   }, [container, range]);
 
   useEffect(() => {
@@ -45,6 +51,25 @@ export function StatsPage() {
       </div>
 
       {error !== null && <p className="notice notice-error">{error}</p>}
+
+      {health !== null && (
+        <article className="card">
+          <div className="card-head">
+            <span className="badge">库健康度</span>
+            {health.totalCount > 0 && (
+              <span className="muted">滞留占比 {Math.round(health.staleRatio * 100)}%</span>
+            )}
+          </div>
+          <p>
+            在库 {health.totalCount} 条 · 超过一年没触动 {health.staleCount} 条
+          </p>
+          {health.totalCount > 0 && (
+            <div className="progress">
+              <div className="progress-bar" style={{ width: `${Math.min(health.staleRatio * 100, 100)}%` }} />
+            </div>
+          )}
+        </article>
+      )}
 
       {weeks.length === 0 && <div className="empty-state">这段时间还没有记录</div>}
 
