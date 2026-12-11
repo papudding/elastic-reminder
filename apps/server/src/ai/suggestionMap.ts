@@ -1,4 +1,14 @@
-import type { DayContext, DrawSuggestion, Task, TaskWeight, TimeSlot } from '@elastic-reminder/domain';
+import type {
+  Cycle,
+  DayContext,
+  DrawSuggestion,
+  Task,
+  TaskIntent,
+  TaskKind,
+  TaskRef,
+  TaskWeight,
+  TimeSlot,
+} from '@elastic-reminder/domain';
 
 export interface RawSuggestion {
   taskId: string;
@@ -89,6 +99,108 @@ export function buildDrawPrompt(input: {
     '只能推荐下面列出的 id，不要发明任务。每条给一句简短中文理由；' +
       '能为某条安排时段时给 slot（HH:mm，必须落在空闲段内），否则 slot 置 null。',
     '候选：',
+    ...lines,
+  ].join('\n');
+}
+export interface RawIntent {
+  action?: string;
+  taskId?: string | null;
+  title?: string | null;
+  requiresConfirmation?: boolean;
+  kind?: string | null;
+  weight?: string | null;
+  tags?: unknown;
+  cycle?: string | null;
+  estimatedMinutes?: number | null;
+}
+
+const ACTIONS = ['create', 'update', 'delete'] as const;
+const KINDS = ['flexible', 'routine'] as const;
+const WEIGHTS = ['light', 'medium', 'heavy'] as const;
+const CYCLES = ['daily', 'weekday', 'weekend'] as const;
+const MAX_TITLE = 200;
+
+function pickAttributes(item: RawIntent): Partial<TaskIntent> {
+  const attributes: Partial<TaskIntent> = {};
+  if (typeof item.kind === 'string' && (KINDS as readonly string[]).includes(item.kind)) {
+    attributes.kind = item.kind as TaskKind;
+  }
+  if (typeof item.weight === 'string' && (WEIGHTS as readonly string[]).includes(item.weight)) {
+    attributes.weight = item.weight as TaskWeight;
+  }
+  if (typeof item.cycle === 'string' && (CYCLES as readonly string[]).includes(item.cycle)) {
+    attributes.cycle = item.cycle as Cycle;
+  }
+  if (
+    Array.isArray(item.tags) &&
+    item.tags.every((tag) => typeof tag === 'string' && tag.length > 0)
+  ) {
+    attributes.tags = item.tags as string[];
+  }
+  if (
+    typeof item.estimatedMinutes === 'number' &&
+    Number.isInteger(item.estimatedMinutes) &&
+    item.estimatedMinutes > 0
+  ) {
+    attributes.estimatedMinutes = item.estimatedMinutes;
+  }
+  return attributes;
+}
+
+/**
+ * FR-75：模型输出先过校验——库里没有的 taskId 丢掉、缺标题或缺 taskId 的丢掉、
+ * 删除一律要求确认、枚举外的属性归一为缺省。
+ */
+export function toTaskIntents(raw: readonly RawIntent[], taskIds: readonly string[]): TaskIntent[] {
+  const allowed = new Set(taskIds);
+  const intents: TaskIntent[] = [];
+
+  for (const item of raw) {
+    const action = (ACTIONS as readonly string[]).includes(item.action ?? '') ? (item.action as TaskIntent['action']) : null;
+    if (action === null) {
+      continue;
+    }
+    const title = typeof item.title === 'string' ? item.title.slice(0, MAX_TITLE) : null;
+    const taskId = typeof item.taskId === 'string' && allowed.has(item.taskId) ? item.taskId : null;
+
+    if (action === 'create') {
+      if (title === null || title === '') {
+        continue;
+      }
+      intents.push({ action, taskId: null, title, requiresConfirmation: false, ...pickAttributes(item) });
+      continue;
+    }
+    if (taskId === null) {
+      continue;
+    }
+    if (action === 'delete') {
+      intents.push({ action, taskId, title, requiresConfirmation: true });
+      continue;
+    }
+    intents.push({ action, taskId, title, requiresConfirmation: false, ...pickAttributes(item) });
+  }
+
+  return intents;
+}
+
+/** FR-75：把一句话与库里任务交给模型，只允许输出库里已有的 taskId。 */
+export function buildParsePrompt(input: { text: string; tasks: readonly TaskRef[] }): string {
+  const lines = input.tasks.map(
+    (task) => `- id=${task.id} 「${task.title}」 类型=${task.kind} 状态=${task.status}`,
+  );
+  return [
+    '你是弹性任务清单的指令解析助手。把用户的一句话拆成任务意图，只输出 JSON。',
+    `用户指令：${input.text}`,
+    '每条意图的字段：',
+    '- action：create（新增）/ update（修改）/ delete（删除）',
+    '- taskId：修改与删除必须填下面列表里的 id；新增填 null',
+    '- title：新增必填；修改时填新标题；删除可填原标题',
+    '- requiresConfirmation：删除必须为 true',
+    '- kind：flexible（弹性任务）或 routine（每日固定项），不确定就省略',
+    '- cycle：daily / weekday / weekend；按星期几的周期不支持，不要编造',
+    '- weight：light / medium / heavy；tags：work / personal；estimatedMinutes：正整数',
+    '不要发明列表之外的 id，也不要输出多余说明。',
+    '库里任务：',
     ...lines,
   ].join('\n');
 }

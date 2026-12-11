@@ -9,9 +9,19 @@ import {
   type Settings,
   type Task,
   type TaskIntent,
+  type TaskRef,
   type TodayEntry,
 } from '@elastic-reminder/domain';
-import { toDrawSuggestions, buildDrawPrompt, toPromptCandidate, type PromptCandidate, type RawSuggestion } from './suggestionMap.js';
+import {
+  toDrawSuggestions,
+  buildDrawPrompt,
+  buildParsePrompt,
+  toPromptCandidate,
+  toTaskIntents,
+  type PromptCandidate,
+  type RawIntent,
+  type RawSuggestion,
+} from './suggestionMap.js';
 
 const suggestionSchema = z.object({
   suggestions: z.array(
@@ -19,6 +29,22 @@ const suggestionSchema = z.object({
       taskId: z.string().min(1),
       reason: z.string().default(''),
       slot: z.object({ start: z.string(), end: z.string() }).nullable().default(null),
+    }),
+  ),
+});
+
+const intentSchema = z.object({
+  intents: z.array(
+    z.object({
+      action: z.string(),
+      taskId: z.string().nullable().default(null),
+      title: z.string().nullable().default(null),
+      requiresConfirmation: z.boolean().default(false),
+      kind: z.string().nullable().optional(),
+      weight: z.string().nullable().optional(),
+      tags: z.array(z.string()).nullable().optional(),
+      cycle: z.string().nullable().optional(),
+      estimatedMinutes: z.number().nullable().optional(),
     }),
   ),
 });
@@ -90,7 +116,18 @@ export class DeepSeekAdvisor implements AiAdvisor {
     throw new NotImplementedError('FR-73 的 AI 时段排布（当前由规则排布，建议时段随抽取推荐给出）');
   }
 
-  async parseInstruction(_text: string): Promise<TaskIntent[]> {
-    throw new NotImplementedError('FR-75 解析自然语言指令');
+  /** FR-75：把一句话解析成意图；输出先过 toTaskIntents 校验再返回。 */
+  async parseInstruction(input: { text: string; tasks: readonly TaskRef[] }): Promise<TaskIntent[]> {
+    const result = await generateObject({
+      model: this.provider(this.model),
+      schema: intentSchema,
+      prompt: buildParsePrompt({ text: input.text, tasks: input.tasks }),
+      abortSignal: AbortSignal.timeout(15_000),
+      maxRetries: 1,
+    });
+    return toTaskIntents(
+      result.object.intents as RawIntent[],
+      input.tasks.map((task) => task.id),
+    );
   }
 }

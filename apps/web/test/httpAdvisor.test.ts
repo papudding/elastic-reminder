@@ -71,7 +71,15 @@ describe('HttpAdvisor', () => {
       fetchImpl: async () => new Response(JSON.stringify({ error: '未配置 AI 服务' }), { status: 503 }),
     });
 
-    await expect(advisor.recommendDraw(INPUT)).rejects.toThrow(/503/);
+    await expect(advisor.recommendDraw(INPUT)).rejects.toThrow('未配置 AI 服务');
+  });
+
+  it('错误响应不是 JSON 时退回状态码', async () => {
+    const advisor = new HttpAdvisor({
+      fetchImpl: async () => new Response('boom', { status: 500 }),
+    });
+
+    await expect(advisor.recommendDraw(INPUT)).rejects.toThrow(/500/);
   });
 
   it('网络不可达时抛错', async () => {
@@ -88,6 +96,44 @@ describe('HttpAdvisor', () => {
     const advisor = new HttpAdvisor({ fetchImpl: async () => new Response('{}') });
 
     await expect(advisor.scheduleSlots()).rejects.toThrow();
-    await expect(advisor.parseInstruction('帮我加个任务')).rejects.toThrow();
+  });
+});
+
+describe('HttpAdvisor.parseInstruction', () => {
+  it('把指令与库里任务发给服务端并解析意图', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const advisor = new HttpAdvisor({
+      fetchImpl: async (url, init) => {
+        calls.push({ url: String(url), init: init ?? {} });
+        return new Response(
+          JSON.stringify({
+            intents: [{ action: 'delete', taskId: 'a', title: '读厚书', requiresConfirmation: true }],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    });
+
+    const intents = await advisor.parseInstruction({
+      text: '把那本厚书从库里删了',
+      tasks: [makeTask({ id: 'a', title: '读厚书' })],
+    });
+
+    expect(intents).toEqual([{ action: 'delete', taskId: 'a', title: '读厚书', requiresConfirmation: true }]);
+    expect(calls[0]?.url).toBe('/api/advisor/parse');
+    const body = JSON.parse(String(calls[0]?.init.body)) as {
+      text: string;
+      tasks: { id: string; title: string; kind: string; status: string }[];
+    };
+    expect(body.text).toBe('把那本厚书从库里删了');
+    expect(body.tasks[0]).toMatchObject({ id: 'a', title: '读厚书', kind: 'flexible', status: 'pool' });
+  });
+
+  it('服务端返回非 2xx 时抛错', async () => {
+    const advisor = new HttpAdvisor({
+      fetchImpl: async () => new Response(JSON.stringify({ error: '未配置 AI 服务' }), { status: 503 }),
+    });
+
+    await expect(advisor.parseInstruction({ text: '加个任务', tasks: [] })).rejects.toThrow('未配置 AI 服务');
   });
 });

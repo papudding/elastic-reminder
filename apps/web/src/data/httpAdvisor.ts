@@ -6,11 +6,25 @@ import {
   type Settings,
   type Task,
   type TaskIntent,
+  type TaskRef,
   type TodayEntry,
 } from '@elastic-reminder/domain';
 import { readAiConfig } from '../app/aiConfig';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
+
+/** 优先把服务端的错误文案给用户，不是 JSON 时退回状态码。 */
+async function failure(response: Response): Promise<Error> {
+  try {
+    const body = (await response.json()) as { error?: unknown };
+    if (typeof body.error === 'string' && body.error !== '') {
+      return new Error(body.error);
+    }
+  } catch {
+    // 响应体不是 JSON，保留状态码
+  }
+  return new Error(`AI 服务返回 ${response.status}`);
+}
 
 export interface HttpAdvisorOptions {
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
@@ -61,7 +75,7 @@ export class HttpAdvisor implements AiAdvisor {
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) {
-      throw new Error(`AI 服务返回 ${response.status}`);
+      throw await failure(response);
     }
     const payload = (await response.json()) as { suggestions: DrawSuggestion[] };
     return payload.suggestions;
@@ -76,7 +90,30 @@ export class HttpAdvisor implements AiAdvisor {
     throw new NotImplementedError('FR-73 的 AI 时段排布（当前由规则排布）');
   }
 
-  async parseInstruction(_text: string): Promise<TaskIntent[]> {
-    throw new NotImplementedError('FR-75 解析自然语言指令');
+  async parseInstruction(input: { text: string; tasks: readonly TaskRef[] }): Promise<TaskIntent[]> {
+    const { apiBase, token } = readAiConfig();
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (token !== '') {
+      headers.authorization = `Bearer ${token}`;
+    }
+    const response = await this.fetchImpl(`${apiBase}/api/advisor/parse`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        text: input.text,
+        tasks: input.tasks.map((task) => ({
+          id: task.id,
+          title: task.title,
+          kind: task.kind,
+          status: task.status,
+        })),
+      }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) {
+      throw await failure(response);
+    }
+    const payload = (await response.json()) as { intents: TaskIntent[] };
+    return payload.intents;
   }
 }

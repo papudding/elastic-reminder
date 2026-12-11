@@ -17,6 +17,7 @@ import {
   type DrawSuggestion,
   type TaskFilter,
   type TaskIntent,
+  type TaskRef,
   type TaskRepository,
 } from '../src/index.js';
 
@@ -153,7 +154,9 @@ export class FakeNotifier implements Notifier {
 
 export class FakeAdvisor implements AiAdvisor {
   readonly calls: { candidateIds: string[] }[] = [];
+  readonly parseCalls: { text: string; tasks: readonly TaskRef[] }[] = [];
   suggestions: DrawSuggestion[] = [];
+  intents: TaskIntent[] = [];
   error: Error | null = null;
 
   async recommendDraw(input: { date: string; candidates: Task[] }): Promise<DrawSuggestion[]> {
@@ -168,7 +171,11 @@ export class FakeAdvisor implements AiAdvisor {
     return [];
   }
 
-  async parseInstruction(): Promise<TaskIntent[]> {
-    return [];
+  async parseInstruction(input: { text: string; tasks: readonly TaskRef[] }): Promise<TaskIntent[]> {
+    this.parseCalls.push({ text: input.text, tasks: input.tasks });
+    if (this.error !== null) {
+      throw this.error;
+    }
+    return this.intents;
   }
 }
