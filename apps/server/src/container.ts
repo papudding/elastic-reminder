@@ -26,6 +26,7 @@ import {
 import { openDatabase } from './db/database.js';
 import { config } from './config.js';
 import { DeepSeekAdvisor } from './ai/deepSeekAdvisor.js';
+import { AppleScriptReminderService } from './reminders/appleScriptReminders.js';
 import {
   SqliteDayContextRepository,
   SqliteDayPlanRepository,
@@ -44,6 +45,8 @@ const consoleNotifier: Notifier = {
 
 export interface ServerContainer {
   db: DatabaseSync;
+  /** FR-100：抽成今日项时往系统提醒事项推一条；默认关闭。 */
+  reminders: AppleScriptReminderService;
   /** 未配置 DEEPSEEK_API_KEY 时为 undefined，抽取一律走规则。 */
   advisor: DeepSeekAdvisor | undefined;
   repositories: {
@@ -69,7 +72,10 @@ export interface ServerContainer {
   };
 }
 
-export function createContainer(dbPath: string): ServerContainer {
+export function createContainer(
+  dbPath: string,
+  options: { reminders?: AppleScriptReminderService } = {},
+): ServerContainer {
   const db = openDatabase(dbPath);
   const repositories = {
     tasks: new SqliteTaskRepository(db),
@@ -125,8 +131,11 @@ export function createContainer(dbPath: string): ServerContainer {
     stale,
   });
 
+  const reminders = options.reminders ?? new AppleScriptReminderService({ enabled: config.systemReminders });
+
   return {
     db,
+    reminders,
     advisor,
     repositories,
     services: {

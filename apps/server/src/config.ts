@@ -11,6 +11,8 @@ export const config = {
   token: process.env.ELASTIC_REMINDER_TOKEN ?? null,
   /** FR-111：外部 AI 用的独立 token，可写范围比本机 token 窄得多。 */
   externalToken: process.env.ELASTIC_REMINDER_EXTERNAL_TOKEN ?? null,
+  /** FR-100：默认关闭；开启后抽成今日项会往 Mac 提醒事项推一条。 */
+  systemReminders: process.env.ELASTIC_REMINDER_SYSTEM_REMINDERS === '1',
   dataDir,
   dbPath: process.env.ELASTIC_REMINDER_DB ?? join(dataDir, 'elastic-reminder.db'),
   deepseek: {
