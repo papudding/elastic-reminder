@@ -76,7 +76,7 @@
 | FR-71 | P1 | — | 未建（习惯学习需要历史完成数据与判定口径） |
 | FR-72 | P1 | `drawService.applySuggestions`（非法 id 丢弃、名额截断、强制一条轻量）+ 既有「换一条 / 放进今日」作为人工纠偏 | 已实现 |
 | FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习未做，拖拽改为点选调整） |
-| FR-75 | P1 | `domain/src/services/naturalLanguageService.ts` | 占位 |
+| FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/SaySheet.tsx` | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期不支持） |
 | FR-76 | P2 | 外部 AI 写库接口与鉴权 | 未建 |
 
 ## 4.9 统计与复盘
@@ -91,7 +91,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-90～FR-93 | P0 | `web/src/pages/*`、`AppShell.tsx`、`TodayCard.tsx`、`PoolTaskCard.tsx` | 已实现 |
-| FR-94 | P1 | 语音 / 对话加任务 | 未建 |
+| FR-94 | P1 | `apps/web/src/components/SaySheet.tsx`（「说一句」文本入口 + 浏览器语音识别能力检测） | 部分实现（文本对话入口已建；语音依赖浏览器 `SpeechRecognition`，本环境无麦克风未实测） |
 
 ## 4.11 外部集成
 
