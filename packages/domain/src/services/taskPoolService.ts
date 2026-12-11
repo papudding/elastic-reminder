@@ -95,6 +95,25 @@ export class TaskPoolService {
     return updated;
   }
 
+  /** 归档视图：把做完的任务放回库里重新做，进度归零。 */
+  async restoreTask(id: string): Promise<Task> {
+    const task = await this.getTask(id);
+    if (task.status !== 'archived') {
+      throw new ConflictError('只有已归档的任务可以放回库里');
+    }
+    const now = this.now();
+    const restored = taskSchema.parse({
+      ...task,
+      status: 'pool',
+      progress: 0,
+      archivedAt: null,
+      updatedAt: now,
+      lastTouchedAt: now,
+    });
+    await this.deps.tasks.update(restored);
+    return restored;
+  }
+
   async addSubtask(parentId: string, input: CreateTaskInput): Promise<Task> {
     const parent = await this.getTask(parentId);
     if (parent.parentId !== null) {

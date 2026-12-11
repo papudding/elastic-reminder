@@ -139,3 +139,36 @@ describe('archiveTask', () => {
     await expect(harness.taskPool.archiveTask(task.id)).rejects.toThrow();
   });
 });
+
+describe('restoreTask（归档放回库里）', () => {
+  it('归档任务放回库并清掉归档时间', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    await harness.taskPool.setProgress(task.id, 100);
+    await harness.taskPool.archiveTask(task.id);
+
+    const restored = await harness.taskPool.restoreTask(task.id);
+
+    expect(restored.status).toBe('pool');
+    expect(restored.archivedAt).toBeNull();
+    expect(restored.progress).toBe(0);
+  });
+
+  it('没归档的任务不能恢复', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '看书', kind: 'flexible' });
+
+    await expect(harness.taskPool.restoreTask(task.id)).rejects.toThrow();
+  });
+
+  it('恢复后可以重新被抽进今日', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    await harness.taskPool.archiveTask(task.id);
+    await harness.taskPool.restoreTask(task.id);
+
+    const entry = await harness.draw.drawSpecific('2026-12-11', task.id);
+
+    expect(entry.taskId).toBe(task.id);
+  });
+});
