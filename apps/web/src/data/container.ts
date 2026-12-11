@@ -3,6 +3,7 @@ import {
   DayContextService,
   DrawService,
   ExportService,
+  ImportService,
   NaturalLanguageService,
   ReviewNodeService,
   RoutineService,
@@ -75,6 +76,7 @@ export interface AppContainer {
   stale: StaleGovernanceService;
   stats: StatsService;
   exportService: ExportService;
+  importService: ImportService;
   schedule: ScheduleService;
   naturalLanguage: NaturalLanguageService;
 }
@@ -117,6 +119,7 @@ export async function createContainer(): Promise<AppContainer> {
   const stale = new StaleGovernanceService({ tasks, settings, clock });
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
   const exportService = new ExportService({ tasks, dayPlans, clock });
+  const importService = new ImportService({ tasks, dayPlans });
   const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
   const naturalLanguage = new NaturalLanguageService({ taskPool, advisor });
 
@@ -133,6 +136,7 @@ export async function createContainer(): Promise<AppContainer> {
     stale: serialize(stale),
     stats: serialize(stats),
     exportService: serialize(exportService),
+    importService: serialize(importService),
     schedule: serialize(schedule),
     naturalLanguage: serialize(naturalLanguage),
   };

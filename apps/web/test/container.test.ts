@@ -234,6 +234,44 @@ describe('自然语言加任务（FR-75）', () => {
   });
 });
 
+describe('数据导入（NFR-06）', () => {
+  it('导入新任务，非法版本与结构被拒绝', async () => {
+    const container = await createContainer();
+    const bundle = {
+      version: 1,
+      exportedAt: '2026-12-01T00:00:00.000Z',
+      tasks: [
+        {
+          id: 'imported-task',
+          parentId: null,
+          title: '导入的任务',
+          note: '',
+          kind: 'flexible',
+          tags: [],
+          weight: 'light',
+          progress: 0,
+          status: 'pool',
+          cycle: null,
+          estimatedMinutes: null,
+          order: 0,
+          lastTouchedAt: '2026-12-01T00:00:00.000Z',
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          archivedAt: null,
+        },
+      ],
+      dayPlans: [],
+    };
+
+    const result = await container.importService.importBundle(bundle);
+
+    expect(result).toEqual({ tasks: 1, dayPlans: 0 });
+    expect((await container.taskPool.getTask('imported-task')).title).toBe('导入的任务');
+    await expect(container.importService.importBundle({ ...bundle, version: 2 })).rejects.toThrow();
+    await expect(container.importService.importBundle({ version: 1, tasks: [{ id: 'x' }] })).rejects.toThrow();
+  });
+});
+
 describe('本地读取兼容性', () => {  it('旧记录缺 aiReason 等后加字段时读回默认值', async () => {
     const container = await createContainer();
     const task = await container.taskPool.createTask({ title: '老条目任务', kind: 'flexible', weight: 'light' });

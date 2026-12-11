@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import type { DrawEngine, DrawGranularity, Settings } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { readAiConfig, writeAiConfig } from '../app/aiConfig';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { localDate } from '../app/format';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const REVIEW_NODE_OPTIONS = [
   { value: '09:00', label: '09:00 早间抽取' },
@@ -25,6 +26,8 @@ export function SettingsPage() {
   );
   const [apiBase, setApiBase] = useState(() => readAiConfig().apiBase);
   const [token, setToken] = useState(() => readAiConfig().token);
+  const [importPending, setImportPending] = useState<unknown>(null);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setSettings(await container.settings.getSettings());
@@ -58,6 +61,34 @@ export function SettingsPage() {
       setError(null);
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
+    }
+  }
+
+  async function pickImportFile(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file === undefined) {
+      return;
+    }
+    try {
+      setImportPending(JSON.parse(await file.text()));
+      setImportMessage(null);
+      setError(null);
+    } catch {
+      setError('导入文件不是合法的 JSON');
+    }
+  }
+
+  async function confirmImport(): Promise<void> {
+    try {
+      const result = await container.importService.importBundle(importPending);
+      setImportMessage(`已导入 ${result.tasks} 条任务、${result.dayPlans} 天计划`);
+      setError(null);
+      bump();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    } finally {
+      setImportPending(null);
     }
   }
 
@@ -231,6 +262,28 @@ export function SettingsPage() {
       <button type="button" className="btn" onClick={() => void downloadExport()}>
         导出数据
       </button>
+
+      <h3 className="section-title">数据导入</h3>
+      <p className="muted">把导出的 JSON 导回来。同 id 的任务与计划条目会被覆盖，本机其余数据保留。</p>
+      <label className="field">
+        <span>选择导出文件</span>
+        <input
+          className="input"
+          type="file"
+          accept="application/json,.json"
+          onChange={(event) => void pickImportFile(event)}
+        />
+      </label>
+      {importMessage !== null && <p className="notice">{importMessage}</p>}
+
+      <ConfirmDialog
+        open={importPending !== null}
+        title="导入数据？"
+        message="同 id 的任务与计划条目会被覆盖，本机其余数据保留。"
+        confirmLabel="导入"
+        onCancel={() => setImportPending(null)}
+        onConfirm={() => void confirmImport()}
+      />
     </section>
   );
 }
