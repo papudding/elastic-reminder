@@ -241,3 +241,44 @@ describe('buildDrawPrompt 带近期完成情况（FR-70）', () => {
     expect(prompt).not.toContain('近期完成情况');
   });
 });
+
+describe('buildDrawPrompt 带节奏提醒（FR-71）', () => {
+  it('把容易完不成的时段写进提示词', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-11',
+      candidates: [],
+      context: defaultDayContext('2026-12-11'),
+      count: 2,
+      rhythm: [
+        {
+          weekday: 3,
+          weekdayLabel: '周三',
+          period: 'afternoon',
+          periodLabel: '下午',
+          tag: 'personal',
+          tagLabel: '个人',
+          drawn: 5,
+          completed: 1,
+          rate: 0.2,
+        },
+      ],
+    });
+
+    expect(prompt).toContain('周三');
+    expect(prompt).toContain('下午');
+    expect(prompt).toContain('个人');
+    expect(prompt).toContain('5');
+    expect(prompt).toContain('避开');
+  });
+
+  it('没有节奏提醒时不加这一段', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-11',
+      candidates: [],
+      context: defaultDayContext('2026-12-11'),
+      count: 2,
+    });
+
+    expect(prompt).not.toContain('节奏提醒');
+  });
+});

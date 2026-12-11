@@ -127,3 +127,27 @@ describe('POST /api/advisor/draw 的 history 参数', () => {
     expect((await post({ ...BODY, history: HISTORY })).status).toBe(503);
   });
 });
+
+describe('POST /api/advisor/draw 的 rhythm 参数', () => {
+  const HINT = {
+    weekday: 3,
+    weekdayLabel: '周三',
+    period: 'afternoon',
+    periodLabel: '下午',
+    tag: 'work',
+    tagLabel: '工作',
+    drawn: 5,
+    completed: 1,
+    rate: 0.2,
+  };
+
+  it('rhythm 结构不合法返回 400', async () => {
+    expect((await post({ ...BODY, rhythm: [{ ...HINT, weekday: 9 }] })).status).toBe(400);
+    expect((await post({ ...BODY, rhythm: [{ ...HINT, rate: 2 }] })).status).toBe(400);
+    expect((await post({ ...BODY, rhythm: [{ ...HINT, period: 'night' }] })).status).toBe(400);
+  });
+
+  it.skipIf(process.env.DEEPSEEK_API_KEY !== undefined)('rhythm 合法时照常走到未配置 key 的 503', async () => {
+    expect((await post({ ...BODY, rhythm: [HINT] })).status).toBe(503);
+  });
+});

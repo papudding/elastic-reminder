@@ -2,6 +2,7 @@ import type {
   Cycle,
   DayContext,
   HistorySummary,
+  RhythmHint,
   DrawSuggestion,
   Task,
   TaskIntent,
@@ -94,13 +95,24 @@ function historyLines(history: HistorySummary): string[] {
   return lines;
 }
 
-/** FR-70：把候选、当天约束与近期完成情况喂给模型，明确要求只推荐已有 id。 */
+function rhythmLines(rhythm: readonly RhythmHint[]): string[] {
+  const items = rhythm
+    .map(
+      (hint) =>
+        `${hint.weekdayLabel}${hint.periodLabel}的${hint.tagLabel}类任务抽 ${hint.drawn} 次只完成 ${hint.completed} 次`,
+    )
+    .join('；');
+  return [`节奏提醒（历史统计）：${items}。这些时段尽量避开同类任务。`];
+}
+
+/** FR-70 / FR-71：把候选、当天约束、近期完成情况与节奏提醒喂给模型，只推荐已有 id。 */
 export function buildDrawPrompt(input: {
   date: string;
   candidates: readonly PromptCandidate[];
   context: DayContext;
   count: number;
   history?: HistorySummary | null;
+  rhythm?: readonly RhythmHint[] | null;
 }): string {
   const busy =
     input.context.busyBlocks.length === 0
@@ -116,6 +128,9 @@ export function buildDrawPrompt(input: {
     `你是弹性任务清单的抽取助手。日期 ${input.date}，日类型 ${input.context.dayType}。`,
     `当天忙碌时段：${busy}。`,
     ...(input.history === undefined || input.history === null ? [] : historyLines(input.history)),
+    ...(input.rhythm === undefined || input.rhythm === null || input.rhythm.length === 0
+      ? []
+      : rhythmLines(input.rhythm)),
     `请从下面候选里挑出最适合今天的 ${input.count} 条，兼顾轻重与标签多样性，` +
       '碎片时间优先轻量任务，需要专注的任务放在较长的空闲段。',
     '只能推荐下面列出的 id，不要发明任务。每条给一句简短中文理由；' +

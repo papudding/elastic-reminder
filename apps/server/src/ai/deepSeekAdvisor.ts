@@ -6,6 +6,7 @@ import {
   type AiAdvisor,
   type DayContext,
   type HistorySummary,
+  type RhythmHint,
   type DrawSuggestion,
   type Settings,
   type Task,
@@ -92,6 +93,7 @@ export class DeepSeekAdvisor implements AiAdvisor {
     context: DayContext;
     count: number;
     history?: HistorySummary | null;
+    rhythm?: readonly RhythmHint[] | null;
   }): Promise<DrawSuggestion[]> {
     const result = await generateObject({
       model: this.provider(this.model),
@@ -102,6 +104,7 @@ export class DeepSeekAdvisor implements AiAdvisor {
         context: input.context,
         count: input.count,
         history: input.history,
+        rhythm: input.rhythm,
       }),
       // 护栏：generateObject 不接受 timeout 选项，用 AbortSignal 卡 15 秒总预算
       // （含一次重试）；超时或失败由调用方退回规则抽取。
