@@ -8,6 +8,7 @@ import {
   RoutineService,
   SettingsService,
   StaleGovernanceService,
+  StatsService,
   TaskPoolService,
   TodayService,
   type Clock,
@@ -54,6 +55,7 @@ export interface ServerContainer {
     dailyFlow: DailyFlowService;
     reviewNode: ReviewNodeService;
     stale: StaleGovernanceService;
+    stats: StatsService;
   };
 }
 
@@ -116,6 +118,7 @@ export function createContainer(dbPath: string): ServerContainer {
         settings: repositories.settings,
         clock: systemClock,
       }),
+      stats: new StatsService({ dayPlans: repositories.dayPlans }),
     },
   };
 }

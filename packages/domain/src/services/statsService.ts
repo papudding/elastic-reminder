@@ -1,4 +1,5 @@
 import { NotImplementedError } from '../errors.js';
+import type { DayPlanRepository } from '../ports/index.js';
 
 export interface WeeklyCompletion {
   weekStart: string;
@@ -12,14 +13,50 @@ export interface PoolHealth {
   staleRatio: number;
 }
 
-/** P1 / P2：统计与复盘，骨架阶段只留契约。 */
+export interface StatsServiceDeps {
+  dayPlans: DayPlanRepository;
+}
+
+/** 周一为一周起点，与中文作息习惯一致。 */
+function mondayOf(date: string): string {
+  const day = new Date(`${date}T00:00:00.000Z`);
+  const offset = (day.getUTCDay() + 6) % 7;
+  day.setUTCDate(day.getUTCDate() - offset);
+  return day.toISOString().slice(0, 10);
+}
+
+/** P1 / P2：统计与复盘。 */
 export class StatsService {
-  /** FR-80：按周展示实际完成量。 */
-  async weeklyCompletion(_from: string, _to: string): Promise<WeeklyCompletion[]> {
-    throw new NotImplementedError('FR-80 按周统计完成量');
+  private readonly deps: StatsServiceDeps;
+
+  constructor(deps: StatsServiceDeps) {
+    this.deps = deps;
   }
 
-  /** FR-81：库健康度，长期未触动任务数量与占比。 */
+  /**
+   * FR-80：按周展示实际完成量。抽取数只算抽取来源，完成数算完成的弹性条目
+   * （抽取 + 手动，不含固定项打卡），口径服务于调整抽取数量与节奏。
+   */
+  async weeklyCompletion(from: string, to: string): Promise<WeeklyCompletion[]> {
+    const plans = await this.deps.dayPlans.listRange(from, to);
+    const buckets = new Map<string, WeeklyCompletion>();
+    for (const plan of plans) {
+      const weekStart = mondayOf(plan.date);
+      const bucket = buckets.get(weekStart) ?? { weekStart, drawnCount: 0, completedCount: 0 };
+      for (const entry of plan.entries) {
+        if (entry.source === 'draw') {
+          bucket.drawnCount += 1;
+        }
+        if (entry.source !== 'routine' && entry.completedAt !== null) {
+          bucket.completedCount += 1;
+        }
+      }
+      buckets.set(weekStart, bucket);
+    }
+    return [...buckets.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+  }
+
+  /** FR-81（P2）：库健康度，长期未触动任务数量与占比。 */
   async poolHealth(): Promise<PoolHealth> {
     throw new NotImplementedError('FR-81 库健康度');
   }

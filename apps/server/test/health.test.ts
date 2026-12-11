@@ -163,3 +163,20 @@ describe('滞留治理（FR-60～FR-62）', () => {
     await expect(sweep.json()).resolves.toBeInstanceOf(Array);
   });
 });
+
+describe('统计复盘（FR-80）', () => {
+  it('按周统计接口可用', async () => {
+    const response = await fetch(`${baseUrl}/api/stats/weekly?from=2026-12-01&to=2026-12-31`);
+    expect(response.status).toBe(200);
+    const weeks = (await response.json()) as { weekStart: string; drawnCount: number; completedCount: number }[];
+    expect(Array.isArray(weeks)).toBe(true);
+    for (const week of weeks) {
+      expect(week.weekStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('缺少日期参数返回 400', async () => {
+    const response = await fetch(`${baseUrl}/api/stats/weekly`);
+    expect(response.status).toBe(400);
+  });
+});
