@@ -1,4 +1,5 @@
-import type { Task, TodayItem } from '@elastic-reminder/domain';
+import { useState } from 'react';
+import type { Task, TimeSlot, TodayItem } from '@elastic-reminder/domain';
 
 const SOURCE_LABEL: Record<TodayItem['entry']['source'], string> = {
   routine: '固定项',
@@ -15,6 +16,7 @@ interface TodayCardProps {
   onProgress: (value: number) => void;
   onToggleSubtask: (subtaskId: string, done: boolean) => void;
   onSkip: () => void;
+  onSetSlot: (slot: TimeSlot | null) => void;
 }
 
 /** FR-90 / FR-91：打开即可操作的单列卡片。 */
@@ -27,15 +29,31 @@ export function TodayCard({
   onProgress,
   onToggleSubtask,
   onSkip,
+  onSetSlot,
 }: TodayCardProps) {
   const { task, parent, stepIndex, entry } = item;
   const isRoutine = entry.source === 'routine';
+  const [adjusting, setAdjusting] = useState(false);
+  const [draftStart, setDraftStart] = useState(entry.recommendedSlot?.start ?? '09:00');
+  const [draftEnd, setDraftEnd] = useState(entry.recommendedSlot?.end ?? '10:00');
+
+  function openAdjust(): void {
+    setDraftStart(entry.recommendedSlot?.start ?? '09:00');
+    setDraftEnd(entry.recommendedSlot?.end ?? '10:00');
+    setAdjusting(true);
+  }
 
   return (
     <article className="card">
       <div className="card-head">
         <span className="badge">{SOURCE_LABEL[entry.source]}</span>
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
+        {entry.recommendedSlot !== null && (
+          <span className="muted">
+            建议 {entry.recommendedSlot.start}–{entry.recommendedSlot.end}
+          </span>
+        )}
+        {entry.recommendedSlot === null && entry.slotIgnored && <span className="muted">不排时段</span>}
         {parent !== null && (
           <span className="muted">
             {parent.title} · 第 {stepIndex} 步
@@ -69,7 +87,50 @@ export function TodayCard({
         </ul>
       )}
 
+      {adjusting && (
+        <div className="row">
+          <input
+            className="input"
+            value={draftStart}
+            aria-label="开始时间"
+            onChange={(event) => setDraftStart(event.target.value)}
+          />
+          <input
+            className="input"
+            value={draftEnd}
+            aria-label="结束时间"
+            onChange={(event) => setDraftEnd(event.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setAdjusting(false);
+              onSetSlot({ start: draftStart, end: draftEnd });
+            }}
+          >
+            保存时段
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setAdjusting(false);
+              onSetSlot(null);
+            }}
+          >
+            忽略
+          </button>
+          <button type="button" className="btn" onClick={() => setAdjusting(false)}>
+            取消
+          </button>
+        </div>
+      )}
+
       <div className="card-actions">
+        <button type="button" className="btn" onClick={openAdjust}>
+          调整时段
+        </button>
         {isRoutine ? (
           <>
             <button type="button" className="btn btn-primary" onClick={onComplete}>

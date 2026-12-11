@@ -5,6 +5,7 @@ import {
   ExportService,
   ReviewNodeService,
   RoutineService,
+  ScheduleService,
   SettingsService,
   StaleGovernanceService,
   StatsService,
@@ -72,6 +73,7 @@ export interface AppContainer {
   stale: StaleGovernanceService;
   stats: StatsService;
   exportService: ExportService;
+  schedule: ScheduleService;
 }
 
 /** FR-110 / NFR-03：单用户本地数据，离线可用，数据存在浏览器 IndexedDB 里。 */
@@ -101,6 +103,7 @@ export async function createContainer(): Promise<AppContainer> {
   const stale = new StaleGovernanceService({ tasks, settings, clock });
   const stats = new StatsService({ dayPlans });
   const exportService = new ExportService({ tasks, dayPlans, clock });
+  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
 
   const serialize = createSerializer();
   return {
@@ -115,5 +118,6 @@ export async function createContainer(): Promise<AppContainer> {
     stale: serialize(stale),
     stats: serialize(stats),
     exportService: serialize(exportService),
+    schedule: serialize(schedule),
   };
 }

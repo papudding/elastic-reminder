@@ -23,6 +23,7 @@ export function TodayPage() {
   const [drawNotice, setDrawNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    await container.schedule.recommendSlots(date);
     const [todayItems, dayContext, allTasks] = await Promise.all([
       container.today.getToday(date),
       container.dayContext.getContext(date),
@@ -148,6 +149,7 @@ export function TodayPage() {
             void run(() => container.taskPool.toggleSubtask(subtaskId, done))
           }
           onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
+          onSetSlot={(slot) => void run(() => container.today.setEntrySlot(date, item.entry.id, slot))}
         />
       ))}
 
