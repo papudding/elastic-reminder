@@ -1,6 +1,7 @@
 import type {
   Cycle,
   DayContext,
+  HistorySummary,
   DrawSuggestion,
   Task,
   TaskIntent,
@@ -74,12 +75,32 @@ export function toDrawSuggestions(
   return suggestions;
 }
 
-/** FR-70：把候选与当天约束喂给模型，明确要求只推荐已有 id。 */
+const WEIGHT_LABEL: Record<TaskWeight, string> = { light: '轻量', medium: '中等', heavy: '硬骨头' };
+
+function historyLines(history: HistorySummary): string[] {
+  const byWeight = (Object.keys(WEIGHT_LABEL) as TaskWeight[])
+    .map((weight) => `${WEIGHT_LABEL[weight]} ${history.byWeight[weight].drawn}/${history.byWeight[weight].completed}`)
+    .join('，');
+  const lines = [
+    `近期完成情况（${history.from}～${history.to}）：抽取 ${history.drawnCount} 条，完成 ${history.completedCount} 条；` +
+      `各轻重「抽取/完成」：${byWeight}。`,
+  ];
+  if (history.manualTitles.length > 0) {
+    lines.push(`用户近期手动放进今日的任务：${history.manualTitles.map((title) => `「${title}」`).join('')}。`);
+  }
+  if (history.carryOverTitles.length > 0) {
+    lines.push(`带进度回库、还没做完的任务：${history.carryOverTitles.map((title) => `「${title}」`).join('')}。`);
+  }
+  return lines;
+}
+
+/** FR-70：把候选、当天约束与近期完成情况喂给模型，明确要求只推荐已有 id。 */
 export function buildDrawPrompt(input: {
   date: string;
   candidates: readonly PromptCandidate[];
   context: DayContext;
   count: number;
+  history?: HistorySummary | null;
 }): string {
   const busy =
     input.context.busyBlocks.length === 0
@@ -94,6 +115,7 @@ export function buildDrawPrompt(input: {
   return [
     `你是弹性任务清单的抽取助手。日期 ${input.date}，日类型 ${input.context.dayType}。`,
     `当天忙碌时段：${busy}。`,
+    ...(input.history === undefined || input.history === null ? [] : historyLines(input.history)),
     `请从下面候选里挑出最适合今天的 ${input.count} 条，兼顾轻重与标签多样性，` +
       '碎片时间优先轻量任务，需要专注的任务放在较长的空闲段。',
     '只能推荐下面列出的 id，不要发明任务。每条给一句简短中文理由；' +

@@ -197,3 +197,47 @@ describe('DeepSeekAdvisor 失败传播', () => {
     ).rejects.toThrow();
   }, 30000);
 });
+
+describe('buildDrawPrompt 带近期完成情况（FR-70）', () => {
+  it('把窗口内的抽取与完成情况写进提示词', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-11',
+      candidates: [
+        { id: 'a', title: '写周报', weight: 'heavy', tags: ['work'], estimatedMinutes: 60, progress: 20 },
+      ],
+      context: defaultDayContext('2026-12-11'),
+      count: 2,
+      history: {
+        from: '2026-12-05',
+        to: '2026-12-11',
+        drawnCount: 5,
+        completedCount: 3,
+        byWeight: {
+          light: { drawn: 2, completed: 2 },
+          medium: { drawn: 1, completed: 1 },
+          heavy: { drawn: 2, completed: 0 },
+        },
+        manualTitles: ['手动放进去的'],
+        carryOverTitles: ['带进度回库的'],
+      },
+    });
+
+    expect(prompt).toContain('2026-12-05');
+    expect(prompt).toContain('抽取 5 条');
+    expect(prompt).toContain('完成 3 条');
+    expect(prompt).toContain('手动放进去的');
+    expect(prompt).toContain('带进度回库的');
+    expect(prompt).toContain('硬骨头');
+  });
+
+  it('没有历史时不加这一段', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-11',
+      candidates: [],
+      context: defaultDayContext('2026-12-11'),
+      count: 2,
+    });
+
+    expect(prompt).not.toContain('近期完成情况');
+  });
+});

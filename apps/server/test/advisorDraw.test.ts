@@ -101,3 +101,29 @@ describe('DeepSeekAdvisor.recommendFromCandidates', () => {
     ).rejects.toThrow();
   }, 30000);
 });
+
+describe('POST /api/advisor/draw 的 history 参数', () => {
+  const HISTORY = {
+    from: '2026-12-05',
+    to: '2026-12-11',
+    drawnCount: 5,
+    completedCount: 3,
+    byWeight: {
+      light: { drawn: 2, completed: 2 },
+      medium: { drawn: 1, completed: 1 },
+      heavy: { drawn: 2, completed: 0 },
+    },
+    manualTitles: [],
+    carryOverTitles: [],
+  };
+
+  it('history 结构不合法返回 400', async () => {
+    expect((await post({ ...BODY, history: { ...HISTORY, drawnCount: -1 } })).status).toBe(400);
+    expect((await post({ ...BODY, history: { ...HISTORY, byWeight: { light: {} } } })).status).toBe(400);
+    expect((await post({ ...BODY, history: { ...HISTORY, from: '2026-13-01' } })).status).toBe(400);
+  });
+
+  it.skipIf(process.env.DEEPSEEK_API_KEY !== undefined)('history 合法时照常走到未配置 key 的 503', async () => {
+    expect((await post({ ...BODY, history: HISTORY })).status).toBe(503);
+  });
+});

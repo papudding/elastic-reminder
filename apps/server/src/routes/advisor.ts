@@ -4,6 +4,7 @@ import {
   busyBlockSchema,
   dayContextSchema,
   dayTypeSchema,
+  historySummarySchema,
   localDateSchema,
   taskKindSchema,
   taskStatusSchema,
@@ -20,6 +21,7 @@ const drawBodySchema = z.object({
   count: z.number().int().min(1).max(5),
   dayType: dayTypeSchema,
   busyBlocks: z.array(busyBlockSchema).default([]),
+  history: historySummarySchema.nullable().optional(),
   candidates: z
     .array(
       z.object({
@@ -86,6 +88,7 @@ export function advisorRouter(container: ServerContainer): Router {
         cycleOverride: null,
       }),
       count: body.count,
+      history: body.history,
     });
     res.json({ suggestions });
   });
