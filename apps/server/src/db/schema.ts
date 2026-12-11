@@ -1,0 +1,59 @@
+export const SCHEMA_VERSION = 1;
+
+export const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  parent_id TEXT REFERENCES tasks(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL CHECK (kind IN ('flexible', 'routine')),
+  tags TEXT NOT NULL DEFAULT '[]',
+  weight TEXT NOT NULL DEFAULT 'medium' CHECK (weight IN ('light', 'medium', 'heavy')),
+  progress INTEGER NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
+  status TEXT NOT NULL DEFAULT 'pool' CHECK (status IN ('pool', 'today', 'done', 'archived', 'frozen')),
+  cycle TEXT CHECK (cycle IN ('daily', 'weekday', 'weekend')),
+  estimated_minutes INTEGER,
+  "order" INTEGER NOT NULL DEFAULT 0,
+  last_touched_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  archived_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+CREATE INDEX IF NOT EXISTS idx_tasks_kind ON tasks(kind);
+CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);
+CREATE INDEX IF NOT EXISTS idx_tasks_last_touched ON tasks(last_touched_at);
+
+CREATE TABLE IF NOT EXISTS today_entries (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  source TEXT NOT NULL CHECK (source IN ('routine', 'draw', 'manual')),
+  "order" INTEGER NOT NULL DEFAULT 0,
+  slot_start TEXT,
+  slot_end TEXT,
+  completed_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_today_entries_date ON today_entries(date);
+
+CREATE TABLE IF NOT EXISTS day_contexts (
+  date TEXT PRIMARY KEY,
+  day_type TEXT NOT NULL CHECK (day_type IN ('workday', 'weekend')),
+  cycle_override TEXT CHECK (cycle_override IN ('daily', 'weekday', 'weekend'))
+);
+
+CREATE TABLE IF NOT EXISTS busy_blocks (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL REFERENCES day_contexts(date) ON DELETE CASCADE,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_busy_blocks_date ON busy_blocks(date);
+
+CREATE TABLE IF NOT EXISTS settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  payload TEXT NOT NULL
+);
+`;

@@ -1,0 +1,136 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { NotFoundError, taskSchema, type Task, type TaskFilter, type TaskRepository } from '@elastic-reminder/domain';
+
+const COLUMNS =
+  'id, parent_id, title, note, kind, tags, weight, progress, status, cycle, estimated_minutes, "order", last_touched_at, created_at, updated_at, archived_at';
+const PLACEHOLDERS = Array.from({ length: 16 }, () => '?').join(', ');
+const UPDATE_SET =
+  'parent_id = ?, title = ?, note = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, estimated_minutes = ?, "order" = ?, last_touched_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
+
+interface TaskRow {
+  id: string;
+  parent_id: string | null;
+  title: string;
+  note: string;
+  kind: string;
+  tags: string;
+  weight: string;
+  progress: number;
+  status: string;
+  cycle: string | null;
+  estimated_minutes: number | null;
+  order: number;
+  last_touched_at: string;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+}
+
+function toTask(row: TaskRow): Task {
+  return taskSchema.parse({
+    id: row.id,
+    parentId: row.parent_id,
+    title: row.title,
+    note: row.note,
+    kind: row.kind,
+    tags: JSON.parse(row.tags) as unknown,
+    weight: row.weight,
+    progress: row.progress,
+    status: row.status,
+    cycle: row.cycle,
+    estimatedMinutes: row.estimated_minutes,
+    order: row.order,
+    lastTouchedAt: row.last_touched_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    archivedAt: row.archived_at,
+  });
+}
+
+function toValues(task: Task): (string | number | null)[] {
+  return [
+    task.id,
+    task.parentId,
+    task.title,
+    task.note,
+    task.kind,
+    JSON.stringify(task.tags),
+    task.weight,
+    task.progress,
+    task.status,
+    task.cycle,
+    task.estimatedMinutes,
+    task.order,
+    task.lastTouchedAt,
+    task.createdAt,
+    task.updatedAt,
+    task.archivedAt,
+  ];
+}
+
+export class SqliteTaskRepository implements TaskRepository {
+  private readonly db: DatabaseSync;
+
+  constructor(db: DatabaseSync) {
+    this.db = db;
+  }
+
+  async get(id: string): Promise<Task | null> {
+    const row = this.db.prepare(`SELECT ${COLUMNS} FROM tasks WHERE id = ?`).get(id) as unknown as
+      | TaskRow
+      | undefined;
+    return row === undefined ? null : toTask(row);
+  }
+
+  async list(filter?: TaskFilter): Promise<Task[]> {
+    const conditions: string[] = [];
+    const params: (string | number | null)[] = [];
+
+    if (filter?.status !== undefined && filter.status.length > 0) {
+      conditions.push(`status IN (${filter.status.map(() => '?').join(', ')})`);
+      params.push(...filter.status);
+    }
+    if (filter?.kind !== undefined) {
+      conditions.push('kind = ?');
+      params.push(filter.kind);
+    }
+    if (filter?.tag !== undefined) {
+      conditions.push('EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)');
+      params.push(filter.tag);
+    }
+    if (filter?.parentId !== undefined) {
+      if (filter.parentId === null) {
+        conditions.push('parent_id IS NULL');
+      } else {
+        conditions.push('parent_id = ?');
+        params.push(filter.parentId);
+      }
+    }
+
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const rows = this.db
+      .prepare(`SELECT ${COLUMNS} FROM tasks ${where} ORDER BY "order" ASC, created_at ASC`)
+      .all(...params) as unknown as TaskRow[];
+    return rows.map(toTask);
+  }
+
+  async insert(task: Task): Promise<void> {
+    this.db.prepare(`INSERT INTO tasks (${COLUMNS}) VALUES (${PLACEHOLDERS})`).run(...toValues(task));
+  }
+
+  async update(task: Task): Promise<void> {
+    const result = this.db
+      .prepare(`UPDATE tasks SET ${UPDATE_SET} WHERE id = ?`)
+      .run(...toValues(task).slice(1), task.id);
+    if (result.changes === 0) {
+      throw new NotFoundError(`任务 ${task.id}`);
+    }
+  }
+
+  async remove(id: string): Promise<void> {
+    const result = this.db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+    if (result.changes === 0) {
+      throw new NotFoundError(`任务 ${id}`);
+    }
+  }
+}
