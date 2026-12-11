@@ -26,6 +26,7 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
   const [draftTitle, setDraftTitle] = useState(task.title);
   const [draftWeight, setDraftWeight] = useState<TaskWeight>(task.weight);
   const [draftTags, setDraftTags] = useState<string[]>(task.tags);
+  const [draftEstimate, setDraftEstimate] = useState(task.estimatedMinutes?.toString() ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,6 +44,7 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
     setDraftTitle(task.title);
     setDraftWeight(task.weight);
     setDraftTags(task.tags);
+    setDraftEstimate(task.estimatedMinutes?.toString() ?? '');
     setEditing(true);
   }
 
@@ -55,6 +57,7 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
       <div className="card-head">
         <span className="badge">{task.status === 'today' ? '今日' : '在库'}</span>
         <span className="muted">{WEIGHT_LABEL[task.weight]}</span>
+        {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
         {task.tags.map((tag) => (
           <span key={tag} className="muted">
             #{tag === 'work' ? '工作' : tag === 'personal' ? '个人' : tag}
@@ -92,6 +95,17 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
               <option value="heavy">硬骨头</option>
             </select>
           </div>
+          <label className="field">
+            <span>预估分钟（可不填）</span>
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={draftEstimate}
+              placeholder="例如 30"
+              onChange={(event) => setDraftEstimate(event.target.value)}
+            />
+          </label>
         </>
       ) : (
         <h3 className="card-title">{task.title}</h3>
@@ -158,6 +172,7 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
                     title: draftTitle,
                     weight: draftWeight,
                     tags: draftTags,
+                    estimatedMinutes: draftEstimate.trim() === '' ? null : Number(draftEstimate),
                   });
                   setEditing(false);
                 })

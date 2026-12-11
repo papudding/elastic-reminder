@@ -21,6 +21,7 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
   const [title, setTitle] = useState('');
   const [weight, setWeight] = useState<TaskWeight>('medium');
   const [tags, setTags] = useState<string[]>([]);
+  const [estimate, setEstimate] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   if (!open) {
@@ -34,10 +35,17 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     try {
-      await container.taskPool.createTask({ title, kind: 'flexible', weight, tags });
+      await container.taskPool.createTask({
+        title,
+        kind: 'flexible',
+        weight,
+        tags,
+        estimatedMinutes: estimate.trim() === '' ? null : Number(estimate),
+      });
       setTitle('');
       setTags([]);
       setWeight('medium');
+      setEstimate('');
       setError(null);
       bump();
       onClose();
@@ -82,6 +90,18 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
             <option value="medium">中等</option>
             <option value="heavy">硬骨头</option>
           </select>
+        </label>
+
+        <label className="field">
+          <span>预估分钟（可不填，碎片时间抽取会参考）</span>
+          <input
+            className="input"
+            type="number"
+            min={1}
+            value={estimate}
+            placeholder="例如 30"
+            onChange={(event) => setEstimate(event.target.value)}
+          />
         </label>
 
         {error !== null && <p className="notice notice-error">{error}</p>}

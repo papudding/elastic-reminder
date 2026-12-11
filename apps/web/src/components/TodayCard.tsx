@@ -33,6 +33,7 @@ export function TodayCard({
     <article className="card">
       <div className="card-head">
         <span className="badge">{SOURCE_LABEL[entry.source]}</span>
+        {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
         {parent !== null && (
           <span className="muted">
             {parent.title} · 第 {stepIndex} 步
