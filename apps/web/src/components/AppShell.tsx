@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useReviewScheduler } from '../app/useReviewScheduler';
 import { QuickAddSheet } from './QuickAddSheet';
+import { SaySheet } from './SaySheet';
 
 export type TabKey = 'today' | 'pool' | 'routines' | 'stats' | 'settings';
 
@@ -20,6 +21,7 @@ interface AppShellProps {
 
 export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [sayOpen, setSayOpen] = useState(false);
   useReviewScheduler();
 
   return (
@@ -29,6 +31,10 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
       </header>
 
       <main className="app-main">{children}</main>
+
+      <button type="button" className="fab fab-secondary" aria-label="说一句" onClick={() => setSayOpen(true)}>
+        说
+      </button>
 
       <button type="button" className="fab" aria-label="快速加任务" onClick={() => setQuickAddOpen(true)}>
         +
@@ -49,6 +55,7 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
       </nav>
 
       <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
+      <SaySheet open={sayOpen} onClose={() => setSayOpen(false)} />
     </div>
   );
 }

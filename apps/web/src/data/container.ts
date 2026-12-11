@@ -3,6 +3,7 @@ import {
   DayContextService,
   DrawService,
   ExportService,
+  NaturalLanguageService,
   ReviewNodeService,
   RoutineService,
   ScheduleService,
@@ -75,6 +76,7 @@ export interface AppContainer {
   stats: StatsService;
   exportService: ExportService;
   schedule: ScheduleService;
+  naturalLanguage: NaturalLanguageService;
 }
 
 /** FR-110 / NFR-03：单用户本地数据，离线可用，数据存在浏览器 IndexedDB 里。 */
@@ -89,6 +91,7 @@ export async function createContainer(): Promise<AppContainer> {
 
   const taskPool = new TaskPoolService({ tasks, clock, ids });
   const today = new TodayService({ dayPlans, tasks, clock, ids });
+  const advisor = new HttpAdvisor();
   const draw = new DrawService({
     tasks,
     dayPlans,
@@ -97,7 +100,7 @@ export async function createContainer(): Promise<AppContainer> {
     clock,
     ids,
     random: systemRandom,
-    advisor: new HttpAdvisor(),
+    advisor,
   });
   const routines = new RoutineService({ taskPool, tasks, dayPlans, dayContexts, clock, ids });
   const dailyFlow = new DailyFlowService({ today, draw, routines });
@@ -115,6 +118,7 @@ export async function createContainer(): Promise<AppContainer> {
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
   const exportService = new ExportService({ tasks, dayPlans, clock });
   const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
+  const naturalLanguage = new NaturalLanguageService({ taskPool, advisor });
 
   const serialize = createSerializer();
   return {
@@ -130,5 +134,6 @@ export async function createContainer(): Promise<AppContainer> {
     stats: serialize(stats),
     exportService: serialize(exportService),
     schedule: serialize(schedule),
+    naturalLanguage: serialize(naturalLanguage),
   };
 }

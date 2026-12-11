@@ -326,3 +326,11 @@ body {
   font-size: 28px;
   line-height: 1;
 }
+
+.fab-secondary {
+  right: 76px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 16px;
+}

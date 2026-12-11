@@ -202,6 +202,38 @@ describe('AI 引擎接线', () => {
   });
 });
 
+describe('自然语言加任务（FR-75）', () => {
+  it('解析后确认执行才落库，删除未确认时拒绝', async () => {
+    const container = await createContainer();
+    const target = await container.taskPool.createTask({ title: '读厚书', kind: 'flexible' });
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          intents: [
+            { action: 'create', taskId: null, title: '下班跑步', requiresConfirmation: false },
+            { action: 'delete', taskId: target.id, title: '读厚书', requiresConfirmation: true },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )) as typeof fetch;
+    try {
+      const intents = await container.naturalLanguage.interpret('加个下班跑步，把那本厚书删了');
+      expect(intents).toHaveLength(2);
+
+      await expect(container.naturalLanguage.apply(intents, false)).rejects.toThrow();
+
+      await container.naturalLanguage.apply(intents, true);
+      const titles = (await container.taskPool.listPool()).map((task) => task.title);
+      expect(titles).toContain('下班跑步');
+      expect(titles).not.toContain('读厚书');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
 describe('本地读取兼容性', () => {  it('旧记录缺 aiReason 等后加字段时读回默认值', async () => {
     const container = await createContainer();
     const task = await container.taskPool.createTask({ title: '老条目任务', kind: 'flexible', weight: 'light' });
