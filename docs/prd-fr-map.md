@@ -73,11 +73,11 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-70 | P1 | `drawService.draw`（AI 分支）、`apps/server/src/ai/suggestionMap.ts`（提示词 + 输出校验）、`packages/domain/src/rules/history.ts`（近 7 天完成情况）、`today_entries.ai_reason`、今日卡片「AI：…」 | 已实现（提示词含候选、当天约束与近期完成情况；「换一条 / 放回库里」的负反馈未统计） |
-| FR-71 | P1 | — | 未建（习惯学习需要历史完成数据与判定口径） |
+| FR-71 | P1 | `packages/domain/src/rules/rhythm.ts`、`apps/server/src/ai/suggestionMap.ts`（节奏提醒段落）、`apps/web/src/data/httpAdvisor.ts` | 已实现（口径：近 90 天、样本 ≥3、完成率 <50% 才提醒避开；只统计排过建议时段的弹性条目，提醒只进 AI 提示词） |
 | FR-72 | P1 | `drawService.applySuggestions`（非法 id 丢弃、名额截断、强制一条轻量）+ 既有「换一条 / 放进今日」作为人工纠偏 | 已实现 |
 | FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习未做，拖拽改为点选调整） |
 | FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/SaySheet.tsx` | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期不支持） |
-| FR-76 | P2 | 外部 AI 写库接口与鉴权 | 未建 |
+| FR-76 | P2 | `apps/server/src/routes/external.ts`、`POST /api/external/tasks`、`PATCH /api/external/tasks/:id`、`DELETE /api/external/tasks/:id` | 已实现（只允许在库弹性任务的标题 / 备注 / 标签 / 轻重 / 预估耗时） |
 
 ## 4.9 统计与复盘
 
@@ -97,14 +97,14 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-100 | P2 | 系统提醒单向联动 | 未建 |
+| FR-100 | P2 | `apps/server/src/reminders/appleScriptReminders.ts`、`apps/server/src/reminders/push.ts`、`ELASTIC_REMINDER_SYSTEM_REMINDERS` | 已实现（默认关闭；只推送不读不改；仅抽成今日项时推，手动放进今日不推；测试用注入的 execFile，未碰真实提醒事项） |
 
 ## 4.12 权限与安全
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-110 | P0 | Web 端 IndexedDB 本地数据，无账号体系 | 已实现 |
-| FR-111 | P1 | 外部 AI 接口鉴权 | 未建 |
+| FR-111 | P1 | `apps/server/src/auth.ts`（`createExternalAuthMiddleware`）、`ELASTIC_REMINDER_EXTERNAL_TOKEN` | 已实现（独立 token；未配置时外部接口整体 503；外部 token 不能读写其他接口） |
 | FR-112 | P0 | 同 FR-25 | 已实现 |
 
 ## 非功能需求

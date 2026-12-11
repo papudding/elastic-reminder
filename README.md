@@ -32,7 +32,11 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 
 日期一律按真实日历校验（`2026-02-30` 这类会被拒绝）；带子任务的今日卡片不显示 ±10，改为提示「进度由子任务决定」。iOS 加到主屏用 `apple-touch-icon.png`（由 `icon.svg` 转出的 180×180 PNG），manifest 同时提供 512×512 PNG。
 
-服务端默认只监听 `127.0.0.1`（`HOST` 可改）。接口没有登录体系，`HOST` 设成非回环地址时必须同时设 `ELASTIC_REMINDER_TOKEN`，否则进程拒绝启动；设了 token 后除 `GET /api/health` 外所有 `/api` 请求都要带 `Authorization: Bearer <token>`。
+服务端默认只监听 `127.0.0.1`（`HOST` 可改）。接口没有登录体系，`HOST` 设成非回环地址时必须同时设 `ELASTIC_REMINDER_TOKEN`，否则进程拒绝启动；设了 token 后除 `GET /api/health` 与 `/api/external` 外所有 `/api` 请求都要带 `Authorization: Bearer <token>`。
+
+外部 AI 接口用独立 token `ELASTIC_REMINDER_EXTERNAL_TOKEN`（FR-76 / FR-111）：未配置时 `/api/external` 整体返回 503；配置后只能创建任务、以及修改 / 删除**在库的弹性任务**的标题、备注、标签、轻重、预估耗时——状态、进度、周期、固定项、设置、导入导出都碰不到，外部 token 也不能读写其他接口。
+
+`ELASTIC_REMINDER_SYSTEM_REMINDERS=1` 开启系统提醒联动（FR-100）：仅当任务被抽成今日项时，用 AppleScript 往 Mac「提醒事项」推一条（默认关闭，只推送不读不改；手动放进今日不推）。
 
 ## 当前进度
 
@@ -114,6 +118,8 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 - 首屏：今日卡片每张约 154px，844px 视口可放 4 张；默认抽取上限 3 条，所以默认配置下今日条目一屏可见，5 条起需要滚动。
 - 点击次数：快加 2 次（悬浮按钮 + 加进库）、勾选子任务 1 次、查看 0 次（打开即见）。
 - 资源：JS 379 KB（gzip 111 KB）+ CSS 4 KB（gzip 1.3 KB）。
+
+**节奏学习已实现（FR-71）**：从近 90 天历史里按「星期几 × 时段 × 标签」统计完成率，样本 ≥3 且完成率 <50% 视为该时段这类任务容易完不成，写进 AI 提示词让它避开。只统计排过建议时段的弹性条目（固定项与没排时段的条目不算，避免时区问题）；提醒只影响 AI 推荐，不改规则抽取。
 
 **NFR-03 离线可用已断网实测**：生产构建下 service worker 接管后断网重载，应用外壳正常渲染，IndexedDB 读写照常（添加任务、打开当天自动抽取均可离线完成）。
 
