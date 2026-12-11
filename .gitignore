@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# 本地数据库
+*.db
+*.db-wal
+*.db-shm
+
+.env
+.env.*
+!.env.example
+
+.DS_Store
