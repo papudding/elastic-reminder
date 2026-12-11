@@ -3,7 +3,10 @@ import { DAY_WINDOW_END, DAY_WINDOW_START, FRAGMENT_WINDOW_MINUTES } from '../co
 import {
   taskSchema,
   todayEntrySchema,
+  type DayContext,
   type DayPlan,
+  type Settings,
+  type Task,
   type TimeSlot,
   type TodayEntry,
 } from '../model/index.js';
@@ -32,6 +35,26 @@ import {
 export interface DrawOptions {
   /** 留空则按设置里的抽取下限（默认 2 条）。 */
   count?: number;
+  /** 外部预先取好的 AI 建议；给了就不再调顾问（手机端用它把网络调用挪出串行队列）。 */
+  suggestions?: readonly DrawSuggestion[];
+}
+
+/** FR-70：给顾问的输入，只读，不含任何写入。 */
+export interface AiDrawInput {
+  date: string;
+  candidates: Task[];
+  context: DayContext;
+  settings: Settings;
+}
+
+interface ResolvedDraw {
+  plan: DayPlan;
+  context: DayContext;
+  settings: Settings;
+  fitting: DrawCandidate[];
+  fragmented: boolean;
+  /** 非 null 表示今天不抽任务。 */
+  skipReason: string | null;
 }
 
 export interface DrawResult {
@@ -67,18 +90,28 @@ export class DrawService {
     return collectCandidates(tasks, settings.drawGranularity);
   }
 
-  /** FR-10 / FR-12：抽 2～3 条，且至少含一条轻量任务。 */
-  async draw(date: string, options?: DrawOptions): Promise<DrawResult> {
+  /** 只读：把候选、当天上下文与设置交给调用方，由它在写入队列之外问模型。 */
+  async prepareAiInput(date: string): Promise<AiDrawInput> {
+    const resolved = await this.resolve(date);
+    return {
+      date,
+      candidates: resolved.fitting.map((candidate) => candidate.task),
+      context: resolved.context,
+      settings: resolved.settings,
+    };
+  }
+
+  private async resolve(date: string): Promise<ResolvedDraw> {
     const plan = await this.deps.dayPlans.get(date);
     const context = (await this.deps.dayContexts.get(date)) ?? defaultDayContext(date);
+    const settings = await this.deps.settings.get();
 
     // FR-41：忙碌时段把当天窗口全占满时没有可安排的空档，今天不抽任务。
     const windows = freeWindows({ start: DAY_WINDOW_START, end: DAY_WINDOW_END }, context.busyBlocks);
     if (windows.length === 0) {
-      return { entries: [], plan, reasons: { [date]: '当天没有空闲时段，今天不抽任务' } };
+      return { plan, context, settings, fitting: [], fragmented: false, skipReason: '当天没有空闲时段，今天不抽任务' };
     }
 
-    const settings = await this.deps.settings.get();
     const alreadyToday = new Set(plan.entries.map((entry) => entry.taskId));
     const candidates = (await this.listCandidates()).filter(
       (candidate) => !alreadyToday.has(candidate.task.id),
@@ -92,9 +125,25 @@ export class DrawService {
         windowMinutes.some((minutes) => minutes >= (candidate.task.estimatedMinutes ?? 0)),
     );
     if (candidates.length > 0 && fitting.length === 0) {
-      return { entries: [], plan, reasons: { [date]: '空闲缝隙放不下现有任务的预估耗时' } };
+      return { plan, context, settings, fitting: [], fragmented: false, skipReason: '空闲缝隙放不下现有任务的预估耗时' };
     }
-    const fragmented = Math.max(...windowMinutes) < FRAGMENT_WINDOW_MINUTES;
+    return {
+      plan,
+      context,
+      settings,
+      fitting,
+      fragmented: Math.max(...windowMinutes) < FRAGMENT_WINDOW_MINUTES,
+      skipReason: null,
+    };
+  }
+
+  /** FR-10 / FR-12：抽 2～3 条，且至少含一条轻量任务。 */
+  async draw(date: string, options?: DrawOptions): Promise<DrawResult> {
+    const resolved = await this.resolve(date);
+    const { plan, context, settings, fitting, fragmented } = resolved;
+    if (resolved.skipReason !== null) {
+      return { entries: [], plan, reasons: { [date]: resolved.skipReason } };
+    }
 
     // FR-16：标签比例按当天日类型取（手动切换日类型同样生效）。
     const tagRatio = context.dayType === 'workday' ? settings.workdayTagRatio : settings.weekendTagRatio;
@@ -104,7 +153,26 @@ export class DrawService {
     const aiReasons = new Map<string, string>();
     let picked: DrawCandidate[];
 
-    if (settings.drawEngine === 'ai' && this.deps.advisor === undefined) {
+    if (settings.drawEngine === 'ai' && options?.suggestions !== undefined) {
+      // 建议已在队列外取好；落库前照样按候选校验。
+      picked = this.applySuggestions(fitting, options.suggestions, count) ?? [];
+      if (picked.length > 0) {
+        for (const suggestion of options.suggestions) {
+          if (suggestion.recommendedSlot !== null) {
+            slots.set(suggestion.taskId, suggestion.recommendedSlot);
+          }
+          if (suggestion.reason !== '') {
+            aiReasons.set(suggestion.taskId, suggestion.reason);
+          }
+        }
+      }
+      if (picked.length === 0) {
+        picked = selectDraw(fitting, count, () => this.deps.random.next(), { tagRatio, fragmented });
+        slots.clear();
+        aiReasons.clear();
+        reasons.fallback = 'AI 推荐不可用，已按基础规则抽取';
+      }
+    } else if (settings.drawEngine === 'ai' && this.deps.advisor === undefined) {
       picked = selectDraw(fitting, count, () => this.deps.random.next(), { tagRatio, fragmented });
       reasons.fallback = '未配置 AI 服务，已按基础规则抽取';
     } else if (settings.drawEngine === 'ai' && this.deps.advisor !== undefined) {

@@ -399,3 +399,90 @@ describe('AI 理由写入今日条目', () => {
     expect(result.entries[0]?.aiReason).toBe('');
   });
 });
+
+describe('prepareAiInput（把 AI 调用挪出写入队列）', () => {
+  it('给出与抽取一致的候选：排除已在今日与缝隙放不下的', async () => {
+    const harness = createHarness();
+    const inToday = await harness.taskPool.createTask({ title: '已在今日', kind: 'flexible' });
+    await harness.draw.drawSpecific('2026-12-11', inToday.id);
+    const fits = await harness.taskPool.createTask({ title: '放得下', kind: 'flexible', estimatedMinutes: 30 });
+    await harness.taskPool.createTask({ title: '放不下', kind: 'flexible', estimatedMinutes: 600 });
+    await harness.dayContext.addBusyBlock('2026-12-11', { start: '09:00', end: '21:00' });
+
+    const input = await harness.draw.prepareAiInput('2026-12-11');
+
+    expect(input.candidates.map((task) => task.id)).toEqual([fits.id]);
+    expect(input.settings.drawCountMin).toBe(2);
+    expect(input.context.busyBlocks).toHaveLength(1);
+  });
+
+  it('当天没有空闲时段时候选为空', async () => {
+    const harness = createHarness();
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible' });
+    await harness.dayContext.addBusyBlock('2026-12-11', { start: '09:00', end: '22:00' });
+
+    const input = await harness.draw.prepareAiInput('2026-12-11');
+
+    expect(input.candidates).toEqual([]);
+  });
+
+  it('只读，不改任务状态', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '看书', kind: 'flexible' });
+
+    await harness.draw.prepareAiInput('2026-12-11');
+
+    expect((await harness.taskPool.getTask(task.id)).status).toBe('pool');
+    expect(await harness.today.getToday('2026-12-11')).toHaveLength(0);
+  });
+});
+
+describe('draw 接受外部传入的建议', () => {
+  it('给了建议就不再调顾问，理由照样落库', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
+    const b = await harness.taskPool.createTask({ title: 'B', kind: 'flexible', weight: 'medium' });
+
+    const result = await harness.draw.draw('2026-12-11', {
+      count: 2,
+      suggestions: [{ taskId: b.id, reason: '先做它', recommendedSlot: { start: '09:00', end: '10:00' } }],
+    });
+
+    expect(advisor.calls).toHaveLength(0);
+    expect(result.entries.map((entry) => entry.taskId)).toContain(b.id);
+    expect(result.entries.find((entry) => entry.taskId === b.id)?.aiReason).toBe('先做它');
+    expect(result.entries.find((entry) => entry.taskId === b.id)?.recommendedSlot).toEqual({
+      start: '09:00',
+      end: '10:00',
+    });
+  });
+
+  it('建议为空数组时退回规则并说明', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
+
+    const result = await harness.draw.draw('2026-12-11', { count: 1, suggestions: [] });
+
+    expect(advisor.calls).toHaveLength(0);
+    expect(result.entries).toHaveLength(1);
+    expect(result.reasons.fallback).toContain('规则');
+  });
+
+  it('建议里的非法 id 被丢掉后用规则补齐', async () => {
+    const harness = createHarness([0], new FakeAdvisor());
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
+
+    const result = await harness.draw.draw('2026-12-11', {
+      count: 1,
+      suggestions: [{ taskId: 'ghost', reason: '', recommendedSlot: null }],
+    });
+
+    expect(result.entries).toHaveLength(1);
+    expect(result.reasons.fallback).toContain('规则');
+  });
+});
