@@ -191,3 +191,45 @@ describe('数据导出（NFR-06）', () => {
     expect(Array.isArray(bundle.dayPlans)).toBe(true);
   });
 });
+
+describe('时段推荐（FR-73 / FR-74）', () => {
+  it('排布接口写入建议时段，可手动调整或忽略', async () => {
+    const created = await post('/api/tasks', { title: '排布任务', kind: 'flexible', weight: 'heavy' });
+    const task = (await created.json()) as { id: string };
+    await post('/api/draw/specific', { date: DATE, taskId: task.id });
+
+    const recommended = await post(`/api/schedule/${DATE}`, {});
+    expect(recommended.status).toBe(200);
+    const plan = (await recommended.json()) as { entries: { id: string; recommendedSlot: { start: string } | null }[] };
+    const entry = plan.entries.find((item) => item.recommendedSlot !== null);
+    expect(entry?.recommendedSlot?.start).toBe('09:00');
+
+    const adjusted = await fetch(`${baseUrl}/api/today/entries/${entry?.id ?? ''}/slot`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ date: DATE, slot: { start: '20:00', end: '21:00' } }),
+    });
+    expect(adjusted.status).toBe(200);
+    await expect(adjusted.json()).resolves.toMatchObject({ start: '20:00', end: '21:00' });
+
+    const ignored = await fetch(`${baseUrl}/api/today/entries/${entry?.id ?? ''}/slot`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ date: DATE, slot: null }),
+    });
+    expect(ignored.status).toBe(200);
+    await expect(ignored.json()).resolves.toBeNull();
+  });
+
+  it('非法时段返回 400', async () => {
+    const today = await fetch(`${baseUrl}/api/today?date=${DATE}`);
+    const items = (await today.json()) as { entry: { id: string } }[];
+    const target = items[0]?.entry.id ?? '';
+    const response = await fetch(`${baseUrl}/api/today/entries/${target}/slot`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ date: DATE, slot: { start: '25:00', end: '26:00' } }),
+    });
+    expect(response.status).toBe(400);
+  });
+});

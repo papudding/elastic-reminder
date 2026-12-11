@@ -12,6 +12,7 @@ function entry(overrides: Partial<TodayEntry> & { date: string; source: TodayEnt
     recommendedSlot: null,
     completedAt: null,
     skippedAt: null,
+    slotIgnored: false,
     createdAt: BASE,
     ...overrides,
   };

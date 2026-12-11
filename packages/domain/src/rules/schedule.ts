@@ -1,0 +1,77 @@
+import type { BusyBlock, TaskWeight, TimeSlot, TodayEntrySource } from '../model/index.js';
+import { formatMinutes, freeWindows, toMinutes } from './busy.js';
+
+export interface SchedulableItem {
+  taskId: string;
+  source: TodayEntrySource;
+  weight: TaskWeight;
+  estimatedMinutes: number | null;
+}
+
+export interface SlotSuggestion {
+  taskId: string;
+  slot: TimeSlot;
+}
+
+/** 没填预估耗时时按轻重给的默认时长（分钟）。 */
+export const SLOT_DEFAULT_MINUTES: Record<TaskWeight, number> = { light: 15, medium: 30, heavy: 60 };
+
+const WEIGHT_RANK: Record<TaskWeight, number> = { heavy: 0, medium: 1, light: 2 };
+
+/**
+ * FR-73：把今日条目大致铺进空档。固定项优先，弹性任务重→轻；
+ * 忙碌时段与已占用时段视为占用，放不下的条目不给时段。
+ */
+export function suggestSlots(
+  items: readonly SchedulableItem[],
+  occupied: readonly TimeSlot[],
+  busyBlocks: readonly BusyBlock[],
+  range: TimeSlot,
+): SlotSuggestion[] {
+  const blocked: BusyBlock[] = [
+    ...busyBlocks,
+    ...occupied.map((slot, index) => ({ id: `occupied-${index}`, start: slot.start, end: slot.end, label: '' })),
+  ];
+  const windows = freeWindows(range, blocked).map((slot) => ({
+    start: toMinutes(slot.start),
+    end: toMinutes(slot.end),
+  }));
+  if (windows.length === 0) {
+    return [];
+  }
+
+  const ordered = [...items].sort((a, b) => {
+    if (a.source === 'routine' && b.source !== 'routine') {
+      return -1;
+    }
+    if (a.source !== 'routine' && b.source === 'routine') {
+      return 1;
+    }
+    return WEIGHT_RANK[a.weight] - WEIGHT_RANK[b.weight];
+  });
+
+  const suggestions: SlotSuggestion[] = [];
+  let windowIndex = 0;
+  let cursor = windows[0]?.start ?? 0;
+
+  for (const item of ordered) {
+    const duration = item.estimatedMinutes ?? SLOT_DEFAULT_MINUTES[item.weight];
+    let index = windowIndex;
+    let start = index === windowIndex ? cursor : (windows[index]?.start ?? 0);
+    while (index < windows.length && (windows[index]?.end ?? 0) - start < duration) {
+      index += 1;
+      start = windows[index]?.start ?? 0;
+    }
+    if (index >= windows.length) {
+      continue;
+    }
+    const end = start + duration;
+    suggestions.push({
+      taskId: item.taskId,
+      slot: { start: formatMinutes(start), end: formatMinutes(end) },
+    });
+    windowIndex = index;
+    cursor = end;
+  }
+  return suggestions;
+}

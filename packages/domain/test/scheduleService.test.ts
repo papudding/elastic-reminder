@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { ConflictError, NotFoundError } from '../src/index.js';
+import { createHarness, type Harness } from './harness.js';
+
+const DATE = '2026-12-11';
+
+async function entryIdOf(harness: Harness, title: string): Promise<string> {
+  const tasks = await harness.tasks.list();
+  const task = tasks.find((item) => item.title === title);
+  const plan = await harness.dayPlans.get(DATE);
+  const entry = plan.entries.find((item) => item.taskId === task?.id);
+  if (entry === undefined) {
+    throw new Error(`没有找到「${title}」的今日条目`);
+  }
+  return entry.id;
+}
+
+async function seedTwo(harness: Harness): Promise<void> {
+  await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'heavy' });
+  await harness.taskPool.createTask({ title: '回消息', kind: 'flexible', weight: 'light' });
+  await harness.draw.draw(DATE);
+}
+
+describe('recommendSlots（FR-73）', () => {
+  it('给今日条目写入建议时段', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    const heavy = await entryIdOf(harness, '写报告');
+    const light = await entryIdOf(harness, '回消息');
+    const slotOf = (id: string) => plan.entries.find((entry) => entry.id === id)?.recommendedSlot;
+    expect(slotOf(heavy)).toEqual({ start: '09:00', end: '10:00' });
+    expect(slotOf(light)).toEqual({ start: '10:00', end: '10:15' });
+  });
+
+  it('固定项优先排入', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '拉伸', kind: 'routine', cycle: 'daily' });
+    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'heavy' });
+    await harness.routines.materializeForDate(DATE);
+    await harness.draw.draw(DATE);
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    const routine = await entryIdOf(harness, '拉伸');
+    const heavy = await entryIdOf(harness, '写报告');
+    const routineSlot = plan.entries.find((entry) => entry.id === routine)?.recommendedSlot;
+    const heavySlot = plan.entries.find((entry) => entry.id === heavy)?.recommendedSlot;
+    expect(routineSlot).toEqual({ start: '09:00', end: '09:30' });
+    expect(heavySlot).toEqual({ start: '09:30', end: '10:30' });
+  });
+
+  it('避开忙碌时段', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+    await harness.dayContext.addBusyBlock(DATE, { start: '09:00', end: '10:30', label: '开会' });
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    const heavy = await entryIdOf(harness, '写报告');
+    expect(plan.entries.find((entry) => entry.id === heavy)?.recommendedSlot).toEqual({
+      start: '10:30',
+      end: '11:30',
+    });
+  });
+
+  it('手动调整过的条目不被重排覆盖，新条目避开它', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+    await harness.schedule.recommendSlots(DATE);
+    const heavy = await entryIdOf(harness, '写报告');
+    await harness.today.setEntrySlot(DATE, heavy, { start: '15:00', end: '16:00' });
+    await harness.taskPool.createTask({ title: '新任务', kind: 'flexible', weight: 'light' });
+    await harness.draw.draw(DATE);
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    const fresh = await entryIdOf(harness, '新任务');
+    expect(plan.entries.find((entry) => entry.id === heavy)?.recommendedSlot).toEqual({
+      start: '15:00',
+      end: '16:00',
+    });
+    const freshSlot = plan.entries.find((entry) => entry.id === fresh)?.recommendedSlot ?? null;
+    expect(freshSlot).not.toBeNull();
+    if (freshSlot !== null) {
+      expect(freshSlot.start >= '16:00' || freshSlot.end <= '15:00').toBe(true);
+    }
+  });
+
+  it('没有待排条目时不动计划', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+    const first = await harness.schedule.recommendSlots(DATE);
+
+    const second = await harness.schedule.recommendSlots(DATE);
+
+    expect(second).toEqual(first);
+  });
+});
+
+describe('setEntrySlot（FR-74）', () => {
+  it('写入手动时段后保留', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+    const heavy = await entryIdOf(harness, '写报告');
+
+    await harness.today.setEntrySlot(DATE, heavy, { start: '20:00', end: '21:00' });
+
+    const plan = await harness.dayPlans.get(DATE);
+    expect(plan.entries.find((entry) => entry.id === heavy)?.recommendedSlot).toEqual({
+      start: '20:00',
+      end: '21:00',
+    });
+  });
+
+  it('忽略后不再自动排入', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+    const heavy = await entryIdOf(harness, '写报告');
+
+    await harness.today.setEntrySlot(DATE, heavy, null);
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    const entry = plan.entries.find((item) => item.id === heavy);
+    expect(entry?.recommendedSlot).toBeNull();
+    expect(entry?.slotIgnored).toBe(true);
+  });
+
+  it('结束时间必须晚于开始时间', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+    const heavy = await entryIdOf(harness, '写报告');
+
+    await expect(
+      harness.today.setEntrySlot(DATE, heavy, { start: '10:00', end: '10:00' }),
+    ).rejects.toThrow(ConflictError);
+  });
+
+  it('未知条目报错', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+
+    await expect(
+      harness.today.setEntrySlot(DATE, 'missing', { start: '10:00', end: '11:00' }),
+    ).rejects.toThrow(NotFoundError);
+  });
+});

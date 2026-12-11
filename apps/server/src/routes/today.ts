@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { localDateSchema } from '@elastic-reminder/domain';
+import { localDateSchema, timeSlotSchema } from '@elastic-reminder/domain';
 import type { ServerContainer } from '../container.js';
 import { pathParam } from '../http.js';
 
 const todayQuerySchema = z.object({ date: localDateSchema });
 const replaceBodySchema = z.object({ taskId: z.string().min(1) });
+const slotBodySchema = z.object({ date: localDateSchema, slot: timeSlotSchema.nullable() });
 
 export function todayRouter(container: ServerContainer): Router {
   const router = Router();
@@ -35,6 +36,11 @@ export function todayRouter(container: ServerContainer): Router {
     const { date } = todayQuerySchema.parse(req.body);
     await today.completeEntry(date, pathParam(req, 'entryId'));
     res.status(204).end();
+  });
+
+  router.put('/entries/:entryId/slot', async (req, res) => {
+    const { date, slot } = slotBodySchema.parse(req.body);
+    res.json(await today.setEntrySlot(date, pathParam(req, 'entryId'), slot));
   });
 
   router.post('/entries/:entryId/skip', async (req, res) => {

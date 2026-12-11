@@ -5,6 +5,7 @@ import {
   ExportService,
   ReviewNodeService,
   RoutineService,
+  ScheduleService,
   SettingsService,
   StaleGovernanceService,
   StatsService,
@@ -43,6 +44,7 @@ export function createHarness(randomValues: number[] = [0]) {
   const stale = new StaleGovernanceService({ tasks, settings, clock });
   const stats = new StatsService({ dayPlans });
   const exportService = new ExportService({ tasks, dayPlans, clock });
+  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
 
   return {
     tasks,
@@ -64,6 +66,7 @@ export function createHarness(randomValues: number[] = [0]) {
     stale,
     stats,
     exportService,
+    schedule,
   };
 }
 

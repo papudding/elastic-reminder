@@ -4,11 +4,12 @@ import {
   todayEntrySchema,
   type DayPlan,
   type Task,
+  type TimeSlot,
   type TodayEntry,
   type TodayEntrySource,
 } from '../model/index.js';
 import type { Clock, DayPlanRepository, IdGenerator, TaskRepository } from '../ports/index.js';
-import { assertTransition, deriveProgress, isDrawable, isProgressComplete } from '../rules/index.js';
+import { assertTransition, deriveProgress, isDrawable, isProgressComplete, toMinutes } from '../rules/index.js';
 
 export interface TodayItem {
   entry: TodayEntry;
@@ -116,6 +117,22 @@ export class TodayService {
 
     await this.deps.dayPlans.save({ date, entries: remaining });
     return recycled;
+  }
+
+  /** FR-74：手动调整建议时段；传 null 表示忽略，之后不再自动排入。 */
+  async setEntrySlot(date: string, entryId: string, slot: TimeSlot | null): Promise<TimeSlot | null> {
+    const plan = await this.deps.dayPlans.get(date);
+    this.findEntry(plan, entryId);
+    if (slot !== null && toMinutes(slot.start) >= toMinutes(slot.end)) {
+      throw new ConflictError('时段的结束时间必须晚于开始时间');
+    }
+    const entries = plan.entries.map((item) =>
+      item.id === entryId
+        ? todayEntrySchema.parse({ ...item, recommendedSlot: slot, slotIgnored: slot === null })
+        : item,
+    );
+    await this.deps.dayPlans.save({ date, entries });
+    return slot;
   }
 
   /** FR-34：手动隐藏今天的某条固定项；明天照常投放。 */

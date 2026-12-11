@@ -49,7 +49,7 @@ export function freeWindows(range: TimeSlot, busyBlocks: BusyBlock[]): TimeSlot[
   return windows;
 }
 
-function formatMinutes(total: number): string {
+export function formatMinutes(total: number): string {
   const hours = Math.floor(total / 60);
   const minutes = total % 60;
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;

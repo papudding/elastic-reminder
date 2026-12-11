@@ -7,6 +7,7 @@ import {
   ExportService,
   ReviewNodeService,
   RoutineService,
+  ScheduleService,
   SettingsService,
   StaleGovernanceService,
   StatsService,
@@ -58,6 +59,7 @@ export interface ServerContainer {
     stale: StaleGovernanceService;
     stats: StatsService;
     exportService: ExportService;
+    schedule: ScheduleService;
   };
 }
 
@@ -125,6 +127,11 @@ export function createContainer(dbPath: string): ServerContainer {
         tasks: repositories.tasks,
         dayPlans: repositories.dayPlans,
         clock: systemClock,
+      }),
+      schedule: new ScheduleService({
+        dayPlans: repositories.dayPlans,
+        dayContexts: repositories.dayContexts,
+        tasks: repositories.tasks,
       }),
     },
   };
