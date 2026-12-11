@@ -11,7 +11,7 @@
 | FR-03 | P0 | `taskPoolService.setProgress`、`domain/src/rules/progress.ts` | 已实现 |
 | FR-04 | P0 | `model/task.ts`（`tags` / `weight`）、快速加任务与编辑表单 | 已实现 |
 | FR-05 | P1 | `model/task.ts`（`estimatedMinutes`）、快速加任务与编辑表单录入、卡片展示 | 已实现 |
-| FR-06 | P1 | `ports/repositories.ts`（`TaskFilter`）、任务库筛选 chips（含「已归档」只读视图） | 已实现 |
+| FR-06 | P1 | `ports/repositories.ts`（`TaskFilter`）、任务库筛选 chips（含「已归档」视图与「放回库里」） | 已实现 |
 
 ## 4.2 每日抽取
 
@@ -34,7 +34,7 @@
 | FR-21 | P0 | `todayService.recycleUnfinished`、`dailyFlowService.closeDay` | 已实现 |
 | FR-22 | P0 | `todayService.returnToPool` | 已实现 |
 | FR-23 | P0 | `rules/progress.deriveProgress` | 已实现 |
-| FR-24 | P0 | `todayService.completeEntry`、`rules/status.ts` | 已实现 |
+| FR-24 | P0 | `todayService.completeEntry`、`rules/status.ts`、`taskPoolService.archiveTask / restoreTask` | 已实现（归档可在任务库查看并放回库里，进度归零） |
 | FR-25 | P0 | `web/src/components/ConfirmDialog.tsx` | 已实现 |
 
 ## 4.4 每日固定打卡与周期
@@ -116,5 +116,5 @@
 | NFR-03 离线可用 | IndexedDB 本地仓储、PWA service worker | 已实现（生产构建断网重载与应用内读写已实测） |
 | NFR-04 防误触 | `ConfirmDialog` 二次确认、进度 ±10 可撤销 | 已实现 |
 | NFR-05 通知克制 | `settings.notificationsEnabled`、节点勾选 | 已实现 |
-| NFR-06 数据可携 | `domain/src/services/exportService.ts`、`GET /api/export`、设置页「导出数据」 | 已实现 |
+| NFR-06 数据可携 | `domain/src/services/exportService.ts`、`domain/src/services/importService.ts`、`GET /api/export`、`POST /api/import`、设置页「导出数据 / 数据导入」 | 已实现（导入为同 id 覆盖、本地其余数据保留） |
 | NFR-07 隐私 | 纯本地数据，无账号、无上云 | 已实现（AI 调用前的用户知情随 AI 能力一起做） |
