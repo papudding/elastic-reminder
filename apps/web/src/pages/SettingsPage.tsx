@@ -176,6 +176,18 @@ export function SettingsPage() {
       {error !== null && <p className="notice notice-error">{error}</p>}
       {saved && error === null && <p className="notice">已保存</p>}
 
+      <label className="field">
+        <span>固定项隐藏几次后提示降级</span>
+        <input
+          className="input"
+          type="number"
+          min={1}
+          max={30}
+          value={settings.skipSuggestThreshold}
+          onChange={(event) => void save({ skipSuggestThreshold: Number(event.target.value) })}
+        />
+      </label>
+
       <h3 className="section-title">回顾节点</h3>
       <p className="muted">到点自动执行：早间抽取，午间 / 下午回收未完成并补抽，收官全部留库。应用打开期间才会触发。</p>
 

@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Cycle, Task } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
+import { daysBefore, localDate } from '../app/format';
 import { useRefresh } from '../app/RefreshContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+
+const SKIP_WINDOW_DAYS = 30;
 
 const CYCLE_LABEL: Record<Cycle, string> = {
   daily: '每天',
@@ -16,6 +19,8 @@ export function RoutinesPage() {
   const container = useContainer();
   const { version, bump } = useRefresh();
   const [routines, setRoutines] = useState<Task[]>([]);
+  const [skips, setSkips] = useState<Record<string, number>>({});
+  const [threshold, setThreshold] = useState(4);
   const [title, setTitle] = useState('');
   const [cycle, setCycle] = useState<Cycle>('daily');
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
@@ -23,7 +28,16 @@ export function RoutinesPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setRoutines(await container.routines.listRoutines());
+    const today = localDate();
+    const from = daysBefore(today, SKIP_WINDOW_DAYS - 1);
+    const [list, counts, settings] = await Promise.all([
+      container.routines.listRoutines(),
+      container.routines.skipCounts(from, today),
+      container.settings.getSettings(),
+    ]);
+    setRoutines(list);
+    setSkips(Object.fromEntries(counts.map((item) => [item.taskId, item.count])));
+    setThreshold(settings.skipSuggestThreshold);
   }, [container]);
 
   useEffect(() => {
@@ -83,6 +97,16 @@ export function RoutinesPage() {
             {routine.status === 'archived' && <span className="muted">已归档</span>}
           </div>
           <h3 className="card-title">{routine.title}</h3>
+          {skips[routine.id] !== undefined && (
+            <p className="muted">
+              近 {SKIP_WINDOW_DAYS} 天隐藏 {skips[routine.id]} 次
+            </p>
+          )}
+          {(skips[routine.id] ?? 0) >= threshold && (
+            <p className="notice">
+              这段时间经常隐藏它，要不要降级进弹性库，或者干脆删掉？
+            </p>
+          )}
           <div className="card-actions">
             <button type="button" className="btn" onClick={() => setPendingDemote(routine)}>
               降级进弹性库
