@@ -16,7 +16,7 @@ import {
   type TaskRepository,
   type TodayEntry,
 } from '@elastic-reminder/domain';
-import { readAiConfig } from '../app/aiConfig';
+import { readAiConfig, type AiConfig } from '../app/aiConfig';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -36,6 +36,8 @@ async function failure(response: Response): Promise<Error> {
 export interface HttpAdvisorOptions {
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
   timeoutMs?: number;
+  /** 便于测试注入本机配置。 */
+  config?: () => AiConfig;
   /** 给了仓储就一并算近期完成情况（FR-70）；缺省则不带。 */
   dayPlans?: DayPlanRepository;
   tasks?: TaskRepository;
@@ -50,12 +52,26 @@ export class HttpAdvisor implements AiAdvisor {
   private readonly timeoutMs: number;
   private readonly dayPlans: DayPlanRepository | undefined;
   private readonly tasks: TaskRepository | undefined;
+  private readonly readConfig: () => AiConfig;
 
   constructor(options: HttpAdvisorOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? ((url, init) => fetch(url, init));
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.dayPlans = options.dayPlans;
     this.tasks = options.tasks;
+    this.readConfig = options.config ?? readAiConfig;
+  }
+
+  private headers(): Record<string, string> {
+    const { token, deepseekKey } = this.readConfig();
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (token !== '') {
+      headers.authorization = `Bearer ${token}`;
+    }
+    if (deepseekKey !== '') {
+      headers['x-deepseek-key'] = deepseekKey;
+    }
+    return headers;
   }
 
   private async history(date: string): Promise<HistorySummary | null> {
@@ -84,14 +100,10 @@ export class HttpAdvisor implements AiAdvisor {
     context: DayContext;
     settings: Settings;
   }): Promise<DrawSuggestion[]> {
-    const { apiBase, token } = readAiConfig();
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (token !== '') {
-      headers.authorization = `Bearer ${token}`;
-    }
+    const { apiBase } = this.readConfig();
     const response = await this.fetchImpl(`${apiBase}/api/advisor/draw`, {
       method: 'POST',
-      headers,
+      headers: this.headers(),
       body: JSON.stringify({
         date: input.date,
         count: Math.max(input.settings.drawCountMin, 1),
@@ -117,6 +129,21 @@ export class HttpAdvisor implements AiAdvisor {
     return payload.suggestions;
   }
 
+  /** 用一次最小的解析请求验证配置是否可用，失败时抛带原因的错。 */
+  async ping(): Promise<boolean> {
+    const { apiBase } = this.readConfig();
+    const response = await this.fetchImpl(`${apiBase}/api/advisor/parse`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ text: '连接测试', tasks: [] }),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) {
+      throw await failure(response);
+    }
+    return true;
+  }
+
   async scheduleSlots(_input?: {
     date: string;
     entries: TodayEntry[];
@@ -127,14 +154,10 @@ export class HttpAdvisor implements AiAdvisor {
   }
 
   async parseInstruction(input: { text: string; tasks: readonly TaskRef[] }): Promise<TaskIntent[]> {
-    const { apiBase, token } = readAiConfig();
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (token !== '') {
-      headers.authorization = `Bearer ${token}`;
-    }
+    const { apiBase } = this.readConfig();
     const response = await this.fetchImpl(`${apiBase}/api/advisor/parse`, {
       method: 'POST',
-      headers,
+      headers: this.headers(),
       body: JSON.stringify({
         text: input.text,
         tasks: input.tasks.map((task) => ({

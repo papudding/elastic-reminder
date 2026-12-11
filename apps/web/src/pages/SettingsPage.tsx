@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import type { DrawEngine, DrawGranularity, Settings } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
-import { readAiConfig, writeAiConfig } from '../app/aiConfig';
+import { isInsecureRemote, readAiConfig, writeAiConfig } from '../app/aiConfig';
+import { HttpAdvisor } from '../data/httpAdvisor';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { localDate } from '../app/format';
@@ -26,7 +27,10 @@ export function SettingsPage() {
   );
   const [apiBase, setApiBase] = useState(() => readAiConfig().apiBase);
   const [token, setToken] = useState(() => readAiConfig().token);
+  const [deepseekKey, setDeepseekKey] = useState(() => readAiConfig().deepseekKey);
   const [importPending, setImportPending] = useState<unknown>(null);
+  const [pingResult, setPingResult] = useState<string | null>(null);
+  const [pinging, setPinging] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -271,6 +275,54 @@ export function SettingsPage() {
           onBlur={() => writeAiConfig({ token })}
         />
       </label>
+
+      <label className="field">
+        <span>DeepSeek API key（留空则用服务端环境变量）</span>
+        <input
+          className="input"
+          type="password"
+          value={deepseekKey}
+          placeholder="sk-..."
+          onChange={(event) => setDeepseekKey(event.target.value)}
+          onBlur={() => writeAiConfig({ deepseekKey })}
+        />
+      </label>
+      <p className="muted">
+        key 只存在这台设备的浏览器里，每次 AI 请求发给服务端用于调模型；服务端不保存、不写日志。
+      </p>
+      {isInsecureRemote(apiBase) && deepseekKey !== '' && (
+        <p className="notice notice-error">
+          接口地址走的是明文 http，DeepSeek key 会明文传给服务端。改用 https，或只在本机使用。
+        </p>
+      )}
+
+      <button
+        type="button"
+        className="btn"
+        disabled={pinging}
+        onClick={() =>
+          void (async () => {
+            writeAiConfig({ apiBase, token, deepseekKey });
+            setPinging(true);
+            setPingResult(null);
+            try {
+              const advisor = new HttpAdvisor();
+              await advisor.ping();
+              setPingResult('AI 服务可用');
+              setError(null);
+            } catch (reason: unknown) {
+              setPingResult(`连不上：${toUserMessage(reason)}`);
+            } finally {
+              setPinging(false);
+            }
+          })()
+        }
+      >
+        {pinging ? '测试中…' : '测试连接'}
+      </button>
+      {pingResult !== null && (
+        <p className={pingResult === 'AI 服务可用' ? 'notice' : 'notice notice-error'}>{pingResult}</p>
+      )}
 
       <h3 className="section-title">数据导出</h3>
       <p className="muted">把全部任务（含子任务与进度）和每日计划导出成 JSON 文件，数据不锁在本机。</p>

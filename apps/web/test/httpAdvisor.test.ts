@@ -132,6 +132,24 @@ describe('HttpAdvisor', () => {
     await expect(advisor.recommendDraw(INPUT)).rejects.toThrow(/500/);
   });
 
+  it('页面填了 DeepSeek key 时随请求发出，没填就不发', async () => {
+    const headers: Record<string, string>[] = [];
+    const build = (deepseekKey: string) =>
+      new HttpAdvisor({
+        config: () => ({ apiBase: '', token: 't-1', deepseekKey }),
+        fetchImpl: async (_url, init) => {
+          headers.push((init?.headers ?? {}) as Record<string, string>);
+          return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
+        },
+      });
+
+    await build('sk-page').recommendDraw(INPUT);
+    await build('').recommendDraw(INPUT);
+
+    expect(headers[0]).toMatchObject({ 'x-deepseek-key': 'sk-page', authorization: 'Bearer t-1' });
+    expect(headers[1]?.['x-deepseek-key']).toBeUndefined();
+  });
+
   it('网络不可达时抛错', async () => {
     const advisor = new HttpAdvisor({
       fetchImpl: async () => {
@@ -146,6 +164,33 @@ describe('HttpAdvisor', () => {
     const advisor = new HttpAdvisor({ fetchImpl: async () => new Response('{}') });
 
     await expect(advisor.scheduleSlots()).rejects.toThrow();
+  });
+});
+
+describe('HttpAdvisor.ping', () => {
+  it('服务端接受连接时返回 ok', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const advisor = new HttpAdvisor({
+      config: () => ({ apiBase: '', token: '', deepseekKey: 'sk-1' }),
+      fetchImpl: async (url, init) => {
+        calls.push({ url: String(url), init: init ?? {} });
+        return new Response(JSON.stringify({ intents: [] }), { status: 200 });
+      },
+    });
+
+    expect(await advisor.ping()).toBe(true);
+    expect(calls[0]?.url).toBe('/api/advisor/parse');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ text: '连接测试', tasks: [] });
+  });
+
+  it('失败时抛错并带上服务端原因', async () => {
+    const advisor = new HttpAdvisor({
+      config: () => ({ apiBase: '', token: '', deepseekKey: 'sk-bogus' }),
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ error: 'AI 服务调用失败：api key is invalid' }), { status: 502 }),
+    });
+
+    await expect(advisor.ping()).rejects.toThrow('api key is invalid');
   });
 });
 
