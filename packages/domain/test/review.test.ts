@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueReviewNode } from '../src/rules/index.js';
+import { dueReviewNode, shouldRunNode } from '../src/rules/index.js';
 
 const ALL = ['09:00', '14:00', '17:00', '22:00'];
 
@@ -27,5 +27,21 @@ describe('dueReviewNode', () => {
 
   it('未启用的节点不触发', () => {
     expect(dueReviewNode('14:30', ['09:00', '17:00'], [])).toBe('09:00');
+  });
+});
+
+describe('shouldRunNode', () => {
+  it('打开期间到点的收官节点照常跑', () => {
+    expect(shouldRunNode('22:00', '21:00')).toBe(true);
+    expect(shouldRunNode('22:00', '22:00')).toBe(true);
+  });
+
+  it('打开前就过期的收官节点不补触发', () => {
+    expect(shouldRunNode('22:00', '23:00')).toBe(false);
+  });
+
+  it('其余节点过期即补触发', () => {
+    expect(shouldRunNode('14:00', '14:30')).toBe(true);
+    expect(shouldRunNode('17:00', '23:00')).toBe(true);
   });
 });

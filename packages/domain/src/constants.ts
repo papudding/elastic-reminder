@@ -5,6 +5,9 @@ export const DRAW_COUNT_MAX = 3;
 
 export const REVIEW_NODES = ['09:00', '14:00', '17:00', '22:00'] as const;
 
+/** 收官节点：把未完成的全部留库，不补抽。 */
+export const CLOSING_NODE = '22:00';
+
 /** 可安排任务的一天窗口，与首尾回顾节点对齐。 */
 export const DAY_WINDOW_START = '09:00';
 export const DAY_WINDOW_END = '22:00';
