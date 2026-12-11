@@ -180,3 +180,14 @@ describe('统计复盘（FR-80）', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('数据导出（NFR-06）', () => {
+  it('导出全部任务与今日计划', async () => {
+    const response = await fetch(`${baseUrl}/api/export`);
+    expect(response.status).toBe(200);
+    const bundle = (await response.json()) as { version: number; tasks: unknown[]; dayPlans: unknown[] };
+    expect(bundle.version).toBe(1);
+    expect(bundle.tasks.length).toBeGreaterThan(0);
+    expect(Array.isArray(bundle.dayPlans)).toBe(true);
+  });
+});

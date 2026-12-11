@@ -4,6 +4,7 @@ import {
   DailyFlowService,
   DayContextService,
   DrawService,
+  ExportService,
   ReviewNodeService,
   RoutineService,
   SettingsService,
@@ -56,6 +57,7 @@ export interface ServerContainer {
     reviewNode: ReviewNodeService;
     stale: StaleGovernanceService;
     stats: StatsService;
+    exportService: ExportService;
   };
 }
 
@@ -119,6 +121,11 @@ export function createContainer(dbPath: string): ServerContainer {
         clock: systemClock,
       }),
       stats: new StatsService({ dayPlans: repositories.dayPlans }),
+      exportService: new ExportService({
+        tasks: repositories.tasks,
+        dayPlans: repositories.dayPlans,
+        clock: systemClock,
+      }),
     },
   };
 }

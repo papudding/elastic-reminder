@@ -2,6 +2,7 @@ import {
   DailyFlowService,
   DayContextService,
   DrawService,
+  ExportService,
   ReviewNodeService,
   RoutineService,
   SettingsService,
@@ -41,6 +42,7 @@ export function createHarness(randomValues: number[] = [0]) {
   const reviewNode = new ReviewNodeService({ dailyFlow, today, draw, settings, notifier });
   const stale = new StaleGovernanceService({ tasks, settings, clock });
   const stats = new StatsService({ dayPlans });
+  const exportService = new ExportService({ tasks, dayPlans, clock });
 
   return {
     tasks,
@@ -61,6 +63,7 @@ export function createHarness(randomValues: number[] = [0]) {
     reviewNode,
     stale,
     stats,
+    exportService,
   };
 }
 

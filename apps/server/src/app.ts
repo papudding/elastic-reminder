@@ -3,6 +3,7 @@ import type { ServerContainer } from './container.js';
 import { errorHandler } from './http.js';
 import { dayContextRouter } from './routes/dayContext.js';
 import { drawRouter } from './routes/draw.js';
+import { exportRouter } from './routes/export.js';
 import { healthRouter } from './routes/health.js';
 import { reviewRouter } from './routes/review.js';
 import { routinesRouter } from './routes/routines.js';
@@ -26,6 +27,7 @@ export function createApp(container: ServerContainer): Express {
   app.use('/api/review', reviewRouter(container));
   app.use('/api/stale', staleRouter(container));
   app.use('/api/stats', statsRouter(container));
+  app.use('/api/export', exportRouter(container));
 
   app.use((_req, res) => {
     res.status(404).json({ error: '接口不存在' });
