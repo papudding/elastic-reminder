@@ -1,4 +1,6 @@
 import { useState, type ReactElement } from 'react';
+import { ContainerProvider } from './app/ContainerContext';
+import { RefreshProvider } from './app/RefreshContext';
 import { AppShell, type TabKey } from './components/AppShell';
 import { PoolPage } from './pages/PoolPage';
 import { RoutinesPage } from './pages/RoutinesPage';
@@ -17,8 +19,12 @@ export function App() {
   const Page = PAGES[tab];
 
   return (
-    <AppShell activeTab={tab} onSelect={setTab}>
-      <Page />
-    </AppShell>
+    <ContainerProvider>
+      <RefreshProvider>
+        <AppShell activeTab={tab} onSelect={setTab}>
+          <Page />
+        </AppShell>
+      </RefreshProvider>
+    </ContainerProvider>
   );
 }

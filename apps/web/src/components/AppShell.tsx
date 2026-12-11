@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { QuickAddFab } from './QuickAddFab';
+import { useState, type ReactNode } from 'react';
+import { QuickAddSheet } from './QuickAddSheet';
 
 export type TabKey = 'today' | 'pool' | 'routines' | 'settings';
 
@@ -17,6 +17,8 @@ interface AppShellProps {
 }
 
 export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -25,7 +27,9 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
 
       <main className="app-main">{children}</main>
 
-      <QuickAddFab />
+      <button type="button" className="fab" aria-label="快速加任务" onClick={() => setQuickAddOpen(true)}>
+        +
+      </button>
 
       <nav className="app-tabs" aria-label="主导航">
         {TABS.map((tab) => (
@@ -40,6 +44,8 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
           </button>
         ))}
       </nav>
+
+      <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
     </div>
   );
 }

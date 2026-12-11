@@ -1,0 +1,218 @@
+import { useState } from 'react';
+import type { Task, TaskWeight } from '@elastic-reminder/domain';
+import { toUserMessage } from '@elastic-reminder/domain';
+import { useContainer } from '../app/ContainerContext';
+import { localDate } from '../app/format';
+import { ConfirmDialog } from './ConfirmDialog';
+
+interface PoolTaskCardProps {
+  task: Task;
+  subtasks: Task[];
+  onChanged: () => void;
+}
+
+const WEIGHT_LABEL: Record<TaskWeight, string> = { light: '轻量', medium: '中等', heavy: '硬骨头' };
+
+const TAG_OPTIONS = [
+  { key: 'work', label: '工作' },
+  { key: 'personal', label: '个人' },
+];
+
+export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
+  const container = useContainer();
+  const [expanded, setExpanded] = useState(false);
+  const [subtaskTitle, setSubtaskTitle] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(task.title);
+  const [draftWeight, setDraftWeight] = useState<TaskWeight>(task.weight);
+  const [draftTags, setDraftTags] = useState<string[]>(task.tags);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<unknown>): Promise<void> {
+    try {
+      await action();
+      setError(null);
+      onChanged();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    }
+  }
+
+  function startEditing(): void {
+    setDraftTitle(task.title);
+    setDraftWeight(task.weight);
+    setDraftTags(task.tags);
+    setEditing(true);
+  }
+
+  function toggleTag(tag: string): void {
+    setDraftTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]));
+  }
+
+  return (
+    <article className="card">
+      <div className="card-head">
+        <span className="badge">{task.status === 'today' ? '今日' : '在库'}</span>
+        <span className="muted">{WEIGHT_LABEL[task.weight]}</span>
+        {task.tags.map((tag) => (
+          <span key={tag} className="muted">
+            #{tag === 'work' ? '工作' : tag === 'personal' ? '个人' : tag}
+          </span>
+        ))}
+      </div>
+
+      {editing ? (
+        <>
+          <input
+            className="input"
+            value={draftTitle}
+            aria-label="任务标题"
+            onChange={(event) => setDraftTitle(event.target.value)}
+          />
+          <div className="row">
+            {TAG_OPTIONS.map((tag) => (
+              <button
+                key={tag.key}
+                type="button"
+                className={draftTags.includes(tag.key) ? 'chip chip-on' : 'chip'}
+                onClick={() => toggleTag(tag.key)}
+              >
+                {tag.label}
+              </button>
+            ))}
+            <select
+              className="input"
+              value={draftWeight}
+              aria-label="轻重"
+              onChange={(event) => setDraftWeight(event.target.value as TaskWeight)}
+            >
+              <option value="light">轻量</option>
+              <option value="medium">中等</option>
+              <option value="heavy">硬骨头</option>
+            </select>
+          </div>
+        </>
+      ) : (
+        <h3 className="card-title">{task.title}</h3>
+      )}
+
+      <div className="progress">
+        <div className="progress-bar" style={{ width: `${task.progress}%` }} />
+        <span className="progress-value">{task.progress}%</span>
+      </div>
+
+      {subtasks.length > 0 && (
+        <ul className="subtasks">
+          {subtasks.map((subtask) => (
+            <li key={subtask.id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={subtask.status === 'done' || subtask.status === 'archived'}
+                  onChange={(event) =>
+                    void run(() => container.taskPool.toggleSubtask(subtask.id, event.target.checked))
+                  }
+                />
+                <span className={subtask.status === 'done' ? 'done' : undefined}>{subtask.title}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {expanded && (
+        <div className="row">
+          <input
+            className="input"
+            value={subtaskTitle}
+            placeholder="拆一个子任务"
+            onChange={(event) => setSubtaskTitle(event.target.value)}
+          />
+          <button
+            type="button"
+            className="btn"
+            onClick={() =>
+              void run(async () => {
+                await container.taskPool.addSubtask(task.id, { title: subtaskTitle, kind: task.kind });
+                setSubtaskTitle('');
+              })
+            }
+          >
+            拆
+          </button>
+        </div>
+      )}
+
+      {error !== null && <p className="notice notice-error">{error}</p>}
+
+      <div className="card-actions">
+        {editing ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                void run(async () => {
+                  await container.taskPool.updateTask(task.id, {
+                    title: draftTitle,
+                    weight: draftWeight,
+                    tags: draftTags,
+                  });
+                  setEditing(false);
+                })
+              }
+            >
+              保存
+            </button>
+            <button type="button" className="btn" onClick={() => setEditing(false)}>
+              取消
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn" onClick={startEditing}>
+              编辑
+            </button>
+            <button type="button" className="btn" onClick={() => setExpanded((current) => !current)}>
+              {expanded ? '收起' : '拆子任务'}
+            </button>
+            {task.status === 'pool' && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void run(() => container.draw.drawSpecific(localDate(), task.id))}
+              >
+                放进今日
+              </button>
+            )}
+            {task.status === 'pool' && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void run(() => container.taskPool.archiveTask(task.id))}
+              >
+                归档
+              </button>
+            )}
+            <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
+              删除
+            </button>
+          </>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="删除任务"
+        message={`确定删除「${task.title}」？子任务会一起删除，无法撤销。`}
+        confirmLabel="删除"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          void run(() => container.taskPool.deleteTask(task.id));
+        }}
+      />
+    </article>
+  );
+}

@@ -1,18 +1,129 @@
-import { PagePlaceholder } from '../components/PagePlaceholder';
+import { useCallback, useEffect, useState } from 'react';
+import type { Task, TaskWeight } from '@elastic-reminder/domain';
+import { toUserMessage } from '@elastic-reminder/domain';
+import { useContainer } from '../app/ContainerContext';
+import { useRefresh } from '../app/RefreshContext';
+import { groupChildren } from '../app/tasks';
+import { PoolTaskCard } from '../components/PoolTaskCard';
 
+type PoolFilter = 'all' | 'work' | 'personal' | 'light';
+
+const FILTERS: { key: PoolFilter; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'work', label: '工作' },
+  { key: 'personal', label: '个人' },
+  { key: 'light', label: '轻量' },
+];
+
+function matchesFilter(task: Task, filter: PoolFilter): boolean {
+  if (filter === 'work') {
+    return task.tags.includes('work');
+  }
+  if (filter === 'personal') {
+    return task.tags.includes('personal');
+  }
+  if (filter === 'light') {
+    return task.weight === 'light';
+  }
+  return true;
+}
+
+/** FR-01～FR-04 / FR-93：弹性任务库，按类型筛选。 */
 export function PoolPage() {
+  const container = useContainer();
+  const { version, bump } = useRefresh();
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [children, setChildren] = useState<Record<string, Task[]>>({});
+  const [filter, setFilter] = useState<PoolFilter>('all');
+  const [title, setTitle] = useState('');
+  const [weight, setWeight] = useState<TaskWeight>('medium');
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const all = await container.taskPool.listPool();
+    setTasks(
+      all.filter(
+        (task) =>
+          task.kind === 'flexible' &&
+          task.parentId === null &&
+          (task.status === 'pool' || task.status === 'today'),
+      ),
+    );
+    setChildren(groupChildren(all));
+  }, [container]);
+
+  useEffect(() => {
+    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
+  }, [load, version]);
+
+  async function addTask(): Promise<void> {
+    try {
+      await container.taskPool.createTask({ title, kind: 'flexible', weight });
+      setTitle('');
+      setError(null);
+      await load();
+      bump();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    }
+  }
+
+  const visible = tasks.filter((task) => matchesFilter(task, filter));
+
   return (
-    <PagePlaceholder
-      title="任务库"
-      description="弹性任务池：所有想做但不必今天做的事，抽取的唯一来源。"
-      items={[
-        { code: 'FR-01', text: '主任务新增、编辑、删除、归档' },
-        { code: 'FR-02', text: '主任务拆子任务，子任务单独勾选' },
-        { code: 'FR-03', text: '记录进度，做到一半按当前进度保存' },
-        { code: 'FR-04', text: '标签（工作 / 个人）与轻重标记' },
-        { code: 'FR-06', text: '按标签、状态筛选（P1）' },
-        { code: 'FR-92', text: '底部悬浮按钮随手丢新任务' },
-      ]}
-    />
+    <section className="page">
+      <h2 className="page-title">任务库</h2>
+      <p className="page-description">弹性任务池：想做但不必今天做的事，抽取的唯一来源。</p>
+
+      <div className="row">
+        {FILTERS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={filter === item.key ? 'chip chip-on' : 'chip'}
+            onClick={() => setFilter(item.key)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="row">
+        <input
+          className="input"
+          value={title}
+          placeholder="新增任务"
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <select
+          className="input"
+          value={weight}
+          onChange={(event) => setWeight(event.target.value as TaskWeight)}
+        >
+          <option value="light">轻量</option>
+          <option value="medium">中等</option>
+          <option value="heavy">硬骨头</option>
+        </select>
+        <button type="button" className="btn btn-primary" onClick={() => void addTask()}>
+          添加
+        </button>
+      </div>
+
+      {error !== null && <p className="notice notice-error">{error}</p>}
+
+      {visible.length === 0 && <div className="empty-state">库里还没有任务</div>}
+
+      {visible.map((task) => (
+        <PoolTaskCard
+          key={task.id}
+          task={task}
+          subtasks={children[task.id] ?? []}
+          onChanged={() => {
+            void load();
+            bump();
+          }}
+        />
+      ))}
+    </section>
   );
 }

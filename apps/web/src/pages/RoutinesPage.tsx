@@ -1,17 +1,109 @@
-import { PagePlaceholder } from '../components/PagePlaceholder';
+import { useCallback, useEffect, useState } from 'react';
+import type { Cycle, Task } from '@elastic-reminder/domain';
+import { toUserMessage } from '@elastic-reminder/domain';
+import { useContainer } from '../app/ContainerContext';
+import { useRefresh } from '../app/RefreshContext';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
+const CYCLE_LABEL: Record<Cycle, string> = {
+  daily: '每天',
+  weekday: '周一至周五',
+  weekend: '周六周日',
+};
+
+/** FR-30～FR-33：每日固定项独立分区，不参与随机抽取。 */
 export function RoutinesPage() {
+  const container = useContainer();
+  const { version, bump } = useRefresh();
+  const [routines, setRoutines] = useState<Task[]>([]);
+  const [title, setTitle] = useState('');
+  const [cycle, setCycle] = useState<Cycle>('daily');
+  const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setRoutines(await container.routines.listRoutines());
+  }, [container]);
+
+  useEffect(() => {
+    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
+  }, [load, version]);
+
+  async function run(action: () => Promise<unknown>): Promise<void> {
+    try {
+      await action();
+      setError(null);
+      await load();
+      bump();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    }
+  }
+
   return (
-    <PagePlaceholder
-      title="每日固定项"
-      description="独立分区：每天必做的打卡，不参与随机抽取、不占抽取名额。"
-      items={[
-        { code: 'FR-30', text: '与弹性任务库分开管理' },
-        { code: 'FR-31', text: '不参与抽取，不占 2～3 条名额' },
-        { code: 'FR-32', text: '每天自动出现在今日列表最前，勾完即消失' },
-        { code: 'FR-33', text: '周期：每天 / 周一至周五 / 周六周日' },
-        { code: 'FR-34', text: '调休可临时改当天周期（P1）' },
-      ]}
-    />
+    <section className="page">
+      <h2 className="page-title">每日固定项</h2>
+      <p className="page-description">每天必做的打卡，固定出现在今日列表最前，不占抽取名额。</p>
+
+      <div className="row">
+        <input
+          className="input"
+          value={title}
+          placeholder="新增固定项"
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <select className="input" value={cycle} onChange={(event) => setCycle(event.target.value as Cycle)}>
+          <option value="daily">每天</option>
+          <option value="weekday">周一至周五</option>
+          <option value="weekend">周六周日</option>
+        </select>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() =>
+            void run(async () => {
+              await container.routines.createRoutine({ title, kind: 'routine', cycle });
+              setTitle('');
+            })
+          }
+        >
+          添加
+        </button>
+      </div>
+
+      {error !== null && <p className="notice notice-error">{error}</p>}
+
+      {routines.length === 0 && <div className="empty-state">还没有固定项</div>}
+
+      {routines.map((routine) => (
+        <article key={routine.id} className="card">
+          <div className="card-head">
+            <span className="badge">{routine.cycle === null ? '每天' : CYCLE_LABEL[routine.cycle]}</span>
+            {routine.status === 'archived' && <span className="muted">已归档</span>}
+          </div>
+          <h3 className="card-title">{routine.title}</h3>
+          <div className="card-actions">
+            <button type="button" className="btn btn-danger" onClick={() => setPendingDelete(routine)}>
+              删除
+            </button>
+          </div>
+        </article>
+      ))}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="删除固定项"
+        message={`确定删除「${pendingDelete?.title ?? ''}」？`}
+        confirmLabel="删除"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          const target = pendingDelete;
+          setPendingDelete(null);
+          if (target !== null) {
+            void run(() => container.routines.deleteRoutine(target.id));
+          }
+        }}
+      />
+    </section>
   );
 }
