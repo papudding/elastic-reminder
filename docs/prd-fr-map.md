@@ -59,7 +59,7 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-50～FR-53 | P1 | `domain/src/services/reviewNodeService.ts`、`settings.reviewNodes`、`ports/notifier.ts` | 占位 |
+| FR-50～FR-53 | P1 | `domain/src/services/reviewNodeService.ts`、`rules/review.ts`、`settings.reviewNodes`、`ports/notifier.ts`、Web 定时器与设置页、`POST /api/review/run` | 已实现（通知仅在应用打开期间触发，后台推送未建） |
 
 ## 4.7 长期滞留任务治理
 
