@@ -9,6 +9,8 @@ interface PoolTaskCardProps {
   task: Task;
   subtasks: Task[];
   onChanged: () => void;
+  /** 归档视图只读：不给编辑、拆分、删除等动作。 */
+  readOnly?: boolean;
 }
 
 const WEIGHT_LABEL: Record<TaskWeight, string> = { light: '轻量', medium: '中等', heavy: '硬骨头' };
@@ -18,7 +20,7 @@ const TAG_OPTIONS = [
   { key: 'personal', label: '个人' },
 ];
 
-export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
+export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: PoolTaskCardProps) {
   const container = useContainer();
   const [expanded, setExpanded] = useState(false);
   const [subtaskTitle, setSubtaskTitle] = useState('');
@@ -56,7 +58,13 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
     <article className="card">
       <div className="card-head">
         <span className="badge">
-          {task.status === 'frozen' ? '冷冻' : task.status === 'today' ? '今日' : '在库'}
+          {task.status === 'archived'
+            ? '已归档'
+            : task.status === 'frozen'
+              ? '冷冻'
+              : task.status === 'today'
+                ? '今日'
+                : '在库'}
         </span>
         <span className="muted">{WEIGHT_LABEL[task.weight]}</span>
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
@@ -65,7 +73,11 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
             #{tag === 'work' ? '工作' : tag === 'personal' ? '个人' : tag}
           </span>
         ))}
-        <span className="muted">触动于 {task.lastTouchedAt.slice(0, 10)}</span>
+        {task.archivedAt !== null ? (
+          <span className="muted">完成于 {task.archivedAt.slice(0, 10)}</span>
+        ) : (
+          <span className="muted">触动于 {task.lastTouchedAt.slice(0, 10)}</span>
+        )}
       </div>
 
       {editing ? (
@@ -126,6 +138,7 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
               <label>
                 <input
                   type="checkbox"
+                  disabled={readOnly}
                   checked={subtask.status === 'done' || subtask.status === 'archived'}
                   onChange={(event) =>
                     void run(() => container.taskPool.toggleSubtask(subtask.id, event.target.checked))
@@ -163,67 +176,73 @@ export function PoolTaskCard({ task, subtasks, onChanged }: PoolTaskCardProps) {
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
-      <div className="card-actions">
-        {editing ? (
-          <>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() =>
-                void run(async () => {
-                  await container.taskPool.updateTask(task.id, {
-                    title: draftTitle,
-                    weight: draftWeight,
-                    tags: draftTags,
-                    estimatedMinutes: draftEstimate.trim() === '' ? null : Number(draftEstimate),
-                  });
-                  setEditing(false);
-                })
-              }
-            >
-              保存
-            </button>
-            <button type="button" className="btn" onClick={() => setEditing(false)}>
-              取消
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn" onClick={startEditing}>
-              编辑
-            </button>
-            <button type="button" className="btn" onClick={() => setExpanded((current) => !current)}>
-              {expanded ? '收起' : '拆子任务'}
-            </button>
-            {task.status === 'frozen' && (
-              <button type="button" className="btn" onClick={() => void run(() => container.stale.unfreeze(task.id))}>
-                解冻
-              </button>
-            )}
-            {task.status === 'pool' && (
+      {!readOnly && (
+        <div className="card-actions">
+          {editing ? (
+            <>
               <button
                 type="button"
-                className="btn"
-                onClick={() => void run(() => container.draw.drawSpecific(localDate(), task.id))}
+                className="btn btn-primary"
+                onClick={() =>
+                  void run(async () => {
+                    await container.taskPool.updateTask(task.id, {
+                      title: draftTitle,
+                      weight: draftWeight,
+                      tags: draftTags,
+                      estimatedMinutes: draftEstimate.trim() === '' ? null : Number(draftEstimate),
+                    });
+                    setEditing(false);
+                  })
+                }
               >
-                放进今日
+                保存
               </button>
-            )}
-            {task.status === 'pool' && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => void run(() => container.taskPool.archiveTask(task.id))}
-              >
-                归档
+              <button type="button" className="btn" onClick={() => setEditing(false)}>
+                取消
               </button>
-            )}
-            <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
-              删除
-            </button>
-          </>
-        )}
-      </div>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={startEditing}>
+                编辑
+              </button>
+              <button type="button" className="btn" onClick={() => setExpanded((current) => !current)}>
+                {expanded ? '收起' : '拆子任务'}
+              </button>
+              {task.status === 'frozen' && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void run(() => container.stale.unfreeze(task.id))}
+                >
+                  解冻
+                </button>
+              )}
+              {task.status === 'pool' && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void run(() => container.draw.drawSpecific(localDate(), task.id))}
+                >
+                  放进今日
+                </button>
+              )}
+              {task.status === 'pool' && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void run(() => container.taskPool.archiveTask(task.id))}
+                >
+                  归档
+                </button>
+              )}
+              <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
+                删除
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmDelete}

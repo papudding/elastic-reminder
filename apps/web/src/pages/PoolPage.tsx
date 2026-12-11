@@ -3,10 +3,8 @@ import type { Task, TaskWeight } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
-import { groupChildren } from '../app/tasks';
+import { groupChildren, matchesFilter, type PoolFilter } from '../app/tasks';
 import { PoolTaskCard } from '../components/PoolTaskCard';
-
-type PoolFilter = 'all' | 'work' | 'personal' | 'light' | 'stale' | 'frozen';
 
 const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -15,26 +13,18 @@ const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'light', label: '轻量' },
   { key: 'stale', label: '滞留' },
   { key: 'frozen', label: '冷冻区' },
+  { key: 'archived', label: '已归档' },
 ];
 
-function matchesFilter(task: Task, filter: PoolFilter, staleIds: Set<string>): boolean {
-  if (filter === 'work') {
-    return task.tags.includes('work');
-  }
-  if (filter === 'personal') {
-    return task.tags.includes('personal');
-  }
-  if (filter === 'light') {
-    return task.weight === 'light';
-  }
-  if (filter === 'stale') {
-    return staleIds.has(task.id);
-  }
-  if (filter === 'frozen') {
-    return task.status === 'frozen';
-  }
-  return task.status !== 'frozen';
-}
+const EMPTY_TEXT: Record<PoolFilter, string> = {
+  all: '库里还没有任务',
+  work: '没有工作类任务',
+  personal: '没有个人类任务',
+  light: '没有轻量任务',
+  stale: '没有滞留任务',
+  frozen: '冷冻区是空的',
+  archived: '还没有归档的任务',
+};
 
 /** FR-01～FR-04 / FR-93：弹性任务库，按类型筛选。 */
 export function PoolPage() {
@@ -61,7 +51,10 @@ export function PoolPage() {
         (task) =>
           task.kind === 'flexible' &&
           task.parentId === null &&
-          (task.status === 'pool' || task.status === 'today' || task.status === 'frozen'),
+          (task.status === 'pool' ||
+            task.status === 'today' ||
+            task.status === 'frozen' ||
+            task.status === 'archived'),
       ),
     );
     setChildren(groupChildren(all));
@@ -98,7 +91,9 @@ export function PoolPage() {
   }
 
   const visible = tasks.filter((task) => matchesFilter(task, filter, staleIds));
-  if (sweepSort) {
+  if (filter === 'archived') {
+    visible.sort((a, b) => (b.archivedAt ?? '').localeCompare(a.archivedAt ?? ''));
+  } else if (sweepSort) {
     visible.sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt));
   }
 
@@ -107,7 +102,7 @@ export function PoolPage() {
       <h2 className="page-title">任务库</h2>
       <p className="page-description">弹性任务池：想做但不必今天做的事，抽取的唯一来源。</p>
 
-      {staleIds.size > 0 && filter !== 'stale' && (
+      {staleIds.size > 0 && filter !== 'stale' && filter !== 'archived' && (
         <p className="notice">
           {staleIds.size} 条任务超过一年没触动，这事儿还想去吗？
           <button type="button" className="btn" onClick={() => setFilter('stale')}>
@@ -116,7 +111,7 @@ export function PoolPage() {
         </p>
       )}
 
-      {freezeIds.size > 0 && filter !== 'frozen' && (
+      {freezeIds.size > 0 && filter !== 'frozen' && filter !== 'archived' && (
         <p className="notice">
           {freezeIds.size} 条任务超过半年没碰，可以先冷冻起来不占视野。
           <button type="button" className="btn" onClick={() => void freezeNow()}>
@@ -168,15 +163,14 @@ export function PoolPage() {
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
-      {visible.length === 0 && (
-        <div className="empty-state">{filter === 'frozen' ? '冷冻区是空的' : '库里还没有任务'}</div>
-      )}
+      {visible.length === 0 && <div className="empty-state">{EMPTY_TEXT[filter]}</div>}
 
       {visible.map((task) => (
         <PoolTaskCard
           key={task.id}
           task={task}
           subtasks={children[task.id] ?? []}
+          readOnly={task.status === 'archived'}
           onChanged={() => {
             void load();
             bump();
