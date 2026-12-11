@@ -5,7 +5,7 @@ import { createContainer } from './container.js';
 assertSafeExposure(config.host, config.token);
 
 const container = createContainer(config.dbPath);
-const app = createApp(container, { token: config.token });
+const app = createApp(container, { token: config.token, externalToken: config.externalToken });
 
 app.listen(config.port, config.host, () => {
   console.log(`elastic-reminder server 已启动：http://${config.host}:${config.port}`);

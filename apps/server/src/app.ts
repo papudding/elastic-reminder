@@ -1,11 +1,12 @@
 import express, { type Express } from 'express';
-import { createAuthMiddleware } from './auth.js';
+import { createAuthMiddleware, createExternalAuthMiddleware } from './auth.js';
 import type { ServerContainer } from './container.js';
 import { errorHandler } from './http.js';
 import { advisorRouter } from './routes/advisor.js';
 import { dayContextRouter } from './routes/dayContext.js';
 import { drawRouter } from './routes/draw.js';
 import { exportRouter } from './routes/export.js';
+import { externalRouter } from './routes/external.js';
 import { importRouter } from './routes/import.js';
 import { healthRouter } from './routes/health.js';
 import { reviewRouter } from './routes/review.js';
@@ -17,10 +18,18 @@ import { statsRouter } from './routes/stats.js';
 import { tasksRouter } from './routes/tasks.js';
 import { todayRouter } from './routes/today.js';
 
-export function createApp(container: ServerContainer, options: { token?: string | null } = {}): Express {
+export function createApp(
+  container: ServerContainer,
+  options: { token?: string | null; externalToken?: string | null } = {},
+): Express {
   const app = express();
   app.use(express.json());
   app.use('/api', createAuthMiddleware(options.token ?? null));
+  app.use(
+    '/api/external',
+    createExternalAuthMiddleware(options.externalToken ?? null),
+    externalRouter(container),
+  );
 
   app.use('/api/health', healthRouter());
   app.use('/api/tasks', tasksRouter(container));

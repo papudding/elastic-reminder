@@ -9,6 +9,8 @@ export const config = {
   host: process.env.HOST ?? '127.0.0.1',
   port: Number(process.env.PORT ?? 8787),
   token: process.env.ELASTIC_REMINDER_TOKEN ?? null,
+  /** FR-111：外部 AI 用的独立 token，可写范围比本机 token 窄得多。 */
+  externalToken: process.env.ELASTIC_REMINDER_EXTERNAL_TOKEN ?? null,
   dataDir,
   dbPath: process.env.ELASTIC_REMINDER_DB ?? join(dataDir, 'elastic-reminder.db'),
   deepseek: {
