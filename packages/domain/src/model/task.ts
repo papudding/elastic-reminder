@@ -24,7 +24,7 @@ export const taskSchema = z.object({
   progress: z.number().int().min(0).max(100).default(0),
   status: taskStatusSchema.default('pool'),
   cycle: cycleSchema.nullable().default(null),
-  estimatedMinutes: z.number().int().positive().nullable().default(null),
+  estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().default(null),
   order: z.number().int().min(0).default(0),
   lastTouchedAt: isoTimestampSchema,
   createdAt: isoTimestampSchema,
@@ -41,7 +41,7 @@ export const createTaskInputSchema = z.object({
   tags: z.array(z.string().min(1)).default([]),
   weight: taskWeightSchema.default('medium'),
   cycle: cycleSchema.nullable().default(null),
-  estimatedMinutes: z.number().int().positive().nullable().default(null),
+  estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().default(null),
 });
 export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
 
@@ -51,7 +51,7 @@ export const updateTaskInputSchema = z.object({
   tags: z.array(z.string().min(1)).optional(),
   weight: taskWeightSchema.optional(),
   cycle: cycleSchema.nullable().optional(),
-  estimatedMinutes: z.number().int().positive().nullable().optional(),
+  estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().optional(),
 });
 export type UpdateTaskInput = z.input<typeof updateTaskInputSchema>;
 

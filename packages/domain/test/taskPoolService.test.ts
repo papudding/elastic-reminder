@@ -33,6 +33,14 @@ describe('createTask', () => {
       harness.taskPool.addSubtask(subtask.id, { title: '第一节', kind: 'flexible' }),
     ).rejects.toThrow(ConflictError);
   });
+
+  it('预估耗时不是正整数时给出中文提示', async () => {
+    const harness = createHarness();
+
+    await expect(
+      harness.taskPool.createTask({ title: '看书', kind: 'flexible', estimatedMinutes: 0 }),
+    ).rejects.toThrow('预估分钟需为正整数');
+  });
 });
 
 describe('updateTask', () => {

@@ -9,5 +9,8 @@ export const REVIEW_NODES = ['09:00', '14:00', '17:00', '22:00'] as const;
 export const DAY_WINDOW_START = '09:00';
 export const DAY_WINDOW_END = '22:00';
 
+/** FR-42：最长空闲缝隙不足该分钟数时视为碎片日，抽取优先轻量任务。 */
+export const FRAGMENT_WINDOW_MINUTES = 60;
+
 export const STALE_REMIND_DAYS = 365;
 export const STALE_FREEZE_DAYS = 180;

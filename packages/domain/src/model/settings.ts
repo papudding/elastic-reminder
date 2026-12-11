@@ -9,8 +9,8 @@ export const drawEngineSchema = z.enum(['rule', 'ai']);
 export type DrawEngine = z.infer<typeof drawEngineSchema>;
 
 export const tagRatioSchema = z.object({
-  work: z.number().min(0).max(1),
-  personal: z.number().min(0).max(1),
+  work: z.number({ error: '比例需在 0～100% 之间' }).min(0, '比例需在 0～100% 之间').max(1, '比例需在 0～100% 之间'),
+  personal: z.number({ error: '比例需在 0～100% 之间' }).min(0, '比例需在 0～100% 之间').max(1, '比例需在 0～100% 之间'),
 });
 export type TagRatio = z.infer<typeof tagRatioSchema>;
 

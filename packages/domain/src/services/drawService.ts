@@ -1,5 +1,5 @@
 import { ConflictError, NotFoundError } from '../errors.js';
-import { DAY_WINDOW_END, DAY_WINDOW_START } from '../constants.js';
+import { DAY_WINDOW_END, DAY_WINDOW_START, FRAGMENT_WINDOW_MINUTES } from '../constants.js';
 import { taskSchema, todayEntrySchema, type DayPlan, type TodayEntry } from '../model/index.js';
 import type {
   Clock,
@@ -17,6 +17,7 @@ import {
   freeWindows,
   isDrawable,
   selectDraw,
+  toMinutes,
   type DrawCandidate,
 } from '../rules/index.js';
 
@@ -72,11 +73,25 @@ export class DrawService {
     const candidates = (await this.listCandidates()).filter(
       (candidate) => !alreadyToday.has(candidate.task.id),
     );
-    const picked = selectDraw(
-      candidates,
-      options?.count ?? settings.drawCountMin,
-      () => this.deps.random.next(),
+
+    // FR-42：填了预估耗时的任务要能放进至少一条空闲缝隙；缝隙都很短时优先轻量。
+    const windowMinutes = windows.map((window) => toMinutes(window.end) - toMinutes(window.start));
+    const fitting = candidates.filter(
+      (candidate) =>
+        candidate.task.estimatedMinutes === null ||
+        windowMinutes.some((minutes) => minutes >= (candidate.task.estimatedMinutes ?? 0)),
     );
+    if (candidates.length > 0 && fitting.length === 0) {
+      return { entries: [], plan, reasons: { [date]: '空闲缝隙放不下现有任务的预估耗时' } };
+    }
+    const fragmented = Math.max(...windowMinutes) < FRAGMENT_WINDOW_MINUTES;
+
+    // FR-16：标签比例按当天日类型取（手动切换日类型同样生效）。
+    const tagRatio = context.dayType === 'workday' ? settings.workdayTagRatio : settings.weekendTagRatio;
+    const picked = selectDraw(fitting, options?.count ?? settings.drawCountMin, () => this.deps.random.next(), {
+      tagRatio,
+      fragmented,
+    });
 
     const now = this.deps.clock.now().toISOString();
     const entries: TodayEntry[] = [];
