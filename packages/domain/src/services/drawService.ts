@@ -144,6 +144,10 @@ export class DrawService {
     if (resolved.skipReason !== null) {
       return { entries: [], plan, reasons: { [date]: resolved.skipReason } };
     }
+    // 池里没有可抽任务时直接说明，不拿空候选去问模型，也不谎报「AI 不可用」。
+    if (fitting.length === 0) {
+      return { entries: [], plan, reasons: { [date]: '库里没有可抽取的任务' } };
+    }
 
     // FR-16：标签比例按当天日类型取（手动切换日类型同样生效）。
     const tagRatio = context.dayType === 'workday' ? settings.workdayTagRatio : settings.weekendTagRatio;

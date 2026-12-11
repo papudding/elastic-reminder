@@ -45,6 +45,18 @@ describe('draw', () => {
     expect(second.entries).toHaveLength(0);
   });
 
+  it('库里没有可抽任务时说明原因，且不拿空候选问 AI', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+
+    const result = await harness.draw.draw('2026-12-11');
+
+    expect(result.entries).toEqual([]);
+    expect(result.reasons['2026-12-11']).toBe('库里没有可抽取的任务');
+    expect(advisor.calls).toHaveLength(0);
+  });
+
   it('当天窗口被忙碌时段占满时不抽任务', async () => {
     const harness = createHarness();
     await seedFlexible(harness, [{ title: '看书', weight: 'light' }]);
