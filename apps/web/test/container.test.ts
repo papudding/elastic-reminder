@@ -79,4 +79,18 @@ describe('本地容器（IndexedDB）', () => {
     expect(settings.drawGranularity).toBe('subtask');
     expect(settings.drawCountMin).toBe(3);
   });
+
+  it('22:00 回顾节点把未完成任务留库（无通知环境不报错）', async () => {
+    const container = await createContainer();
+    await container.settings.updateSettings({ drawGranularity: 'parent' });
+    const task = await container.taskPool.createTask({ title: '晚间任务', kind: 'flexible', weight: 'light' });
+    await container.dailyFlow.openDay('2026-12-14');
+
+    const result = await container.reviewNode.runNode('22:00', '2026-12-14');
+
+    expect(result.ran).toBe(true);
+    expect(result.recycled.map((item) => item.id)).toContain(task.id);
+    expect(result.drawn).toHaveLength(0);
+    expect((await container.taskPool.getTask(task.id)).status).toBe('pool');
+  });
 });

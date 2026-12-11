@@ -2,6 +2,7 @@ import {
   DailyFlowService,
   DayContextService,
   DrawService,
+  ReviewNodeService,
   RoutineService,
   SettingsService,
   TaskPoolService,
@@ -17,6 +18,7 @@ import {
   IndexedDbSettingsRepository,
   IndexedDbTaskRepository,
 } from './indexedDb/repositories';
+import { createBrowserNotifier } from './notifier';
 
 const systemClock: Clock = { now: () => new Date() };
 const systemRandom: RandomSource = { next: () => Math.random() };
@@ -38,6 +40,7 @@ export interface AppContainer {
   dayContext: DayContextService;
   settings: SettingsService;
   dailyFlow: DailyFlowService;
+  reviewNode: ReviewNodeService;
 }
 
 /** FR-110 / NFR-03：单用户本地数据，离线可用，数据存在浏览器 IndexedDB 里。 */
@@ -54,6 +57,7 @@ export async function createContainer(): Promise<AppContainer> {
   const today = new TodayService({ dayPlans, tasks, clock, ids });
   const draw = new DrawService({ tasks, dayPlans, dayContexts, settings, clock, ids, random: systemRandom });
   const routines = new RoutineService({ taskPool, tasks, dayPlans, dayContexts, clock, ids });
+  const dailyFlow = new DailyFlowService({ today, draw, routines });
 
   return {
     taskPool,
@@ -62,6 +66,13 @@ export async function createContainer(): Promise<AppContainer> {
     routines,
     dayContext: new DayContextService({ dayContexts, ids }),
     settings: new SettingsService({ settings }),
-    dailyFlow: new DailyFlowService({ today, draw, routines }),
+    dailyFlow,
+    reviewNode: new ReviewNodeService({
+      dailyFlow,
+      today,
+      draw,
+      settings,
+      notifier: createBrowserNotifier(),
+    }),
   };
 }

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useReviewScheduler } from '../app/useReviewScheduler';
 import { QuickAddSheet } from './QuickAddSheet';
 
 export type TabKey = 'today' | 'pool' | 'routines' | 'settings';
@@ -18,6 +19,7 @@ interface AppShellProps {
 
 export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  useReviewScheduler();
 
   return (
     <div className="app-shell">

@@ -4,13 +4,23 @@ import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 
-/** FR-15：抽取粒度与条数偏好。 */
+const REVIEW_NODE_OPTIONS = [
+  { value: '09:00', label: '09:00 早间抽取' },
+  { value: '14:00', label: '14:00 午间回顾' },
+  { value: '17:00', label: '17:00 下午回顾' },
+  { value: '22:00', label: '22:00 收官' },
+];
+
+/** FR-15 / FR-16 / NFR-05：抽取口径、标签比例与回顾节点偏好。 */
 export function SettingsPage() {
   const container = useContainer();
   const { version, bump } = useRefresh();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+  );
 
   const load = useCallback(async () => {
     setSettings(await container.settings.getSettings());
@@ -113,7 +123,48 @@ export function SettingsPage() {
       {saved && error === null && <p className="notice">已保存</p>}
 
       <h3 className="section-title">回顾节点</h3>
-      <p className="muted">{settings.reviewNodes.join(' / ')}（通知为 P1，当前仅记录）</p>
+      <p className="muted">到点自动执行：早间抽取，午间 / 下午回收未完成并补抽，收官全部留库。应用打开期间才会触发。</p>
+
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={settings.notificationsEnabled}
+          onChange={(event) => void save({ notificationsEnabled: event.target.checked })}
+        />
+        <span>节点轻通知</span>
+      </label>
+
+      <div className="row">
+        {REVIEW_NODE_OPTIONS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={settings.reviewNodes.includes(option.value) ? 'chip chip-on' : 'chip'}
+            onClick={() => {
+              const current = settings.reviewNodes;
+              const next = current.includes(option.value)
+                ? current.filter((node) => node !== option.value)
+                : [...current, option.value].sort();
+              void save({ reviewNodes: next });
+            }}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      {permission === 'unsupported' && <p className="muted">当前浏览器不支持通知</p>}
+      {permission === 'granted' && <p className="muted">浏览器通知已开启</p>}
+      {permission === 'denied' && <p className="muted">浏览器拒绝了通知，请在浏览器站点设置里放开</p>}
+      {permission === 'default' && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => void Notification.requestPermission().then(setPermission)}
+        >
+          启用浏览器通知
+        </button>
+      )}
     </section>
   );
 }
