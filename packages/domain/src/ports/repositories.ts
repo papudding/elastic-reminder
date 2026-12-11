@@ -25,6 +25,8 @@ export interface DayPlanRepository {
 export interface DayContextRepository {
   get(date: string): Promise<DayContext | null>;
   save(context: DayContext): Promise<void>;
+  /** 导出用：按日期区间列出日上下文。 */
+  listRange(from: string, to: string): Promise<DayContext[]>;
 }
 
 export interface SettingsRepository {

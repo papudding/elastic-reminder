@@ -150,10 +150,14 @@ export function createContainer(dbPath: string): ServerContainer {
       importService: new ImportService({
         tasks: repositories.tasks,
         dayPlans: repositories.dayPlans,
+        settings: repositories.settings,
+        dayContexts: repositories.dayContexts,
       }),
       exportService: new ExportService({
         tasks: repositories.tasks,
         dayPlans: repositories.dayPlans,
+        settings: repositories.settings,
+        dayContexts: repositories.dayContexts,
         clock: systemClock,
       }),
       schedule: new ScheduleService({

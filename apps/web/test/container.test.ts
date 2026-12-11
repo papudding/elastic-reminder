@@ -265,7 +265,7 @@ describe('数据导入（NFR-06）', () => {
 
     const result = await container.importService.importBundle(bundle);
 
-    expect(result).toEqual({ tasks: 1, dayPlans: 0 });
+    expect(result).toEqual({ tasks: 1, dayPlans: 0, dayContexts: 0, settings: false });
     expect((await container.taskPool.getTask('imported-task')).title).toBe('导入的任务');
     await expect(container.importService.importBundle({ ...bundle, version: 2 })).rejects.toThrow();
     await expect(container.importService.importBundle({ version: 1, tasks: [{ id: 'x' }] })).rejects.toThrow();
@@ -315,5 +315,25 @@ describe('AI 抽取请求带近期完成情况（FR-70）', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe('导出与导入覆盖设置与日上下文', () => {
+  it('导出带上设置与日上下文，导入能恢复', async () => {
+    const container = await createContainer();
+    await container.settings.updateSettings({ drawCountMax: 4 });
+    await container.dayContext.setDayType('2026-12-23', 'weekend');
+    await container.dayContext.addBusyBlock('2026-12-23', { start: '09:00', end: '10:00', label: '晨会' });
+
+    const bundle = await container.exportService.exportAll();
+
+    expect(bundle.settings.drawCountMax).toBe(4);
+    expect(bundle.dayContexts.some((context) => context.date === '2026-12-23')).toBe(true);
+
+    const result = await container.importService.importBundle(bundle);
+
+    expect(result.settings).toBe(true);
+    expect(result.dayContexts).toBeGreaterThan(0);
+    expect((await container.dayContext.getContext('2026-12-23')).busyBlocks[0]?.label).toBe('晨会');
   });
 });

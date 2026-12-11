@@ -54,3 +54,27 @@ describe('exportAll（NFR-06）', () => {
     expect(bundle.dayPlans).toEqual([]);
   });
 });
+describe('导出设置与日上下文', () => {
+  it('导出包含设置与日上下文', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ drawCountMax: 4, drawEngine: 'ai' });
+    await harness.dayContext.setDayType('2026-12-11', 'weekend');
+    await harness.dayContext.addBusyBlock('2026-12-11', { start: '09:00', end: '10:00', label: '晨会' });
+
+    const bundle = await harness.exportService.exportAll();
+
+    expect(bundle.settings.drawCountMax).toBe(4);
+    expect(bundle.settings.drawEngine).toBe('ai');
+    expect(bundle.dayContexts).toHaveLength(1);
+    expect(bundle.dayContexts[0]?.dayType).toBe('weekend');
+    expect(bundle.dayContexts[0]?.busyBlocks[0]?.label).toBe('晨会');
+  });
+
+  it('没有日上下文时导出空数组', async () => {
+    const harness = createHarness();
+
+    const bundle = await harness.exportService.exportAll();
+
+    expect(bundle.dayContexts).toEqual([]);
+  });
+});

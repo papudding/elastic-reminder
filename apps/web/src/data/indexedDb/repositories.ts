@@ -142,6 +142,13 @@ export class IndexedDbDayContextRepository implements DayContextRepository {
   async save(context: DayContext): Promise<void> {
     await this.db.put('dayContexts', context);
   }
+
+  async listRange(from: string, to: string): Promise<DayContext[]> {
+    const all = await this.db.getAll('dayContexts');
+    return all
+      .filter((context) => context.date >= from && context.date <= to)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
 }
 
 export class IndexedDbSettingsRepository implements SettingsRepository {

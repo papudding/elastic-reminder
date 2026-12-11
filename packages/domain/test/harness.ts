@@ -45,8 +45,8 @@ export function createHarness(randomValues: number[] = [0], advisor?: AiAdvisor)
   const reviewNode = new ReviewNodeService({ dailyFlow, today, draw, routines, settings, notifier });
   const stale = new StaleGovernanceService({ tasks, settings, clock });
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
-  const exportService = new ExportService({ tasks, dayPlans, clock });
-  const importService = new ImportService({ tasks, dayPlans });
+  const exportService = new ExportService({ tasks, dayPlans, settings, dayContexts, clock });
+  const importService = new ImportService({ tasks, dayPlans, settings, dayContexts });
   const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
 
   return {

@@ -118,8 +118,8 @@ export async function createContainer(): Promise<AppContainer> {
   });
   const stale = new StaleGovernanceService({ tasks, settings, clock });
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
-  const exportService = new ExportService({ tasks, dayPlans, clock });
-  const importService = new ImportService({ tasks, dayPlans });
+  const exportService = new ExportService({ tasks, dayPlans, settings, dayContexts, clock });
+  const importService = new ImportService({ tasks, dayPlans, settings, dayContexts });
   const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
   const naturalLanguage = new NaturalLanguageService({ taskPool, advisor });
 

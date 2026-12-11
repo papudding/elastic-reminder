@@ -82,7 +82,10 @@ export function SettingsPage() {
   async function confirmImport(): Promise<void> {
     try {
       const result = await container.importService.importBundle(importPending);
-      setImportMessage(`已导入 ${result.tasks} 条任务、${result.dayPlans} 天计划`);
+      setImportMessage(
+        `已导入 ${result.tasks} 条任务、${result.dayPlans} 天计划、${result.dayContexts} 天日上下文` +
+          (result.settings ? '，并覆盖了设置' : ''),
+      );
       setError(null);
       bump();
     } catch (reason: unknown) {

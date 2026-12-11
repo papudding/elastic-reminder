@@ -52,6 +52,20 @@ export class SqliteDayContextRepository implements DayContextRepository {
     });
   }
 
+  async listRange(from: string, to: string): Promise<DayContext[]> {
+    const rows = this.db
+      .prepare('SELECT date FROM day_contexts WHERE date >= ? AND date <= ? ORDER BY date ASC')
+      .all(from, to) as unknown as { date: string }[];
+    const contexts: DayContext[] = [];
+    for (const row of rows) {
+      const context = await this.get(row.date);
+      if (context !== null) {
+        contexts.push(context);
+      }
+    }
+    return contexts;
+  }
+
   async save(context: DayContext): Promise<void> {
     const upsert = this.db.prepare(
       'INSERT OR REPLACE INTO day_contexts (date, day_type, cycle_override) VALUES (?, ?, ?)',

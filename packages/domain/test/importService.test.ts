@@ -52,7 +52,7 @@ describe('importBundle（NFR-06 导入恢复）', () => {
 
     const result = await harness.importService.importBundle(bundle);
 
-    expect(result).toEqual({ tasks: 1, dayPlans: 1 });
+    expect(result).toEqual({ tasks: 1, dayPlans: 1, dayContexts: 0, settings: false });
     expect((await harness.taskPool.getTask('t-1')).progress).toBe(40);
     expect((await harness.today.getToday('2026-12-01')).map((item) => item.task.title)).toEqual(['导入的任务']);
   });
@@ -140,5 +140,90 @@ describe('importBundle（NFR-06 导入恢复）', () => {
 
     expect((await target.taskPool.listPool()).map((item) => item.title)).toEqual(['往返任务']);
     expect(await target.today.getToday('2026-12-03')).toHaveLength(1);
+  });
+});
+
+describe('导入设置与日上下文', () => {
+  it('导入覆盖设置并写入日上下文', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ drawCountMin: 2 });
+
+    const result = await harness.importService.importBundle({
+      version: 1,
+      exportedAt: '2026-12-01T00:00:00.000Z',
+      tasks: [],
+      dayPlans: [],
+      settings: { drawCountMin: 2, drawCountMax: 4, drawEngine: 'ai' },
+      dayContexts: [
+        { date: '2026-12-01', dayType: 'weekend', busyBlocks: [], cycleOverride: 'weekend' },
+      ],
+    });
+
+    expect(result).toEqual({ tasks: 0, dayPlans: 0, dayContexts: 1, settings: true });
+    expect((await harness.settings.get()).drawCountMax).toBe(4);
+    expect((await harness.settings.get()).drawEngine).toBe('ai');
+    expect((await harness.dayContexts.get('2026-12-01'))?.dayType).toBe('weekend');
+  });
+
+  it('旧版文件没有这两个字段时照常导入且不动本地设置', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ drawCountMin: 3 });
+
+    const result = await harness.importService.importBundle({
+      version: 1,
+      exportedAt: '2026-12-01T00:00:00.000Z',
+      tasks: [],
+      dayPlans: [],
+    });
+
+    expect(result).toEqual({ tasks: 0, dayPlans: 0, dayContexts: 0, settings: false });
+    expect((await harness.settings.get()).drawCountMin).toBe(3);
+  });
+
+  it('日上下文结构不合法时拒绝且不写入', async () => {
+    const harness = createHarness();
+
+    await expect(
+      harness.importService.importBundle({
+        version: 1,
+        exportedAt: '',
+        tasks: [],
+        dayPlans: [],
+        dayContexts: [{ date: '2026-13-01', dayType: 'weekend', busyBlocks: [], cycleOverride: null }],
+      }),
+    ).rejects.toThrow();
+    expect(await harness.dayContexts.get('2026-13-01')).toBeNull();
+  });
+
+  it('导出再导入后设置与日上下文一致', async () => {
+    const source = createHarness();
+    await source.settingsService.updateSettings({ drawCountMax: 5, notificationsEnabled: false });
+    await source.dayContext.setDayType('2026-12-03', 'weekend');
+    const bundle = await source.exportService.exportAll();
+
+    const target = createHarness();
+    await target.importService.importBundle(bundle);
+
+    expect((await target.settings.get()).drawCountMax).toBe(5);
+    expect((await target.settings.get()).notificationsEnabled).toBe(false);
+    expect((await target.dayContexts.get('2026-12-03'))?.dayType).toBe('weekend');
+  });
+});
+
+describe('导入的设置不合法', () => {
+  it('抽取下限大于上限时拒绝且不写入', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ drawCountMax: 3 });
+
+    await expect(
+      harness.importService.importBundle({
+        version: 1,
+        exportedAt: '',
+        tasks: [],
+        dayPlans: [],
+        settings: { drawCountMin: 5, drawCountMax: 2 },
+      }),
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect((await harness.settings.get()).drawCountMax).toBe(3);
   });
 });

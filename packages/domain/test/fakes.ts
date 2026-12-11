@@ -92,6 +92,12 @@ export class FakeDayContextRepository implements DayContextRepository {
   async save(context: DayContext): Promise<void> {
     this.contexts.set(context.date, context);
   }
+
+  async listRange(from: string, to: string): Promise<DayContext[]> {
+    return [...this.contexts.values()]
+      .filter((context) => context.date >= from && context.date <= to)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
 }
 
 export class FakeSettingsRepository implements SettingsRepository {
