@@ -101,6 +101,7 @@ export class DrawService {
     const count = options?.count ?? settings.drawCountMin;
     const reasons: Record<string, string> = {};
     const slots = new Map<string, TimeSlot>();
+    const aiReasons = new Map<string, string>();
     let picked: DrawCandidate[];
 
     if (settings.drawEngine === 'ai' && this.deps.advisor === undefined) {
@@ -122,6 +123,9 @@ export class DrawService {
             if (suggestion.recommendedSlot !== null) {
               slots.set(suggestion.taskId, suggestion.recommendedSlot);
             }
+            if (suggestion.reason !== '') {
+              aiReasons.set(suggestion.taskId, suggestion.reason);
+            }
           }
         }
       } catch {
@@ -130,6 +134,7 @@ export class DrawService {
       if (picked.length === 0) {
         picked = selectDraw(fitting, count, () => this.deps.random.next(), { tagRatio, fragmented });
         slots.clear();
+        aiReasons.clear();
         reasons.fallback = 'AI 推荐不可用，已按基础规则抽取';
       }
     } else {
@@ -151,6 +156,7 @@ export class DrawService {
           source: 'draw',
           order: index,
           recommendedSlot: slots.get(candidate.task.id) ?? null,
+          aiReason: aiReasons.get(candidate.task.id) ?? '',
           completedAt: null,
           createdAt: now,
         }),

@@ -18,5 +18,8 @@ export function openDatabase(dbPath: string): DatabaseSync {
   if (!columns.some((column) => column.name === 'slot_ignored')) {
     db.exec('ALTER TABLE today_entries ADD COLUMN slot_ignored INTEGER NOT NULL DEFAULT 0');
   }
+  if (!columns.some((column) => column.name === 'ai_reason')) {
+    db.exec("ALTER TABLE today_entries ADD COLUMN ai_reason TEXT NOT NULL DEFAULT ''");
+  }
   return db;
 }

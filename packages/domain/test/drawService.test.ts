@@ -363,3 +363,39 @@ describe('AI 引擎未接线', () => {
     expect(result.reasons.fallback).toContain('未配置 AI');
   });
 });
+
+describe('AI 理由写入今日条目', () => {
+  it('建议带理由时存进条目', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    const a = await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'medium' });
+    advisor.suggestions = [{ taskId: a.id, reason: '上午精力最好', recommendedSlot: null }];
+
+    const result = await harness.draw.draw('2026-12-11', { count: 1 });
+
+    expect(result.entries[0]?.aiReason).toBe('上午精力最好');
+  });
+
+  it('退回规则抽取时理由为空', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    advisor.error = new Error('超时');
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
+
+    const result = await harness.draw.draw('2026-12-11', { count: 1 });
+
+    expect(result.entries[0]?.aiReason).toBe('');
+  });
+
+  it('没配 advisor 时理由为空', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
+
+    const result = await harness.draw.draw('2026-12-11', { count: 1 });
+
+    expect(result.entries[0]?.aiReason).toBe('');
+  });
+});

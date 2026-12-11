@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS tasks (
@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS today_entries (
   completed_at TEXT,
   skipped_at TEXT,
   slot_ignored INTEGER NOT NULL DEFAULT 0,
+  ai_reason TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_today_entries_date ON today_entries(date);

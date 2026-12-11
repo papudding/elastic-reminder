@@ -19,6 +19,8 @@ export const todayEntrySchema = z.object({
   recommendedSlot: timeSlotSchema.nullable().default(null),
   /** FR-74：用户明确忽略建议时段后，不再自动排入。 */
   slotIgnored: z.boolean().default(false),
+  /** FR-70：AI 抽取建议给的一句话理由；规则抽取时为空字符串。 */
+  aiReason: z.string().default(''),
   completedAt: isoTimestampSchema.nullable().default(null),
   /** FR-34：当天被手动隐藏的固定项；条目留在计划里，避免重新投放时复活。 */
   skippedAt: isoTimestampSchema.nullable().default(null),

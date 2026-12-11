@@ -134,3 +134,66 @@ describe('DeepSeekAdvisor 真实调用', () => {
     expect(suggestions.every((item) => ids.has(item.taskId))).toBe(true);
   }, 30000);
 });
+
+describe('ai_reason 落库', () => {
+  it('今日条目能往返 AI 理由', async () => {
+    const { createContainer } = await import('../src/container.js');
+    const { taskSchema } = await import('@elastic-reminder/domain');
+    const container = createContainer(':memory:');
+    const task = taskSchema.parse({
+      id: 't-ai',
+      parentId: null,
+      title: '写周报',
+      kind: 'flexible',
+      status: 'pool',
+      lastTouchedAt: '2026-12-11T00:00:00.000Z',
+      createdAt: '2026-12-11T00:00:00.000Z',
+      updatedAt: '2026-12-11T00:00:00.000Z',
+    });
+    await container.repositories.tasks.insert(task);
+
+    await container.repositories.dayPlans.save({
+      date: '2026-12-11',
+      entries: [
+        {
+          id: 'e-ai',
+          date: '2026-12-11',
+          taskId: task.id,
+          source: 'draw',
+          order: 0,
+          recommendedSlot: null,
+          slotIgnored: false,
+          aiReason: '上午精力最好',
+          completedAt: null,
+          skippedAt: null,
+          createdAt: '2026-12-11T00:00:00.000Z',
+        },
+      ],
+    });
+
+    const plan = await container.repositories.dayPlans.get('2026-12-11');
+    expect(plan.entries[0]?.aiReason).toBe('上午精力最好');
+    container.db.close();
+  });
+});
+
+describe('DeepSeekAdvisor 失败传播', () => {
+  it('服务不可达时抛错，交由 DrawService 退回规则', async () => {
+    const { DeepSeekAdvisor } = await import('../src/ai/deepSeekAdvisor.js');
+    const { defaultDayContext, settingsSchema } = await import('@elastic-reminder/domain');
+    const advisor = new DeepSeekAdvisor({
+      apiKey: 'obviously-invalid',
+      model: 'deepseek-flash',
+      baseURL: 'http://127.0.0.1:9/v1',
+    });
+
+    await expect(
+      advisor.recommendDraw({
+        date: '2026-12-11',
+        candidates: [],
+        context: defaultDayContext('2026-12-11'),
+        settings: settingsSchema.parse({}),
+      }),
+    ).rejects.toThrow();
+  }, 30000);
+});
