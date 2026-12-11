@@ -22,6 +22,7 @@ export function TodayPage() {
   const [busyEnd, setBusyEnd] = useState('10:00');
   const [busyLabel, setBusyLabel] = useState('');
   const [drawNotice, setDrawNotice] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
 
   const load = useCallback(async () => {
@@ -159,14 +160,21 @@ export function TodayPage() {
         <button
           type="button"
           className="btn btn-primary"
+          disabled={drawing}
           onClick={() =>
             void run(async () => {
-              const result = await container.draw.draw(date);
-              setDrawNotice(result.reasons[date] ?? result.reasons.fallback ?? null);
+              // AI 问模型在队列外，最长 15 秒；期间给反馈并挡住重复点击。
+              setDrawing(true);
+              try {
+                const result = await container.draw.draw(date);
+                setDrawNotice(result.reasons[date] ?? result.reasons.fallback ?? null);
+              } finally {
+                setDrawing(false);
+              }
             })
           }
         >
-          去库里抽新的
+          {drawing ? '抽取中…' : '去库里抽新的'}
         </button>
         {!hasFlexible && <span className="muted">今天还没有弹性任务</span>}
       </div>
