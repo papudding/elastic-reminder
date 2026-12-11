@@ -93,7 +93,7 @@ export async function createContainer(): Promise<AppContainer> {
 
   const taskPool = new TaskPoolService({ tasks, clock, ids });
   const today = new TodayService({ dayPlans, tasks, clock, ids });
-  const advisor = new HttpAdvisor();
+  const advisor = new HttpAdvisor({ dayPlans, tasks });
   const draw = new DrawService({
     tasks,
     dayPlans,

@@ -1,12 +1,17 @@
 import {
+  historyWindow,
   NotImplementedError,
+  summarizeHistory,
   type AiAdvisor,
   type DayContext,
+  type DayPlanRepository,
   type DrawSuggestion,
+  type HistorySummary,
   type Settings,
   type Task,
   type TaskIntent,
   type TaskRef,
+  type TaskRepository,
   type TodayEntry,
 } from '@elastic-reminder/domain';
 import { readAiConfig } from '../app/aiConfig';
@@ -29,6 +34,9 @@ async function failure(response: Response): Promise<Error> {
 export interface HttpAdvisorOptions {
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
   timeoutMs?: number;
+  /** 给了仓储就一并算近期完成情况（FR-70）；缺省则不带。 */
+  dayPlans?: DayPlanRepository;
+  tasks?: TaskRepository;
 }
 
 /**
@@ -38,10 +46,23 @@ export interface HttpAdvisorOptions {
 export class HttpAdvisor implements AiAdvisor {
   private readonly fetchImpl: (url: string, init: RequestInit) => Promise<Response>;
   private readonly timeoutMs: number;
+  private readonly dayPlans: DayPlanRepository | undefined;
+  private readonly tasks: TaskRepository | undefined;
 
   constructor(options: HttpAdvisorOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? ((url, init) => fetch(url, init));
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.dayPlans = options.dayPlans;
+    this.tasks = options.tasks;
+  }
+
+  private async history(date: string): Promise<HistorySummary | null> {
+    if (this.dayPlans === undefined || this.tasks === undefined) {
+      return null;
+    }
+    const { from, to } = historyWindow(date);
+    const [plans, tasks] = await Promise.all([this.dayPlans.listRange(from, to), this.tasks.list()]);
+    return summarizeHistory(plans, tasks, from, to);
   }
 
   async recommendDraw(input: {
@@ -63,6 +84,7 @@ export class HttpAdvisor implements AiAdvisor {
         count: Math.max(input.settings.drawCountMin, 1),
         dayType: input.context.dayType,
         busyBlocks: input.context.busyBlocks,
+        history: await this.history(input.date),
         candidates: input.candidates.map((task) => ({
           id: task.id,
           title: task.title,

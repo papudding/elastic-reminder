@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { HttpAdvisor } from '../src/data/httpAdvisor';
-import { defaultDayContext, settingsSchema, type Task } from '@elastic-reminder/domain';
+import {
+  defaultDayContext,
+  settingsSchema,
+  type DayPlanRepository,
+  type Task,
+  type TaskRepository,
+} from '@elastic-reminder/domain';
 
 const DATE = '2026-12-11';
 
@@ -72,6 +78,47 @@ describe('HttpAdvisor', () => {
     });
 
     await expect(advisor.recommendDraw(INPUT)).rejects.toThrow('未配置 AI 服务');
+  });
+
+  it('带上近期完成情况', async () => {
+    const calls: { init: RequestInit }[] = [];
+    const advisor = new HttpAdvisor({
+      fetchImpl: async (_url, init) => {
+        calls.push({ init: init ?? {} });
+        return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
+      },
+      dayPlans: {
+        listRange: async () => [
+          {
+            date: '2026-12-10',
+            entries: [
+              {
+                id: 'e1',
+                date: '2026-12-10',
+                taskId: 'a',
+                source: 'draw',
+                order: 0,
+                recommendedSlot: null,
+                slotIgnored: false,
+                aiReason: '',
+                completedAt: '2026-12-10T12:00:00.000Z',
+                skippedAt: null,
+                createdAt: '2026-12-10T09:00:00.000Z',
+              },
+            ],
+          },
+        ],
+      } as unknown as DayPlanRepository,
+      tasks: { list: async () => [makeTask({ id: 'a', title: '写周报', weight: 'heavy' })] } as unknown as TaskRepository,
+    });
+
+    await advisor.recommendDraw(INPUT);
+
+    const body = JSON.parse(String(calls[0]?.init.body)) as {
+      history: { from: string; to: string; drawnCount: number; completedCount: number; byWeight: { heavy: unknown } };
+    };
+    expect(body.history).toMatchObject({ from: '2026-12-05', to: '2026-12-11', drawnCount: 1, completedCount: 1 });
+    expect(body.history.byWeight.heavy).toEqual({ drawn: 1, completed: 1 });
   });
 
   it('错误响应不是 JSON 时退回状态码', async () => {

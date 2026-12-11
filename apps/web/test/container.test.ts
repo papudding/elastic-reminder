@@ -294,3 +294,26 @@ describe('本地读取兼容性', () => {  it('旧记录缺 aiReason 等后加�
     expect(plan[0]?.entry.slotIgnored).toBe(false);
   });
 });
+
+describe('AI 抽取请求带近期完成情况（FR-70）', () => {
+  it('请求体里带上 7 天窗口的历史摘要', async () => {
+    const container = await createContainer();
+    await container.settings.updateSettings({ drawEngine: 'ai' });
+    await container.taskPool.createTask({ title: '历史任务', kind: 'flexible', weight: 'light' });
+
+    const bodies: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      bodies.push(String(init?.body));
+      return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      await container.draw.draw('2026-12-22');
+
+      const body = JSON.parse(bodies[0] ?? '{}') as { history?: { from: string; to: string } };
+      expect(body.history).toMatchObject({ from: '2026-12-16', to: '2026-12-22' });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
