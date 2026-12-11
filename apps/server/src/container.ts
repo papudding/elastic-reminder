@@ -26,6 +26,7 @@ import {
 import { openDatabase } from './db/database.js';
 import { config } from './config.js';
 import { DeepSeekAdvisor } from './ai/deepSeekAdvisor.js';
+import type { AdvisorResolver, DrawAdvisor } from './advisor.js';
 import { AppleScriptReminderService } from './reminders/appleScriptReminders.js';
 import {
   SqliteDayContextRepository,
@@ -47,6 +48,8 @@ export interface ServerContainer {
   db: DatabaseSync;
   /** FR-100：抽成今日项时往系统提醒事项推一条；默认关闭。 */
   reminders: AppleScriptReminderService;
+  /** 页面可带 DeepSeek key：按 key 取顾问，服务端不落盘。 */
+  resolveAdvisor: AdvisorResolver;
   /** 未配置 DEEPSEEK_API_KEY 时为 undefined，抽取一律走规则。 */
   advisor: DeepSeekAdvisor | undefined;
   repositories: {
@@ -74,7 +77,11 @@ export interface ServerContainer {
 
 export function createContainer(
   dbPath: string,
-  options: { reminders?: AppleScriptReminderService } = {},
+  options: {
+    reminders?: AppleScriptReminderService;
+    resolveAdvisor?: AdvisorResolver;
+    newAdvisor?: (apiKey: string) => DrawAdvisor;
+  } = {},
 ): ServerContainer {
   const db = openDatabase(dbPath);
   const repositories = {
@@ -91,14 +98,31 @@ export function createContainer(
     clock: systemClock,
     ids: uuidGenerator,
   });
+  const cache = new Map<string, DrawAdvisor>();
+  const defaultBuild = (apiKey: string): DrawAdvisor =>
+    new DeepSeekAdvisor({ apiKey, model: config.deepseek.model, baseURL: config.deepseek.baseURL });
+  const build = options.newAdvisor ?? defaultBuild;
+  const resolveAdvisor: AdvisorResolver =
+    options.resolveAdvisor ??
+    ((apiKey: string | null): DrawAdvisor | undefined => {
+      const key = apiKey ?? config.deepseek.apiKey;
+      if (key === null) {
+        return undefined;
+      }
+      const cached = cache.get(key);
+      if (cached !== undefined) {
+        return cached;
+      }
+      const created = build(key);
+      cache.set(key, created);
+      return created;
+    });
   const advisor: DeepSeekAdvisor | undefined =
-    config.deepseek.apiKey === null
-      ? undefined
-      : new DeepSeekAdvisor({
-          apiKey: config.deepseek.apiKey,
-          model: config.deepseek.model,
-          baseURL: config.deepseek.baseURL,
-        });
+    config.deepseek.apiKey === null ? undefined : new DeepSeekAdvisor({
+        apiKey: config.deepseek.apiKey,
+        model: config.deepseek.model,
+        baseURL: config.deepseek.baseURL,
+      });
   const draw = new DrawService({
     tasks: repositories.tasks,
     dayPlans: repositories.dayPlans,
@@ -136,6 +160,7 @@ export function createContainer(
   return {
     db,
     reminders,
+    resolveAdvisor,
     advisor,
     repositories,
     services: {

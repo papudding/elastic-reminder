@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import {
   busyBlockSchema,
@@ -12,6 +12,8 @@ import {
   taskWeightSchema,
 } from '@elastic-reminder/domain';
 import { config } from '../config.js';
+import type { DrawAdvisor } from '../advisor.js';
+import type { DrawSuggestion, TaskIntent } from '@elastic-reminder/domain';
 import type { ServerContainer } from '../container.js';
 
 const MAX_CANDIDATES = 50;
@@ -60,6 +62,7 @@ export function advisorRouter(container: ServerContainer): Router {
     const current = await settings.getSettings();
     res.json({
       configured: container.advisor !== undefined,
+      acceptsRequestKey: true,
       model: config.deepseek.model,
       engine: current.drawEngine,
     });
@@ -69,30 +72,41 @@ export function advisorRouter(container: ServerContainer): Router {
    * FR-17 / FR-70：无状态抽取建议。手机端把本地候选发过来，服务端只问模型、
    * 不读写任务库；模型输出仍由调用方按候选校验后落库。
    */
+  /** 页面可以自带 DeepSeek key（只在内存里用，不落盘不写日志），没带就回落到服务端环境变量。 */
+  function advisorFrom(req: Request): DrawAdvisor | undefined {
+    return container.resolveAdvisor(req.header('x-deepseek-key') ?? null);
+  }
+
   router.post('/draw', async (req, res) => {
     const body = drawBodySchema.parse(req.body);
     if (body.candidates.length === 0) {
       res.json({ suggestions: [] });
       return;
     }
-    const advisor = container.advisor;
+    const advisor = advisorFrom(req);
     if (advisor === undefined) {
-      res.status(503).json({ error: '未配置 AI 服务（DEEPSEEK_API_KEY）' });
+      res.status(503).json({ error: '未配置 AI 服务：请在设置页填 DeepSeek key，或在服务端配 DEEPSEEK_API_KEY' });
       return;
     }
-    const suggestions = await advisor.recommendFromCandidates({
-      date: body.date,
-      candidates: body.candidates,
-      context: dayContextSchema.parse({
+    let suggestions: DrawSuggestion[];
+    try {
+      suggestions = await advisor.recommendFromCandidates({
         date: body.date,
-        dayType: body.dayType,
-        busyBlocks: body.busyBlocks,
-        cycleOverride: null,
-      }),
-      count: body.count,
-      history: body.history,
-      rhythm: body.rhythm,
-    });
+        candidates: body.candidates,
+        context: dayContextSchema.parse({
+          date: body.date,
+          dayType: body.dayType,
+          busyBlocks: body.busyBlocks,
+          cycleOverride: null,
+        }),
+        count: body.count,
+        history: body.history,
+        rhythm: body.rhythm,
+      });
+    } catch (error) {
+      res.status(502).json({ error: `AI 服务调用失败：${error instanceof Error ? error.message : '未知错误'}` });
+      return;
+    }
     res.json({ suggestions });
   });
 
@@ -102,12 +116,18 @@ export function advisorRouter(container: ServerContainer): Router {
    */
   router.post('/parse', async (req, res) => {
     const body = parseBodySchema.parse(req.body);
-    const advisor = container.advisor;
+    const advisor = advisorFrom(req);
     if (advisor === undefined) {
-      res.status(503).json({ error: '未配置 AI 服务（DEEPSEEK_API_KEY）' });
+      res.status(503).json({ error: '未配置 AI 服务：请在设置页填 DeepSeek key，或在服务端配 DEEPSEEK_API_KEY' });
       return;
     }
-    const intents = await advisor.parseInstruction({ text: body.text, tasks: body.tasks });
+    let intents: TaskIntent[];
+    try {
+      intents = await advisor.parseInstruction({ text: body.text, tasks: body.tasks });
+    } catch (error) {
+      res.status(502).json({ error: `AI 服务调用失败：${error instanceof Error ? error.message : '未知错误'}` });
+      return;
+    }
     res.json({ intents });
   });
 
