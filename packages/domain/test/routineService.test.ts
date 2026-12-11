@@ -96,3 +96,44 @@ describe('demoteToFlexible 与今日条目', () => {
     expect(await harness.today.getToday('2026-12-11')).toHaveLength(0);
   });
 });
+
+describe('skipCounts（FR-34 跳过次数）', () => {
+  it('统计窗口内每条固定项被隐藏的次数', async () => {
+    const harness = createHarness();
+    const a = await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    const b = await harness.routines.createRoutine({ title: '锻炼', kind: 'routine', cycle: 'daily' });
+    for (const date of ['2026-12-01', '2026-12-02']) {
+      await harness.routines.materializeForDate(date);
+      const plan = await harness.dayPlans.get(date);
+      for (const item of plan.entries) {
+        if (item.taskId === a.id) {
+          await harness.today.skipEntry(date, item.id);
+        }
+      }
+    }
+    await harness.routines.materializeForDate('2026-12-20');
+
+    const counts = await harness.routines.skipCounts('2026-12-01', '2026-12-20');
+
+    expect(counts.find((item) => item.taskId === a.id)?.count).toBe(2);
+    expect(counts.some((item) => item.taskId === b.id)).toBe(false);
+  });
+
+  it('收官不丢掉被隐藏的固定项记录', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.reviewNode.runNode('09:00', '2026-12-05');
+    const plan = await harness.dayPlans.get('2026-12-05');
+    const entry = plan.entries.find((item) => item.taskId === routine.id);
+    if (entry === undefined) {
+      throw new Error('固定项未投放');
+    }
+    await harness.today.skipEntry('2026-12-05', entry.id);
+
+    await harness.reviewNode.runNode('22:00', '2026-12-05');
+
+    const after = await harness.dayPlans.get('2026-12-05');
+    expect(after.entries.some((item) => item.skippedAt !== null)).toBe(true);
+    expect(await harness.today.getToday('2026-12-05')).toHaveLength(0);
+  });
+});

@@ -15,5 +15,8 @@ export const DAY_WINDOW_END = '22:00';
 /** FR-42：最长空闲缝隙不足该分钟数时视为碎片日，抽取优先轻量任务。 */
 export const FRAGMENT_WINDOW_MINUTES = 60;
 
+/** FR-34：近 30 天隐藏次数达到该值时提示降级进弹性库。 */
+export const SKIP_SUGGEST_THRESHOLD = 4;
+
 export const STALE_REMIND_DAYS = 365;
 export const STALE_FREEZE_DAYS = 180;

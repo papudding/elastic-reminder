@@ -21,3 +21,20 @@ describe('updateSettings 标签比例（FR-16）', () => {
     ).rejects.toThrow('比例需在 0～100% 之间');
   });
 });
+describe('跳过次数阈值（FR-34）', () => {
+  it('默认 4 次，可改', async () => {
+    const harness = createHarness();
+
+    expect((await harness.settingsService.getSettings()).skipSuggestThreshold).toBe(4);
+
+    const updated = await harness.settingsService.updateSettings({ skipSuggestThreshold: 2 });
+    expect(updated.skipSuggestThreshold).toBe(2);
+  });
+
+  it('超出范围被拒绝', async () => {
+    const harness = createHarness();
+
+    await expect(harness.settingsService.updateSettings({ skipSuggestThreshold: 0 })).rejects.toThrow();
+    await expect(harness.settingsService.updateSettings({ skipSuggestThreshold: 31 })).rejects.toThrow();
+  });
+});

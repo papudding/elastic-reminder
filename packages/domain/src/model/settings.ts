@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DRAW_COUNT_MAX, DRAW_COUNT_MIN, REVIEW_NODES, STALE_FREEZE_DAYS, STALE_REMIND_DAYS } from '../constants.js';
+import { DRAW_COUNT_MAX, DRAW_COUNT_MIN, REVIEW_NODES, SKIP_SUGGEST_THRESHOLD, STALE_FREEZE_DAYS, STALE_REMIND_DAYS } from '../constants.js';
 import { hhmmSchema } from './common.js';
 
 export const drawGranularitySchema = z.enum(['parent', 'subtask']);
@@ -25,5 +25,12 @@ export const settingsSchema = z.object({
   notificationsEnabled: z.boolean().default(true),
   staleRemindDays: z.number().int().positive().default(STALE_REMIND_DAYS),
   staleFreezeDays: z.number().int().positive().default(STALE_FREEZE_DAYS),
+  /** FR-34：近 30 天隐藏次数达到该值时提示降级进弹性库。 */
+  skipSuggestThreshold: z
+    .number()
+    .int('跳过次数阈值需为 1～30 的整数')
+    .min(1, '跳过次数阈值需为 1～30 的整数')
+    .max(30, '跳过次数阈值需为 1～30 的整数')
+    .default(SKIP_SUGGEST_THRESHOLD),
 });
 export type Settings = z.infer<typeof settingsSchema>;

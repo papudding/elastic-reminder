@@ -82,6 +82,23 @@ export class RoutineService {
     return updated;
   }
 
+  /** FR-34：统计窗口内每条固定项被手动隐藏的次数。 */
+  async skipCounts(from: string, to: string): Promise<{ taskId: string; count: number }[]> {
+    const plans = await this.deps.dayPlans.listRange(from, to);
+    const counts = new Map<string, number>();
+    for (const plan of plans) {
+      for (const entry of plan.entries) {
+        if (entry.source !== 'routine' || entry.skippedAt === null) {
+          continue;
+        }
+        counts.set(entry.taskId, (counts.get(entry.taskId) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()]
+      .map(([taskId, count]) => ({ taskId, count }))
+      .sort((a, b) => b.count - a.count || a.taskId.localeCompare(b.taskId));
+  }
+
   /** FR-31 / FR-32 / FR-33：按周期投放进今日列表最前，不占弹性抽取名额。 */
   async materializeForDate(date: string): Promise<DayPlan> {
     const context = await this.deps.dayContexts.get(date);

@@ -96,7 +96,8 @@ export class TodayService {
     const recycled: Task[] = [];
 
     for (const entry of plan.entries) {
-      if (entry.completedAt !== null) {
+      if (entry.completedAt !== null || entry.skippedAt !== null) {
+        // 完成与「今天隐藏」都是用户已经做过的决定，留在计划里作为记录
         remaining.push(entry);
         continue;
       }
