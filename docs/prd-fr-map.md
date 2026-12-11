@@ -24,7 +24,7 @@
 | FR-14 | P0 | `todayService.replaceEntry`、`drawService.drawSpecific` | 已实现 |
 | FR-15 | P0 | `settings.drawGranularity`、`settingsService.updateSettings` | 已实现 |
 | FR-16 | P1 | `settings.workdayTagRatio / weekendTagRatio`、`rules/drawSelection.ts`（配额）、设置页比例录入 | 已实现 |
-| FR-17 | P1 | `settings.drawEngine`、`ports/aiAdvisor.ts` | 占位 |
+| FR-17 | P1 | `settings.drawEngine`、`apps/server/src/ai/deepSeekAdvisor.ts`、`GET /api/advisor/status` | 已实现（服务端 DeepSeek provider；Web PWA 仍走规则，见 README 说明） |
 
 ## 4.3 今日列表与进度回收
 
@@ -72,7 +72,9 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-70～FR-72 | P1 | `domain/src/ports/aiAdvisor.ts` | 占位（待 AI 选型） |
+| FR-70 | P1 | `drawService.draw`（AI 分支）、`apps/server/src/ai/suggestionMap.ts`（提示词 + 输出校验） | 已实现 |
+| FR-71 | P1 | — | 未建（习惯学习需要历史完成数据与判定口径） |
+| FR-72 | P1 | `drawService.applySuggestions`（非法 id 丢弃、名额截断、强制一条轻量）+ 既有「换一条 / 放进今日」作为人工纠偏 | 已实现 |
 | FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习未做，拖拽改为点选调整） |
 | FR-75 | P1 | `domain/src/services/naturalLanguageService.ts` | 占位 |
 | FR-76 | P2 | 外部 AI 写库接口与鉴权 | 未建 |
