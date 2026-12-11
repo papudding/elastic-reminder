@@ -1,10 +1,18 @@
 import { ConflictError, NotFoundError } from '../errors.js';
 import { DAY_WINDOW_END, DAY_WINDOW_START, FRAGMENT_WINDOW_MINUTES } from '../constants.js';
-import { taskSchema, todayEntrySchema, type DayPlan, type TodayEntry } from '../model/index.js';
+import {
+  taskSchema,
+  todayEntrySchema,
+  type DayPlan,
+  type TimeSlot,
+  type TodayEntry,
+} from '../model/index.js';
 import type {
+  AiAdvisor,
   Clock,
   DayContextRepository,
   DayPlanRepository,
+  DrawSuggestion,
   IdGenerator,
   RandomSource,
   SettingsRepository,
@@ -41,6 +49,8 @@ export interface DrawServiceDeps {
   clock: Clock;
   ids: IdGenerator;
   random: RandomSource;
+  /** FR-17：仅当 settings.drawEngine = 'ai' 时使用；缺省即纯规则。 */
+  advisor?: AiAdvisor;
 }
 
 export class DrawService {
@@ -88,10 +98,43 @@ export class DrawService {
 
     // FR-16：标签比例按当天日类型取（手动切换日类型同样生效）。
     const tagRatio = context.dayType === 'workday' ? settings.workdayTagRatio : settings.weekendTagRatio;
-    const picked = selectDraw(fitting, options?.count ?? settings.drawCountMin, () => this.deps.random.next(), {
-      tagRatio,
-      fragmented,
-    });
+    const count = options?.count ?? settings.drawCountMin;
+    const reasons: Record<string, string> = {};
+    const slots = new Map<string, TimeSlot>();
+    let picked: DrawCandidate[];
+
+    if (settings.drawEngine === 'ai' && this.deps.advisor === undefined) {
+      picked = selectDraw(fitting, count, () => this.deps.random.next(), { tagRatio, fragmented });
+      reasons.fallback = '未配置 AI 服务，已按基础规则抽取';
+    } else if (settings.drawEngine === 'ai' && this.deps.advisor !== undefined) {
+      // FR-70：AI 先看候选再推荐；每个节点最多一次调用。
+      picked = [];
+      try {
+        const suggestions = await this.deps.advisor.recommendDraw({
+          date,
+          candidates: fitting.map((candidate) => candidate.task),
+          context,
+          settings,
+        });
+        picked = this.applySuggestions(fitting, suggestions, count) ?? [];
+        if (picked.length > 0) {
+          for (const suggestion of suggestions) {
+            if (suggestion.recommendedSlot !== null) {
+              slots.set(suggestion.taskId, suggestion.recommendedSlot);
+            }
+          }
+        }
+      } catch {
+        picked = [];
+      }
+      if (picked.length === 0) {
+        picked = selectDraw(fitting, count, () => this.deps.random.next(), { tagRatio, fragmented });
+        slots.clear();
+        reasons.fallback = 'AI 推荐不可用，已按基础规则抽取';
+      }
+    } else {
+      picked = selectDraw(fitting, count, () => this.deps.random.next(), { tagRatio, fragmented });
+    }
 
     const now = this.deps.clock.now().toISOString();
     const entries: TodayEntry[] = [];
@@ -107,7 +150,7 @@ export class DrawService {
           taskId: candidate.task.id,
           source: 'draw',
           order: index,
-          recommendedSlot: null,
+          recommendedSlot: slots.get(candidate.task.id) ?? null,
           completedAt: null,
           createdAt: now,
         }),
@@ -118,7 +161,59 @@ export class DrawService {
     if (entries.length > 0) {
       await this.deps.dayPlans.save(nextPlan);
     }
-    return { entries, plan: nextPlan, reasons: {} };
+    return { entries, plan: nextPlan, reasons };
+  }
+
+  /**
+   * FR-72：AI 只给顺序，落库前仍然校验——非法或不在候选里的建议丢掉，
+   * 名额不足用规则补齐；建议里没有轻量时强制换入一条，防止硬骨头沉底。
+   * 返回 null 表示 AI 没有给出任何可用建议。
+   */
+  private applySuggestions(
+    fitting: readonly DrawCandidate[],
+    suggestions: readonly DrawSuggestion[],
+    count: number,
+  ): DrawCandidate[] | null {
+    const byId = new Map(fitting.map((candidate) => [candidate.task.id, candidate]));
+    const valid = suggestions.filter((suggestion) => byId.has(suggestion.taskId));
+    if (valid.length === 0) {
+      return null;
+    }
+
+    const chosen: DrawCandidate[] = [];
+    for (const suggestion of valid) {
+      const candidate = byId.get(suggestion.taskId) as DrawCandidate;
+      if (!chosen.includes(candidate)) {
+        chosen.push(candidate);
+      }
+      if (chosen.length >= count) {
+        break;
+      }
+    }
+
+    if (chosen.length > 0 && !chosen.some((candidate) => candidate.task.weight === 'light')) {
+      const light = fitting.find((candidate) => candidate.task.weight === 'light');
+      if (light !== undefined) {
+        if (chosen.length < count) {
+          chosen.push(light);
+        } else {
+          const lastIndex = chosen.findLastIndex((candidate) => candidate.task.weight !== 'light');
+          if (lastIndex >= 0) {
+            chosen[lastIndex] = light;
+          }
+        }
+      }
+    }
+
+    if (chosen.length < count) {
+      const rest = selectDraw(
+        fitting.filter((candidate) => !chosen.includes(candidate)),
+        count - chosen.length,
+        () => this.deps.random.next(),
+      );
+      chosen.push(...rest);
+    }
+    return chosen;
   }
 
   /** FR-14 配套：手动把库里的一条任务放进今日列表。 */

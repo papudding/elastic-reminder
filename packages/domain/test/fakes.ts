@@ -13,7 +13,10 @@ import {
   type Settings,
   type SettingsRepository,
   type Task,
+  type AiAdvisor,
+  type DrawSuggestion,
   type TaskFilter,
+  type TaskIntent,
   type TaskRepository,
 } from '../src/index.js';
 
@@ -145,5 +148,27 @@ export class FakeNotifier implements Notifier {
 
   async notify(notification: Notification): Promise<void> {
     this.sent.push(notification);
+  }
+}
+
+export class FakeAdvisor implements AiAdvisor {
+  readonly calls: { candidateIds: string[] }[] = [];
+  suggestions: DrawSuggestion[] = [];
+  error: Error | null = null;
+
+  async recommendDraw(input: { date: string; candidates: Task[] }): Promise<DrawSuggestion[]> {
+    this.calls.push({ candidateIds: input.candidates.map((task) => task.id) });
+    if (this.error !== null) {
+      throw this.error;
+    }
+    return this.suggestions;
+  }
+
+  async scheduleSlots(): Promise<DrawSuggestion[]> {
+    return [];
+  }
+
+  async parseInstruction(): Promise<TaskIntent[]> {
+    return [];
   }
 }

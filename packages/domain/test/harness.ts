@@ -11,6 +11,7 @@ import {
   StatsService,
   TaskPoolService,
   TodayService,
+  type AiAdvisor,
 } from '../src/index.js';
 import {
   FakeDayContextRepository,
@@ -23,7 +24,7 @@ import {
   SequenceRandom,
 } from './fakes.js';
 
-export function createHarness(randomValues: number[] = [0]) {
+export function createHarness(randomValues: number[] = [0], advisor?: AiAdvisor) {
   const tasks = new FakeTaskRepository();
   const dayPlans = new FakeDayPlanRepository();
   const dayContexts = new FakeDayContextRepository();
@@ -34,7 +35,7 @@ export function createHarness(randomValues: number[] = [0]) {
 
   const taskPool = new TaskPoolService({ tasks, clock, ids });
   const today = new TodayService({ dayPlans, tasks, clock, ids });
-  const draw = new DrawService({ tasks, dayPlans, dayContexts, settings, clock, ids, random });
+  const draw = new DrawService({ tasks, dayPlans, dayContexts, settings, clock, ids, random, advisor });
   const routines = new RoutineService({ taskPool, tasks, dayPlans, dayContexts, clock, ids });
   const dayContext = new DayContextService({ dayContexts, ids });
   const settingsService = new SettingsService({ settings });

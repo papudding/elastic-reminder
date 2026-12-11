@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConflictError } from '../src/index.js';
+import { FakeAdvisor } from './fakes.js';
 import { createHarness, type Harness } from './harness.js';
 
 async function seedFlexible(harness: Harness, specs: { title: string; weight: 'light' | 'medium' | 'heavy' }[]) {
@@ -219,5 +220,146 @@ describe('drawSpecific', () => {
     await harness.draw.drawSpecific('2026-12-11', task.id);
 
     await expect(harness.draw.drawSpecific('2026-12-11', task.id)).rejects.toThrow(ConflictError);
+  });
+});
+
+describe('AI 抽取引擎（FR-17 / FR-70 / FR-72）', () => {
+  async function titles(harness: Harness, entries: { taskId: string }[]): Promise<string[]> {
+    const tasks = await Promise.all(entries.map((entry) => harness.tasks.get(entry.taskId)));
+    return tasks.map((task) => task?.title ?? '');
+  }
+
+  it('引擎为规则时不调用 advisor', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+
+    await harness.draw.draw('2026-12-11');
+
+    expect(advisor.calls).toHaveLength(0);
+  });
+
+  it('引擎为 AI 时按建议顺序抽取，每个节点调用一次', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'medium' });
+    const b = await harness.taskPool.createTask({ title: 'B', kind: 'flexible', weight: 'medium' });
+    await harness.taskPool.createTask({ title: 'C', kind: 'flexible', weight: 'medium' });
+    const a = (await harness.tasks.list({ status: ['pool'] })).find((task) => task.title === 'A');
+    advisor.suggestions = [
+      { taskId: b.id, reason: '适合今天', recommendedSlot: null },
+      { taskId: a?.id ?? '', reason: '备选', recommendedSlot: null },
+    ];
+
+    const result = await harness.draw.draw('2026-12-11', { count: 2 });
+
+    expect(advisor.calls).toHaveLength(1);
+    expect(await titles(harness, result.entries)).toEqual(['B', 'A']);
+  });
+
+  it('建议里的非法任务被忽略，名额用规则补齐', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    const a = await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'medium' });
+    await harness.taskPool.createTask({ title: 'B', kind: 'flexible', weight: 'medium' });
+    await harness.taskPool.createTask({ title: 'C', kind: 'flexible', weight: 'medium' });
+    advisor.suggestions = [
+      { taskId: 'not-in-pool', reason: '幻觉', recommendedSlot: null },
+      { taskId: a.id, reason: '推荐', recommendedSlot: null },
+    ];
+
+    const result = await harness.draw.draw('2026-12-11', { count: 2 });
+
+    expect(result.entries).toHaveLength(2);
+    expect(result.entries.some((entry) => entry.taskId === a.id)).toBe(true);
+  });
+
+  it('建议全是硬骨头时强制换入一条轻量（FR-72 多样性）', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    const h1 = await harness.taskPool.createTask({ title: 'H1', kind: 'flexible', weight: 'heavy' });
+    const h2 = await harness.taskPool.createTask({ title: 'H2', kind: 'flexible', weight: 'heavy' });
+    await harness.taskPool.createTask({ title: 'L', kind: 'flexible', weight: 'light' });
+    advisor.suggestions = [
+      { taskId: h1.id, reason: '', recommendedSlot: null },
+      { taskId: h2.id, reason: '', recommendedSlot: null },
+    ];
+
+    const result = await harness.draw.draw('2026-12-11', { count: 2 });
+    const picked = await titles(harness, result.entries);
+
+    expect(picked).toHaveLength(2);
+    expect(picked).toContain('L');
+    expect(picked).not.toContain('H2');
+  });
+
+  it('建议超过名额时截断', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    const tasks = [];
+    for (const title of ['A', 'B', 'C']) {
+      tasks.push(await harness.taskPool.createTask({ title, kind: 'flexible', weight: 'medium' }));
+    }
+    advisor.suggestions = tasks.map((task) => ({ taskId: task.id, reason: '', recommendedSlot: null }));
+
+    const result = await harness.draw.draw('2026-12-11', { count: 2 });
+
+    expect(result.entries).toHaveLength(2);
+  });
+
+  it('建议带时段时写入今日条目', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    const a = await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'medium' });
+    advisor.suggestions = [{ taskId: a.id, reason: '上午精神好', recommendedSlot: { start: '09:00', end: '10:00' } }];
+
+    const result = await harness.draw.draw('2026-12-11', { count: 1 });
+
+    expect(result.entries[0]?.recommendedSlot).toEqual({ start: '09:00', end: '10:00' });
+  });
+
+  it('AI 调用失败时退回规则抽取', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    advisor.error = new Error('网络不通');
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
+    await harness.taskPool.createTask({ title: 'B', kind: 'flexible', weight: 'medium' });
+    await harness.taskPool.createTask({ title: 'C', kind: 'flexible', weight: 'medium' });
+
+    const result = await harness.draw.draw('2026-12-11', { count: 2 });
+
+    expect(result.entries).toHaveLength(2);
+    expect(result.reasons.fallback).toContain('规则');
+  });
+
+  it('AI 建议为空时也退回规则抽取', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor);
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
+
+    const result = await harness.draw.draw('2026-12-11', { count: 1 });
+
+    expect(result.entries).toHaveLength(1);
+    expect(result.reasons.fallback).toContain('规则');
+  });
+});
+
+describe('AI 引擎未接线', () => {
+  it('选了 AI 引擎但没配 advisor 时退回规则并说明', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
+
+    const result = await harness.draw.draw('2026-12-11', { count: 1 });
+
+    expect(result.entries).toHaveLength(1);
+    expect(result.reasons.fallback).toContain('未配置 AI');
   });
 });
