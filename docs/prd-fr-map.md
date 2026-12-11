@@ -52,8 +52,8 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-40 | P0 | `domain/src/services/dayContextService.ts`、今日页日类型切换 | 已实现 |
-| FR-41 | P0 | `rules/busy.ts`、`dayContextService.addBusyBlock / removeBusyBlock`、今日页录入 | 已实现（当天窗口被占满时不抽取；时段排布属 P1） |
-| FR-42 | P1 | `rules/busy.freeWindows`、`drawService.draw`（缝隙过滤与碎片优先） | 已实现（时段排布 FR-73/74 仍属 P1） |
+| FR-41 | P0 | `rules/busy.ts`、`dayContextService.addBusyBlock / removeBusyBlock`、今日页录入 | 已实现（当天窗口被占满时不抽取；时段排布见 FR-73 / FR-74） |
+| FR-42 | P1 | `rules/busy.freeWindows`、`drawService.draw`（缝隙过滤与碎片优先） | 部分实现（缝隙感知与碎片优先已做；「抽取前勾选今天哪几个时段有空」未建，现以忙碌时段反向表达） |
 
 ## 4.6 每日回顾节点（P1）
 
@@ -72,7 +72,7 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-70 | P1 | `drawService.draw`（AI 分支）、`apps/server/src/ai/suggestionMap.ts`（提示词 + 输出校验）、`today_entries.ai_reason`、今日卡片「AI：…」 | 已实现 |
+| FR-70 | P1 | `drawService.draw`（AI 分支）、`apps/server/src/ai/suggestionMap.ts`（提示词 + 输出校验）、`packages/domain/src/rules/history.ts`（近 7 天完成情况）、`today_entries.ai_reason`、今日卡片「AI：…」 | 已实现（提示词含候选、当天约束与近期完成情况；「换一条 / 放回库里」的负反馈未统计） |
 | FR-71 | P1 | — | 未建（习惯学习需要历史完成数据与判定口径） |
 | FR-72 | P1 | `drawService.applySuggestions`（非法 id 丢弃、名额截断、强制一条轻量）+ 既有「换一条 / 放进今日」作为人工纠偏 | 已实现 |
 | FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习未做，拖拽改为点选调整） |
@@ -117,4 +117,4 @@
 | NFR-04 防误触 | `ConfirmDialog` 二次确认、进度 ±10 可撤销 | 已实现 |
 | NFR-05 通知克制 | `settings.notificationsEnabled`、节点勾选 | 已实现 |
 | NFR-06 数据可携 | `domain/src/services/exportService.ts`、`domain/src/services/importService.ts`、`GET /api/export`、`POST /api/import`、设置页「导出数据 / 数据导入」 | 已实现（导出含任务、计划、设置与日上下文；导入为同 id 覆盖、本地其余数据保留） |
-| NFR-07 隐私 | 纯本地数据，无账号、无上云 | 已实现（AI 调用前的用户知情随 AI 能力一起做） |
+| NFR-07 隐私 | 纯本地数据，无账号、无上云；设置页开启 AI 时写明候选字段会发给服务端 | 已实现 |
