@@ -1,6 +1,7 @@
-import { NotImplementedError } from '../errors.js';
-import type { Task } from '../model/index.js';
+import { ConflictError, NotFoundError } from '../errors.js';
+import { taskSchema, type Task } from '../model/index.js';
 import type { Clock, SettingsRepository, TaskRepository } from '../ports/index.js';
+import { assertTransition } from '../rules/index.js';
 
 export interface StaleGovernanceServiceDeps {
   tasks: TaskRepository;
@@ -39,8 +40,33 @@ export class StaleGovernanceService {
     return [...tasks].sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt));
   }
 
-  /** FR-63（P2）：约半年没碰的任务移入冷冻区，从今日视野隐藏。 */
+  /** FR-63：约半年没碰的在库任务移入冷冻区，不占今日视野；最后触动时间保持不变。 */
   async freezeStale(): Promise<Task[]> {
-    throw new NotImplementedError('FR-63 冷冻区');
+    const settings = await this.deps.settings.get();
+    const candidates = await this.scanStale(settings.staleFreezeDays);
+    const now = this.deps.clock.now().toISOString();
+    const frozen: Task[] = [];
+    for (const task of candidates) {
+      assertTransition(task.status, 'frozen');
+      const updated = taskSchema.parse({ ...task, status: 'frozen', updatedAt: now });
+      await this.deps.tasks.update(updated);
+      frozen.push(updated);
+    }
+    return frozen;
+  }
+
+  /** FR-63：冷冻区里想翻再翻，解冻后回到在库。 */
+  async unfreeze(taskId: string): Promise<Task> {
+    const task = await this.deps.tasks.get(taskId);
+    if (task === null) {
+      throw new NotFoundError(`任务 ${taskId}`);
+    }
+    if (task.status !== 'frozen') {
+      throw new ConflictError('只有冷冻中的任务可以解冻');
+    }
+    const now = this.deps.clock.now().toISOString();
+    const updated = taskSchema.parse({ ...task, status: 'pool', updatedAt: now });
+    await this.deps.tasks.update(updated);
+    return updated;
   }
 }

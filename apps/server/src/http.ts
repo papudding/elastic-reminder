@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { DomainError, NotFoundError, NotImplementedError } from '@elastic-reminder/domain';
+import { ConflictError, DomainError, NotFoundError, NotImplementedError } from '@elastic-reminder/domain';
 
 export class HttpError extends Error {
   readonly status: number;
@@ -35,6 +35,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   }
   if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.message });
+    return;
+  }
+  if (err instanceof ConflictError) {
+    res.status(409).json({ error: err.message });
     return;
   }
   if (err instanceof DomainError) {

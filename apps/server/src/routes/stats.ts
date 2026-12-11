@@ -14,5 +14,9 @@ export function statsRouter(container: ServerContainer): Router {
     res.json(await stats.weeklyCompletion(from, to));
   });
 
+  router.get('/health', async (_req, res) => {
+    res.json(await stats.poolHealth());
+  });
+
   return router;
 }

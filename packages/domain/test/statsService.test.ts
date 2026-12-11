@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TodayEntry } from '../src/index.js';
 import { createHarness } from './harness.js';
+import { staleTask, TWENTY_DAYS } from './helpers.js';
 
 const BASE = '2026-12-11T09:00:00.000Z';
 
@@ -80,5 +81,26 @@ describe('weeklyCompletion（FR-80）', () => {
     const harness = createHarness();
 
     expect(await harness.stats.weeklyCompletion('2026-12-01', '2026-12-31')).toEqual([]);
+  });
+});
+describe('poolHealth（FR-81）', () => {
+  it('统计在库总数、滞留数与占比', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({ staleRemindDays: 10 });
+    await harness.tasks.insert(staleTask('a', TWENTY_DAYS));
+    await harness.tasks.insert(staleTask('b', TWENTY_DAYS));
+    await harness.tasks.insert(staleTask('c', '2026-12-10T00:00:00.000Z'));
+
+    const health = await harness.stats.poolHealth();
+
+    expect(health.totalCount).toBe(3);
+    expect(health.staleCount).toBe(2);
+    expect(health.staleRatio).toBeCloseTo(0.67, 2);
+  });
+
+  it('空库占比为 0', async () => {
+    const harness = createHarness();
+
+    expect(await harness.stats.poolHealth()).toEqual({ totalCount: 0, staleCount: 0, staleRatio: 0 });
   });
 });

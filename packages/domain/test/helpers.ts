@@ -23,3 +23,11 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
     ...overrides,
   };
 }
+
+export const OVER_YEAR = '2025-12-01T00:00:00.000Z';
+export const TWENTY_DAYS = '2026-11-21T00:00:00.000Z';
+export const TEN_DAYS = '2026-12-01T00:00:00.000Z';
+
+export function staleTask(id: string, lastTouchedAt: string, overrides: Partial<Task> = {}): Task {
+  return makeTask({ id, title: id, kind: 'flexible', status: 'pool', lastTouchedAt, ...overrides });
+}

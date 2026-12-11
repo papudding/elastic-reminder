@@ -98,6 +98,17 @@ export function createContainer(dbPath: string): ServerContainer {
   });
 
   const dailyFlow = new DailyFlowService({ today, draw, routines });
+  const stale = new StaleGovernanceService({
+    tasks: repositories.tasks,
+    settings: repositories.settings,
+    clock: systemClock,
+  });
+  const stats = new StatsService({
+    dayPlans: repositories.dayPlans,
+    tasks: repositories.tasks,
+    settings: repositories.settings,
+    stale,
+  });
 
   return {
     db,
@@ -117,12 +128,8 @@ export function createContainer(dbPath: string): ServerContainer {
         settings: repositories.settings,
         notifier: consoleNotifier,
       }),
-      stale: new StaleGovernanceService({
-        tasks: repositories.tasks,
-        settings: repositories.settings,
-        clock: systemClock,
-      }),
-      stats: new StatsService({ dayPlans: repositories.dayPlans }),
+      stale,
+      stats,
       exportService: new ExportService({
         tasks: repositories.tasks,
         dayPlans: repositories.dayPlans,

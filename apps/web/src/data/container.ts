@@ -101,7 +101,7 @@ export async function createContainer(): Promise<AppContainer> {
     notifier: createBrowserNotifier(),
   });
   const stale = new StaleGovernanceService({ tasks, settings, clock });
-  const stats = new StatsService({ dayPlans });
+  const stats = new StatsService({ dayPlans, tasks, settings, stale });
   const exportService = new ExportService({ tasks, dayPlans, clock });
   const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
 

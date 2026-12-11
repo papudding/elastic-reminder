@@ -233,3 +233,30 @@ describe('时段推荐（FR-73 / FR-74）', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('冷冻区与库健康度（FR-63 / FR-81）', () => {
+  it('冷冻后可解冻，健康度返回数量与占比', async () => {
+    const frozen = await post('/api/stale/freeze', {});
+    expect(frozen.status).toBe(200);
+    const frozenTasks = (await frozen.json()) as { id: string; status: string }[];
+    expect(Array.isArray(frozenTasks)).toBe(true);
+
+    if (frozenTasks.length > 0) {
+      const unfrozen = await post(`/api/stale/${frozenTasks[0]?.id ?? ''}/unfreeze`, {});
+      expect(unfrozen.status).toBe(200);
+      await expect(unfrozen.json()).resolves.toMatchObject({ status: 'pool' });
+    }
+
+    const health = await fetch(`${baseUrl}/api/stats/health`);
+    expect(health.status).toBe(200);
+    await expect(health.json()).resolves.toMatchObject({ totalCount: expect.any(Number), staleCount: expect.any(Number), staleRatio: expect.any(Number) });
+  });
+
+  it('解冻非冷冻任务返回 409', async () => {
+    const created = await post('/api/tasks', { title: '正常任务', kind: 'flexible', weight: 'light' });
+    const task = (await created.json()) as { id: string };
+
+    const response = await post(`/api/stale/${task.id}/unfreeze`, {});
+    expect(response.status).toBe(409);
+  });
+});

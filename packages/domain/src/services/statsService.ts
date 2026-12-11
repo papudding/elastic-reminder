@@ -1,5 +1,5 @@
-import { NotImplementedError } from '../errors.js';
-import type { DayPlanRepository } from '../ports/index.js';
+import type { DayPlanRepository, SettingsRepository, TaskRepository } from '../ports/index.js';
+import type { StaleGovernanceService } from './staleGovernanceService.js';
 
 export interface WeeklyCompletion {
   weekStart: string;
@@ -15,6 +15,9 @@ export interface PoolHealth {
 
 export interface StatsServiceDeps {
   dayPlans: DayPlanRepository;
+  tasks: TaskRepository;
+  settings: SettingsRepository;
+  stale: StaleGovernanceService;
 }
 
 /** 周一为一周起点，与中文作息习惯一致。 */
@@ -56,8 +59,17 @@ export class StatsService {
     return [...buckets.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
   }
 
-  /** FR-81（P2）：库健康度，长期未触动任务数量与占比。 */
+  /** FR-81：库健康度，按滞留提醒阈值统计在库弹性任务的数量与占比。 */
   async poolHealth(): Promise<PoolHealth> {
-    throw new NotImplementedError('FR-81 库健康度');
+    const settings = await this.deps.settings.get();
+    const [pool, stale] = await Promise.all([
+      this.deps.tasks.list({ kind: 'flexible', status: ['pool'] }),
+      this.deps.stale.scanStale(settings.staleRemindDays),
+    ]);
+    return {
+      totalCount: pool.length,
+      staleCount: stale.length,
+      staleRatio: pool.length === 0 ? 0 : Math.round((stale.length / pool.length) * 100) / 100,
+    };
   }
 }

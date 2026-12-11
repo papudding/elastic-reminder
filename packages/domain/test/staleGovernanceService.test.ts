@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ConflictError, NotFoundError } from '../src/index.js';
 import { createHarness } from './harness.js';
-import { makeTask } from './helpers.js';
-
-const OVER_YEAR = '2025-12-01T00:00:00.000Z';
-const TEN_DAYS = '2026-12-01T00:00:00.000Z';
-const TWENTY_DAYS = '2026-11-21T00:00:00.000Z';
-
-function staleTask(id: string, lastTouchedAt: string, overrides = {}) {
-  return makeTask({ id, title: id, kind: 'flexible', status: 'pool', lastTouchedAt, ...overrides });
-}
+import { OVER_YEAR, staleTask, TEN_DAYS, TWENTY_DAYS } from './helpers.js';
 
 describe('scanStale（FR-60）', () => {
   it('只识别在库弹性任务，排除固定项 / 今日 / 归档', async () => {
@@ -76,5 +69,59 @@ describe('quarterlySweep（FR-62）', () => {
     const sweep = await harness.stale.quarterlySweep();
 
     expect(sweep.map((task) => task.id)).toEqual(['older', 'recent']);
+  });
+});
+describe('freezeStale 与解冻（FR-63）', () => {
+  it('冷冻超过半年未触动的在库任务', async () => {
+    const harness = createHarness();
+    await harness.tasks.insert(staleTask('over-half-year', OVER_YEAR));
+    await harness.tasks.insert(staleTask('ten-days', TEN_DAYS));
+
+    const frozen = await harness.stale.freezeStale();
+
+    expect(frozen.map((task) => task.id)).toEqual(['over-half-year']);
+    expect((await harness.tasks.get('over-half-year'))?.status).toBe('frozen');
+    expect((await harness.tasks.get('ten-days'))?.status).toBe('pool');
+  });
+
+  it('冷冻不改最后触动时间', async () => {
+    const harness = createHarness();
+    await harness.tasks.insert(staleTask('old', OVER_YEAR));
+
+    const [frozen] = await harness.stale.freezeStale();
+
+    expect(frozen?.lastTouchedAt).toBe(OVER_YEAR);
+  });
+
+  it('冷冻任务不再参与抽取与扫库', async () => {
+    const harness = createHarness();
+    await harness.tasks.insert(staleTask('old', OVER_YEAR));
+    await harness.stale.freezeStale();
+
+    expect(await harness.stale.quarterlySweep()).toEqual([]);
+    expect(await harness.draw.listCandidates()).toEqual([]);
+  });
+
+  it('解冻回库', async () => {
+    const harness = createHarness();
+    await harness.tasks.insert(staleTask('old', OVER_YEAR));
+    await harness.stale.freezeStale();
+
+    const unfrozen = await harness.stale.unfreeze('old');
+
+    expect(unfrozen.status).toBe('pool');
+  });
+
+  it('解冻非冷冻任务报错', async () => {
+    const harness = createHarness();
+    await harness.tasks.insert(staleTask('fresh', TEN_DAYS));
+
+    await expect(harness.stale.unfreeze('fresh')).rejects.toThrow(ConflictError);
+  });
+
+  it('解冻不存在的任务报错', async () => {
+    const harness = createHarness();
+
+    await expect(harness.stale.unfreeze('missing')).rejects.toThrow(NotFoundError);
   });
 });
