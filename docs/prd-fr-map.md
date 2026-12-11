@@ -72,7 +72,8 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-70～FR-74 | P1 | `domain/src/ports/aiAdvisor.ts` | 占位 |
+| FR-70～FR-72 | P1 | `domain/src/ports/aiAdvisor.ts` | 占位（待 AI 选型） |
+| FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习未做，拖拽改为点选调整） |
 | FR-75 | P1 | `domain/src/services/naturalLanguageService.ts` | 占位 |
 | FR-76 | P2 | 外部 AI 写库接口与鉴权 | 未建 |
 
