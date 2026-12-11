@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import type { ServerContainer } from './container.js';
 import { errorHandler } from './http.js';
+import { advisorRouter } from './routes/advisor.js';
 import { dayContextRouter } from './routes/dayContext.js';
 import { drawRouter } from './routes/draw.js';
 import { exportRouter } from './routes/export.js';
@@ -30,6 +31,7 @@ export function createApp(container: ServerContainer): Express {
   app.use('/api/stats', statsRouter(container));
   app.use('/api/export', exportRouter(container));
   app.use('/api/schedule', scheduleRouter(container));
+  app.use('/api/advisor', advisorRouter(container));
 
   app.use((_req, res) => {
     res.status(404).json({ error: '接口不存在' });

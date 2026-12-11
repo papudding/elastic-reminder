@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import type { Task } from '@elastic-reminder/domain';
+import { buildDrawPrompt, toDrawSuggestions } from '../src/ai/suggestionMap.js';
+import { defaultDayContext } from '@elastic-reminder/domain';
+
+const CANDIDATES = ['a', 'b', 'c'];
+
+describe('toDrawSuggestions（FR-72 落库前校验）', () => {
+  it('丢掉候选之外的任务 id', () => {
+    const result = toDrawSuggestions([{ taskId: 'ghost' }, { taskId: 'a' }], CANDIDATES, 3);
+
+    expect(result.map((item) => item.taskId)).toEqual(['a']);
+  });
+
+  it('重复 id 只保留第一次出现', () => {
+    const result = toDrawSuggestions([{ taskId: 'b' }, { taskId: 'b' }, { taskId: 'a' }], CANDIDATES, 3);
+
+    expect(result.map((item) => item.taskId)).toEqual(['b', 'a']);
+  });
+
+  it('截断到名额上限', () => {
+    const result = toDrawSuggestions(
+      [{ taskId: 'a' }, { taskId: 'b' }, { taskId: 'c' }],
+      CANDIDATES,
+      2,
+    );
+
+    expect(result.map((item) => item.taskId)).toEqual(['a', 'b']);
+  });
+
+  it('时段缺失或格式非法时归一为 null', () => {
+    const result = toDrawSuggestions(
+      [
+        { taskId: 'a', slot: { start: '09:00', end: '10:00' } },
+        { taskId: 'b', slot: { start: '9点', end: '10:00' } },
+        { taskId: 'c' },
+      ],
+      CANDIDATES,
+      3,
+    );
+
+    expect(result.map((item) => item.recommendedSlot)).toEqual([
+      { start: '09:00', end: '10:00' },
+      null,
+      null,
+    ]);
+  });
+
+  it('理由缺省为空字符串', () => {
+    expect(toDrawSuggestions([{ taskId: 'a' }], CANDIDATES, 1)[0]?.reason).toBe('');
+  });
+});
+
+describe('buildDrawPrompt（FR-70）', () => {
+  it('提示词带上候选 id、标题与日类型', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-11',
+      candidates: [
+        {
+          id: 'a',
+          title: '写周报',
+          weight: 'heavy',
+          tags: ['work'],
+          estimatedMinutes: 60,
+          progress: 20,
+        },
+      ],
+      context: defaultDayContext('2026-12-11'),
+      count: 2,
+    });
+
+    expect(prompt).toContain('a');
+    expect(prompt).toContain('写周报');
+    expect(prompt).toContain('workday');
+    expect(prompt).toContain('2');
+  });
+});
+describe('GET /api/advisor/status', () => {
+  it('未配置 key 时报告未配置且引擎为规则', async () => {
+    const { createApp } = await import('../src/app.js');
+    const { createContainer } = await import('../src/container.js');
+    const app = createApp(createContainer(':memory:'));
+    const server = app.listen(0);
+    const port = (server.address() as { port: number }).port;
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/api/advisor/status`);
+      expect(response.status).toBe(200);
+      const status = (await response.json()) as { configured: boolean; model: string; engine: string };
+      expect(status.configured).toBe(process.env.DEEPSEEK_API_KEY !== undefined);
+      expect(status.model).toBe('deepseek-flash');
+      expect(status.engine).toBe('rule');
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('DeepSeekAdvisor 真实调用', () => {
+  const apiKey = process.env.DEEPSEEK_API_KEY ?? '';
+
+  it.skipIf(apiKey === '')('返回候选内的任务 id', async () => {
+    const { DeepSeekAdvisor } = await import('../src/ai/deepSeekAdvisor.js');
+    const { defaultDayContext, settingsSchema } = await import('@elastic-reminder/domain');
+    const base = {
+      parentId: null,
+      note: '',
+      tags: ['work'],
+      progress: 0,
+      status: 'pool' as const,
+      cycle: null,
+      estimatedMinutes: null,
+      order: 0,
+      lastTouchedAt: '2026-12-11T00:00:00.000Z',
+      createdAt: '2026-12-11T00:00:00.000Z',
+      updatedAt: '2026-12-11T00:00:00.000Z',
+      archivedAt: null,
+    };
+    const candidates: Task[] = [
+      { ...base, id: 'c1', title: '写季度总结', kind: 'flexible', weight: 'heavy' },
+      { ...base, id: 'c2', title: '回邮件', kind: 'flexible', weight: 'light', tags: ['work'] },
+      { ...base, id: 'c3', title: '拉伸十分钟', kind: 'flexible', weight: 'light', tags: ['personal'] },
+    ];
+    const advisor = new DeepSeekAdvisor({ apiKey, model: process.env.DEEPSEEK_MODEL ?? 'deepseek-flash' });
+
+    const suggestions = await advisor.recommendDraw({
+      date: '2026-12-11',
+      candidates,
+      context: defaultDayContext('2026-12-11'),
+      settings: settingsSchema.parse({ drawCountMin: 2 }),
+    });
+
+    const ids = new Set(candidates.map((candidate) => candidate.id));
+    expect(suggestions.length).toBeGreaterThan(0);
+    expect(suggestions.every((item) => ids.has(item.taskId))).toBe(true);
+  }, 30000);
+});

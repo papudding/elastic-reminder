@@ -13,6 +13,7 @@ import {
   StatsService,
   TaskPoolService,
   TodayService,
+  type AiAdvisor,
   type Clock,
   type DayContextRepository,
   type DayPlanRepository,
@@ -23,6 +24,8 @@ import {
   type TaskRepository,
 } from '@elastic-reminder/domain';
 import { openDatabase } from './db/database.js';
+import { config } from './config.js';
+import { DeepSeekAdvisor } from './ai/deepSeekAdvisor.js';
 import {
   SqliteDayContextRepository,
   SqliteDayPlanRepository,
@@ -41,6 +44,8 @@ const consoleNotifier: Notifier = {
 
 export interface ServerContainer {
   db: DatabaseSync;
+  /** 未配置 DEEPSEEK_API_KEY 时为 undefined，抽取一律走规则。 */
+  advisor: AiAdvisor | undefined;
   repositories: {
     tasks: TaskRepository;
     dayPlans: DayPlanRepository;
@@ -79,6 +84,14 @@ export function createContainer(dbPath: string): ServerContainer {
     clock: systemClock,
     ids: uuidGenerator,
   });
+  const advisor: AiAdvisor | undefined =
+    config.deepseek.apiKey === null
+      ? undefined
+      : new DeepSeekAdvisor({
+          apiKey: config.deepseek.apiKey,
+          model: config.deepseek.model,
+          baseURL: config.deepseek.baseURL,
+        });
   const draw = new DrawService({
     tasks: repositories.tasks,
     dayPlans: repositories.dayPlans,
@@ -87,6 +100,7 @@ export function createContainer(dbPath: string): ServerContainer {
     clock: systemClock,
     ids: uuidGenerator,
     random: systemRandom,
+    advisor,
   });
   const routines = new RoutineService({
     taskPool,
@@ -112,6 +126,7 @@ export function createContainer(dbPath: string): ServerContainer {
 
   return {
     db,
+    advisor,
     repositories,
     services: {
       taskPool,
