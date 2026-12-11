@@ -35,7 +35,7 @@
 | FR-22 | P0 | `todayService.returnToPool` | 已实现 |
 | FR-23 | P0 | `rules/progress.deriveProgress` | 已实现 |
 | FR-24 | P0 | `todayService.completeEntry`、`rules/status.ts`、`taskPoolService.archiveTask / restoreTask` | 已实现（归档可在任务库查看并放回库里，进度归零） |
-| FR-25 | P0 | `web/src/components/ConfirmDialog.tsx` | 已实现 |
+| FR-25 | P0 | `web/src/components/ConfirmDialog.tsx`、删除任务 / 删除固定项 / 降级 / 「今日完成」 / 数据导入二次确认 | 已实现（应用里没有「清空进度」这个动作，进度只能 ±10 或勾子任务，故无对应确认） |
 
 ## 4.4 每日固定打卡与周期
 
@@ -45,7 +45,7 @@
 | FR-31 | P0 | `rules/drawCandidate.ts`（只抽 `kind = flexible`） | 已实现 |
 | FR-32 | P0 | `todayService.getToday`（固定项置顶、已完成不展示） | 已实现 |
 | FR-33 | P0 | `rules/cycle.isRoutineActive`、`routineService.materializeForDate` | 已实现 |
-| FR-34 | P1 | `dayContextService.setCycleOverride`、`todayService.skipEntry`、`routineService.demoteToFlexible`、今日页周期 chips 与固定项隐藏、固定项页降级 | 部分实现（跳过次数 PRD 未定口径，未建） |
+| FR-34 | P1 | `dayContextService.setCycleOverride`、`todayService.skipEntry`、`routineService.demoteToFlexible / skipCounts`、`settings.skipSuggestThreshold`、今日页周期 chips 与固定项隐藏、固定项页降级与跳过提示 | 已实现（跳过次数＝近 30 天隐藏次数，达阈值提示降级进弹性库，不自动降级） |
 
 ## 4.5 日类型与忙碌时段
 
@@ -53,7 +53,7 @@
 | --- | --- | --- | --- |
 | FR-40 | P0 | `domain/src/services/dayContextService.ts`、今日页日类型切换 | 已实现 |
 | FR-41 | P0 | `rules/busy.ts`、`dayContextService.addBusyBlock / removeBusyBlock`、今日页录入 | 已实现（当天窗口被占满时不抽取；时段排布见 FR-73 / FR-74） |
-| FR-42 | P1 | `rules/busy.freeWindows`、`drawService.draw`（缝隙过滤与碎片优先） | 部分实现（缝隙感知与碎片优先已做；「抽取前勾选今天哪几个时段有空」未建，现以忙碌时段反向表达） |
+| FR-42 | P1 | `rules/busy.freeWindows`、`drawService.draw`（缝隙过滤与碎片优先）、`apps/web/src/app/freeSlots.ts`、今日页「今天哪几个时段有空」chips | 已实现（勾选有空的时段，未勾选的块写入忙碌时段供抽取跳过；已有忙碌时段压着的块标为已占用不可改） |
 
 ## 4.6 每日回顾节点（P1）
 
@@ -91,7 +91,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-90～FR-93 | P0 | `web/src/pages/*`、`AppShell.tsx`、`TodayCard.tsx`、`PoolTaskCard.tsx` | 已实现 |
-| FR-94 | P1 | `apps/web/src/components/SaySheet.tsx`（「说一句」文本入口 + 浏览器语音识别能力检测） | 部分实现（文本对话入口已建；语音依赖浏览器 `SpeechRecognition`，本环境无麦克风未实测） |
+| FR-94 | P1 | `apps/web/src/components/SaySheet.tsx`（「说一句」文本入口 + 浏览器语音识别能力检测，不支持时给出说明） | 已实现（接线已用注入的假识别引擎实测；真实麦克风与浏览器识别服务本身未测） |
 
 ## 4.11 外部集成
 
@@ -105,7 +105,7 @@
 | --- | --- | --- | --- |
 | FR-110 | P0 | Web 端 IndexedDB 本地数据，无账号体系 | 已实现 |
 | FR-111 | P1 | `apps/server/src/auth.ts`（`createExternalAuthMiddleware`）、`ELASTIC_REMINDER_EXTERNAL_TOKEN` | 已实现（独立 token；未配置时外部接口整体 503；外部 token 不能读写其他接口） |
-| FR-112 | P0 | 同 FR-25 | 已实现 |
+| FR-112 | P0 | 同 FR-25；自然语言里的删除必须单独勾选确认（`SaySheet`） | 已实现 |
 
 ## 非功能需求
 
