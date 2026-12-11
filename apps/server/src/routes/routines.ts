@@ -29,6 +29,10 @@ export function routinesRouter(container: ServerContainer): Router {
     res.json(await routines.updateRoutine(pathParam(req, 'id'), input));
   });
 
+  router.post('/:id/demote', async (req, res) => {
+    res.json(await routines.demoteToFlexible(pathParam(req, 'id')));
+  });
+
   router.delete('/:id', async (req, res) => {
     await routines.deleteRoutine(pathParam(req, 'id'));
     res.status(204).end();

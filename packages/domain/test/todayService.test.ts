@@ -141,3 +141,29 @@ describe('replaceEntry', () => {
     ).rejects.toThrow(ConflictError);
   });
 });
+
+describe('skipEntry（FR-34 隐藏今日固定项）', () => {
+  it('隐藏后今日不展示，重新投放也不会回来，任务本身不受影响', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    const plan = await harness.routines.materializeForDate(DATE);
+    const entry = plan.entries[0];
+
+    await harness.today.skipEntry(DATE, entry?.id ?? '');
+
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+    await harness.routines.materializeForDate(DATE);
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+    expect((await harness.tasks.get(routine.id))?.status).toBe('pool');
+  });
+
+  it('弹性任务条目不能隐藏', async () => {
+    const harness = createHarness();
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE);
+
+    await expect(
+      harness.today.skipEntry(DATE, drawn.entries[0]?.id ?? ''),
+    ).rejects.toThrow(ConflictError);
+  });
+});

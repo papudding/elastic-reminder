@@ -6,8 +6,8 @@ import {
   type TodayEntry,
 } from '@elastic-reminder/domain';
 
-const COLUMNS = 'id, date, task_id, source, "order", slot_start, slot_end, completed_at, created_at';
-const PLACEHOLDERS = Array.from({ length: 9 }, () => '?').join(', ');
+const COLUMNS = 'id, date, task_id, source, "order", slot_start, slot_end, completed_at, skipped_at, created_at';
+const PLACEHOLDERS = Array.from({ length: 10 }, () => '?').join(', ');
 
 interface EntryRow {
   id: string;
@@ -18,6 +18,7 @@ interface EntryRow {
   slot_start: string | null;
   slot_end: string | null;
   completed_at: string | null;
+  skipped_at: string | null;
   created_at: string;
 }
 
@@ -31,6 +32,7 @@ function toEntry(row: EntryRow): TodayEntry {
     recommendedSlot:
       row.slot_start !== null && row.slot_end !== null ? { start: row.slot_start, end: row.slot_end } : null,
     completedAt: row.completed_at,
+    skippedAt: row.skipped_at,
     createdAt: row.created_at,
   });
 }
@@ -45,6 +47,7 @@ function toValues(entry: TodayEntry): (string | number | null)[] {
     entry.recommendedSlot?.start ?? null,
     entry.recommendedSlot?.end ?? null,
     entry.completedAt,
+    entry.skippedAt,
     entry.createdAt,
   ];
 }

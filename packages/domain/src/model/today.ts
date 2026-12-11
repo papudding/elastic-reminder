@@ -18,6 +18,8 @@ export const todayEntrySchema = z.object({
   order: z.number().int().min(0).default(0),
   recommendedSlot: timeSlotSchema.nullable().default(null),
   completedAt: isoTimestampSchema.nullable().default(null),
+  /** FR-34：当天被手动隐藏的固定项；条目留在计划里，避免重新投放时复活。 */
+  skippedAt: isoTimestampSchema.nullable().default(null),
   createdAt: isoTimestampSchema,
 });
 export type TodayEntry = z.infer<typeof todayEntrySchema>;

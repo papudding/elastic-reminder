@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createBusyBlockInputSchema, localDateSchema, setDayTypeInputSchema } from '@elastic-reminder/domain';
+import { createBusyBlockInputSchema, localDateSchema, setCycleOverrideInputSchema, setDayTypeInputSchema } from '@elastic-reminder/domain';
 import type { ServerContainer } from '../container.js';
 import { pathParam } from '../http.js';
 
@@ -16,6 +16,12 @@ export function dayContextRouter(container: ServerContainer): Router {
     const date = localDateSchema.parse(pathParam(req, 'date'));
     const { dayType } = setDayTypeInputSchema.parse(req.body);
     res.json(await dayContext.setDayType(date, dayType));
+  });
+
+  router.put('/:date/cycle-override', async (req, res) => {
+    const date = localDateSchema.parse(pathParam(req, 'date'));
+    const { override } = setCycleOverrideInputSchema.parse(req.body);
+    res.json(await dayContext.setCycleOverride(date, override));
   });
 
   router.post('/:date/busy-blocks', async (req, res) => {

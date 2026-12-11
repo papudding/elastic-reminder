@@ -38,7 +38,7 @@ export class TodayService {
     const plan = await this.deps.dayPlans.get(date);
     const items: TodayItem[] = [];
     for (const entry of plan.entries) {
-      if (entry.completedAt !== null) {
+      if (entry.completedAt !== null || entry.skippedAt !== null) {
         continue;
       }
       const task = await this.deps.tasks.get(entry.taskId);
@@ -116,6 +116,20 @@ export class TodayService {
 
     await this.deps.dayPlans.save({ date, entries: remaining });
     return recycled;
+  }
+
+  /** FR-34：手动隐藏今天的某条固定项；明天照常投放。 */
+  async skipEntry(date: string, entryId: string): Promise<void> {
+    const plan = await this.deps.dayPlans.get(date);
+    const entry = this.findEntry(plan, entryId);
+    if (entry.source !== 'routine') {
+      throw new ConflictError('只有每日固定项可以隐藏，弹性任务请用「放回库里」');
+    }
+    const now = this.now();
+    const entries = plan.entries.map((item) =>
+      item.id === entryId ? todayEntrySchema.parse({ ...item, skippedAt: now }) : item,
+    );
+    await this.deps.dayPlans.save({ date, entries });
   }
 
   /** FR-22：中途想停随时可退。 */

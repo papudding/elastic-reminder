@@ -112,3 +112,54 @@ describe('回顾节点', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('周期覆盖与固定项降级（FR-34）', () => {
+  it('覆盖当天周期后可读回', async () => {
+    const response = await fetch(`${baseUrl}/api/day-context/${DATE}/cycle-override`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ override: 'weekend' }),
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ cycleOverride: 'weekend' });
+  });
+
+  it('固定项降级后进入弹性库', async () => {
+    const created = await post('/api/routines', { title: '降级项', kind: 'routine', cycle: 'daily' });
+    const routine = (await created.json()) as { id: string };
+
+    const demoted = await post(`/api/routines/${routine.id}/demote`, {});
+    expect(demoted.status).toBe(200);
+    await expect(demoted.json()).resolves.toMatchObject({ kind: 'flexible', cycle: null, status: 'pool' });
+  });
+
+  it('今日固定项可隐藏', async () => {
+    await post('/api/routines', { title: '隐藏项', kind: 'routine', cycle: 'daily' });
+    await post('/api/routines/materialize', { date: DATE });
+    const today = await fetch(`${baseUrl}/api/today?date=${DATE}`);
+    const items = (await today.json()) as { entry: { id: string; source: string } }[];
+    const routineEntries = items.filter((item) => item.entry.source === 'routine');
+    expect(routineEntries.length).toBeGreaterThan(0);
+
+    for (const item of routineEntries) {
+      const skipped = await post(`/api/today/entries/${item.entry.id}/skip`, { date: DATE });
+      expect(skipped.status).toBe(204);
+    }
+
+    const after = await fetch(`${baseUrl}/api/today?date=${DATE}`);
+    const remaining = (await after.json()) as { entry: { source: string } }[];
+    expect(remaining.some((item) => item.entry.source === 'routine')).toBe(false);
+  });
+});
+
+describe('滞留治理（FR-60～FR-62）', () => {
+  it('提醒与扫库接口可用', async () => {
+    const remind = await fetch(`${baseUrl}/api/stale/remind`);
+    expect(remind.status).toBe(200);
+    await expect(remind.json()).resolves.toBeInstanceOf(Array);
+
+    const sweep = await fetch(`${baseUrl}/api/stale/sweep`);
+    expect(sweep.status).toBe(200);
+    await expect(sweep.json()).resolves.toBeInstanceOf(Array);
+  });
+});

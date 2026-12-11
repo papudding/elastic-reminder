@@ -37,6 +37,12 @@ export function todayRouter(container: ServerContainer): Router {
     res.status(204).end();
   });
 
+  router.post('/entries/:entryId/skip', async (req, res) => {
+    const { date } = todayQuerySchema.parse(req.body);
+    await today.skipEntry(date, pathParam(req, 'entryId'));
+    res.status(204).end();
+  });
+
   router.post('/entries/:entryId/return', async (req, res) => {
     const { date } = todayQuerySchema.parse(req.body);
     res.json(await today.returnToPool(date, pathParam(req, 'entryId')));

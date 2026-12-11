@@ -3,6 +3,7 @@ import {
   createBusyBlockInputSchema,
   dayContextSchema,
   type CreateBusyBlockInput,
+  type Cycle,
   type DayContext,
   type DayType,
 } from '../model/index.js';
@@ -30,6 +31,14 @@ export class DayContextService {
   async setDayType(date: string, dayType: DayType): Promise<DayContext> {
     const context = await this.getContext(date);
     const next = dayContextSchema.parse({ ...context, dayType });
+    await this.deps.dayContexts.save(next);
+    return next;
+  }
+
+  /** FR-34：调休等作息变化时临时改当天周期；null 恢复跟随自然周几。 */
+  async setCycleOverride(date: string, override: Cycle | null): Promise<DayContext> {
+    const context = await this.getContext(date);
+    const next = dayContextSchema.parse({ ...context, cycleOverride: override });
     await this.deps.dayContexts.save(next);
     return next;
   }

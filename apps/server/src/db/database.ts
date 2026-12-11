@@ -11,5 +11,9 @@ export function openDatabase(dbPath: string): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA_SQL);
+  const columns = db.prepare('PRAGMA table_info(today_entries)').all() as { name: string }[];
+  if (!columns.some((column) => column.name === 'skipped_at')) {
+    db.exec('ALTER TABLE today_entries ADD COLUMN skipped_at TEXT');
+  }
   return db;
 }

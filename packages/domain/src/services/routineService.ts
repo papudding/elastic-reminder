@@ -1,6 +1,7 @@
-import { ConflictError } from '../errors.js';
+import { ConflictError, NotFoundError } from '../errors.js';
 import {
   createTaskInputSchema,
+  taskSchema,
   todayEntrySchema,
   type CreateTaskInput,
   type DayPlan,
@@ -47,6 +48,38 @@ export class RoutineService {
 
   async deleteRoutine(id: string): Promise<void> {
     await this.deps.taskPool.deleteTask(id);
+  }
+
+  /** FR-34：固定项手动降级进弹性库，从此参与抽取。 */
+  async demoteToFlexible(id: string): Promise<Task> {
+    const task = await this.deps.tasks.get(id);
+    if (task === null) {
+      throw new NotFoundError(`任务 ${id}`);
+    }
+    if (task.kind !== 'routine') {
+      throw new ConflictError('只有每日固定项可以降级');
+    }
+    const now = this.deps.clock.now().toISOString();
+    const updated = taskSchema.parse({
+      ...task,
+      kind: 'flexible',
+      cycle: null,
+      status: 'pool',
+      updatedAt: now,
+      lastTouchedAt: now,
+    });
+    await this.deps.tasks.update(updated);
+    // 已投放的固定项条目一并清掉，避免降级后仍以打卡卡片出现。
+    const plans = await this.deps.dayPlans.listRange('0000-01-01', '9999-12-31');
+    for (const plan of plans) {
+      const entries = plan.entries.filter(
+        (entry) => !(entry.taskId === id && entry.source === 'routine'),
+      );
+      if (entries.length !== plan.entries.length) {
+        await this.deps.dayPlans.save({ date: plan.date, entries });
+      }
+    }
+    return updated;
   }
 
   /** FR-31 / FR-32 / FR-33：按周期投放进今日列表最前，不占弹性抽取名额。 */

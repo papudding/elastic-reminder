@@ -28,3 +28,8 @@ export const setDayTypeInputSchema = z.object({
   dayType: dayTypeSchema,
 });
 export type SetDayTypeInput = z.infer<typeof setDayTypeInputSchema>;
+
+export const setCycleOverrideInputSchema = z.object({
+  override: cycleSchema.nullable(),
+});
+export type SetCycleOverrideInput = z.infer<typeof setCycleOverrideInputSchema>;

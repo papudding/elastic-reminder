@@ -62,3 +62,37 @@ describe('materializeForDate', () => {
     expect(plan.entries).toHaveLength(0);
   });
 });
+
+describe('demoteToFlexible（FR-34）', () => {
+  it('降级后进入弹性库，不再出现在固定项分区', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+
+    const demoted = await harness.routines.demoteToFlexible(routine.id);
+
+    expect(demoted.kind).toBe('flexible');
+    expect(demoted.cycle).toBeNull();
+    expect(demoted.status).toBe('pool');
+    expect(await harness.routines.listRoutines()).toHaveLength(0);
+    expect((await harness.taskPool.listPool()).some((task) => task.id === routine.id)).toBe(true);
+  });
+
+  it('弹性任务不能降级', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '看书', kind: 'flexible' });
+
+    await expect(harness.routines.demoteToFlexible(task.id)).rejects.toThrow(ConflictError);
+  });
+});
+
+describe('demoteToFlexible 与今日条目', () => {
+  it('降级时清掉已投放的固定项条目', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.routines.materializeForDate('2026-12-11');
+
+    await harness.routines.demoteToFlexible(routine.id);
+
+    expect(await harness.today.getToday('2026-12-11')).toHaveLength(0);
+  });
+});

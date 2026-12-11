@@ -5,6 +5,7 @@ import {
   ReviewNodeService,
   RoutineService,
   SettingsService,
+  StaleGovernanceService,
   TaskPoolService,
   TodayService,
 } from '../src/index.js';
@@ -37,6 +38,7 @@ export function createHarness(randomValues: number[] = [0]) {
   const dailyFlow = new DailyFlowService({ today, draw, routines });
   const notifier = new FakeNotifier();
   const reviewNode = new ReviewNodeService({ dailyFlow, today, draw, settings, notifier });
+  const stale = new StaleGovernanceService({ tasks, settings, clock });
 
   return {
     tasks,
@@ -55,6 +57,7 @@ export function createHarness(randomValues: number[] = [0]) {
     dailyFlow,
     notifier,
     reviewNode,
+    stale,
   };
 }
 
