@@ -109,4 +109,36 @@ describe('本地容器（IndexedDB）', () => {
 
     expect(candidates.map((item) => item.id)).toContain(task.id);
   });
+
+  it('按周统计抽取与完成（FR-80）', async () => {
+    const container = await createContainer();
+    const task = await container.taskPool.createTask({ title: '统计任务', kind: 'flexible', weight: 'light' });
+    const entry = await container.draw.drawSpecific('2026-12-15', task.id);
+    await container.taskPool.setProgress(task.id, 100);
+    await container.today.completeEntry('2026-12-15', entry.id);
+
+    const weeks = await container.stats.weeklyCompletion('2026-12-14', '2026-12-20');
+
+    const week = weeks.find((item) => item.weekStart === '2026-12-14');
+    expect(week?.completedCount).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('并发写入', () => {
+  it('抽取与回收并发时今日列表与任务状态保持一致', async () => {
+    const container = await createContainer();
+    await container.settings.updateSettings({ drawGranularity: 'parent' });
+    for (const title of ['并发一', '并发二', '并发三', '并发四']) {
+      await container.taskPool.createTask({ title, kind: 'flexible' });
+    }
+    const date = '2026-12-16';
+    await container.draw.draw(date);
+
+    await Promise.all([container.draw.draw(date), container.today.recycleUnfinished(date)]);
+
+    const tasks = await container.taskPool.listPool();
+    const todayIds = tasks.filter((task) => task.status === 'today').map((task) => task.id).sort();
+    const entryIds = (await container.today.getToday(date)).map((item) => item.task.id).sort();
+    expect(entryIds).toEqual(todayIds);
+  });
 });

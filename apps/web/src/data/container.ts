@@ -6,6 +6,7 @@ import {
   RoutineService,
   SettingsService,
   StaleGovernanceService,
+  StatsService,
   TaskPoolService,
   TodayService,
   type Clock,
@@ -23,6 +24,31 @@ import { createBrowserNotifier } from './notifier';
 
 const systemClock: Clock = { now: () => new Date() };
 const systemRandom: RandomSource = { next: () => Math.random() };
+
+/**
+ * 本地数据的多步写入不是原子的；界面操作与回顾节点定时器并发时，
+ * 先后读到的旧计划会互相覆盖。容器出口统一排队串行执行，内部依赖保持原对象避免死锁。
+ */
+function createSerializer() {
+  let tail: Promise<unknown> = Promise.resolve();
+  const enqueue = <R>(run: () => Promise<R>): Promise<R> => {
+    const result = tail.then(run);
+    tail = result.catch(() => undefined);
+    return result;
+  };
+  return function serialize<T extends object>(service: T): T {
+    return new Proxy(service, {
+      get(target, prop, receiver) {
+        const value: unknown = Reflect.get(target, prop, receiver);
+        if (typeof value !== 'function') {
+          return value;
+        }
+        return (...args: unknown[]) =>
+          enqueue(() => (value as (...params: unknown[]) => Promise<unknown>).apply(target, args));
+      },
+    });
+  };
+}
 
 function createIdGenerator(): IdGenerator {
   return {
@@ -43,6 +69,7 @@ export interface AppContainer {
   dailyFlow: DailyFlowService;
   reviewNode: ReviewNodeService;
   stale: StaleGovernanceService;
+  stats: StatsService;
 }
 
 /** FR-110 / NFR-03：单用户本地数据，离线可用，数据存在浏览器 IndexedDB 里。 */
@@ -60,22 +87,29 @@ export async function createContainer(): Promise<AppContainer> {
   const draw = new DrawService({ tasks, dayPlans, dayContexts, settings, clock, ids, random: systemRandom });
   const routines = new RoutineService({ taskPool, tasks, dayPlans, dayContexts, clock, ids });
   const dailyFlow = new DailyFlowService({ today, draw, routines });
-
-  return {
-    taskPool,
+  const dayContext = new DayContextService({ dayContexts, ids });
+  const settingsService = new SettingsService({ settings });
+  const reviewNode = new ReviewNodeService({
+    dailyFlow,
     today,
     draw,
-    routines,
-    dayContext: new DayContextService({ dayContexts, ids }),
-    settings: new SettingsService({ settings }),
-    dailyFlow,
-    reviewNode: new ReviewNodeService({
-      dailyFlow,
-      today,
-      draw,
-      settings,
-      notifier: createBrowserNotifier(),
-    }),
-    stale: new StaleGovernanceService({ tasks, settings, clock }),
+    settings,
+    notifier: createBrowserNotifier(),
+  });
+  const stale = new StaleGovernanceService({ tasks, settings, clock });
+  const stats = new StatsService({ dayPlans });
+
+  const serialize = createSerializer();
+  return {
+    taskPool: serialize(taskPool),
+    today: serialize(today),
+    draw: serialize(draw),
+    routines: serialize(routines),
+    dayContext: serialize(dayContext),
+    settings: serialize(settingsService),
+    dailyFlow: serialize(dailyFlow),
+    reviewNode: serialize(reviewNode),
+    stale: serialize(stale),
+    stats: serialize(stats),
   };
 }

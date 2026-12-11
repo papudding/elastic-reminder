@@ -2,12 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { useReviewScheduler } from '../app/useReviewScheduler';
 import { QuickAddSheet } from './QuickAddSheet';
 
-export type TabKey = 'today' | 'pool' | 'routines' | 'settings';
+export type TabKey = 'today' | 'pool' | 'routines' | 'stats' | 'settings';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'today', label: '今日' },
   { key: 'pool', label: '任务库' },
   { key: 'routines', label: '固定项' },
+  { key: 'stats', label: '统计' },
   { key: 'settings', label: '设置' },
 ];
 
