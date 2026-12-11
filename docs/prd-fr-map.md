@@ -116,5 +116,5 @@
 | NFR-03 离线可用 | IndexedDB 本地仓储、PWA service worker | 已实现（生产构建断网重载与应用内读写已实测） |
 | NFR-04 防误触 | `ConfirmDialog` 二次确认、进度 ±10 可撤销 | 已实现 |
 | NFR-05 通知克制 | `settings.notificationsEnabled`、节点勾选 | 已实现 |
-| NFR-06 数据可携 | `domain/src/services/exportService.ts`、`domain/src/services/importService.ts`、`GET /api/export`、`POST /api/import`、设置页「导出数据 / 数据导入」 | 已实现（导入为同 id 覆盖、本地其余数据保留） |
+| NFR-06 数据可携 | `domain/src/services/exportService.ts`、`domain/src/services/importService.ts`、`GET /api/export`、`POST /api/import`、设置页「导出数据 / 数据导入」 | 已实现（导出含任务、计划、设置与日上下文；导入为同 id 覆盖、本地其余数据保留） |
 | NFR-07 隐私 | 纯本地数据，无账号、无上云 | 已实现（AI 调用前的用户知情随 AI 能力一起做） |
