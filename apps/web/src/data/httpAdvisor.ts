@@ -2,11 +2,13 @@ import {
   historyWindow,
   NotImplementedError,
   summarizeHistory,
+  summarizeRhythm,
   type AiAdvisor,
   type DayContext,
   type DayPlanRepository,
   type DrawSuggestion,
   type HistorySummary,
+  type RhythmHint,
   type Settings,
   type Task,
   type TaskIntent,
@@ -65,6 +67,17 @@ export class HttpAdvisor implements AiAdvisor {
     return summarizeHistory(plans, tasks, from, to);
   }
 
+  private async rhythm(date: string): Promise<RhythmHint[]> {
+    if (this.dayPlans === undefined || this.tasks === undefined) {
+      return [];
+    }
+    const [plans, tasks] = await Promise.all([
+      this.dayPlans.listRange('0000-01-01', date),
+      this.tasks.list(),
+    ]);
+    return summarizeRhythm(plans, tasks, { today: date });
+  }
+
   async recommendDraw(input: {
     date: string;
     candidates: Task[];
@@ -85,6 +98,7 @@ export class HttpAdvisor implements AiAdvisor {
         dayType: input.context.dayType,
         busyBlocks: input.context.busyBlocks,
         history: await this.history(input.date),
+        rhythm: await this.rhythm(input.date),
         candidates: input.candidates.map((task) => ({
           id: task.id,
           title: task.title,

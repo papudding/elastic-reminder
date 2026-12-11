@@ -112,13 +112,16 @@ describe('HttpAdvisor', () => {
       tasks: { list: async () => [makeTask({ id: 'a', title: '写周报', weight: 'heavy' })] } as unknown as TaskRepository,
     });
 
+
     await advisor.recommendDraw(INPUT);
 
     const body = JSON.parse(String(calls[0]?.init.body)) as {
       history: { from: string; to: string; drawnCount: number; completedCount: number; byWeight: { heavy: unknown } };
+      rhythm: unknown[];
     };
     expect(body.history).toMatchObject({ from: '2026-12-05', to: '2026-12-11', drawnCount: 1, completedCount: 1 });
     expect(body.history.byWeight.heavy).toEqual({ drawn: 1, completed: 1 });
+    expect(body.rhythm).toEqual([]);
   });
 
   it('错误响应不是 JSON 时退回状态码', async () => {
@@ -182,5 +185,45 @@ describe('HttpAdvisor.parseInstruction', () => {
     });
 
     await expect(advisor.parseInstruction({ text: '加个任务', tasks: [] })).rejects.toThrow('未配置 AI 服务');
+  });
+});
+
+describe('HttpAdvisor 节奏提醒', () => {
+  it('本地历史里有稳定完不成的时段时带上提醒', async () => {
+    const calls: { init: RequestInit }[] = [];
+    const plans = ['2026-11-25', '2026-12-02', '2026-12-09'].map((date, index) => ({
+      date,
+      entries: [
+        {
+          id: `e-${index}`,
+          date,
+          taskId: 'a',
+          source: 'draw',
+          order: 0,
+          recommendedSlot: { start: '15:00', end: '16:00' },
+          slotIgnored: false,
+          aiReason: '',
+          completedAt: null,
+          skippedAt: null,
+          createdAt: `${date}T09:00:00.000Z`,
+        },
+      ],
+    }));
+    const advisor = new HttpAdvisor({
+      fetchImpl: async (_url, init) => {
+        calls.push({ init: init ?? {} });
+        return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
+      },
+      dayPlans: { listRange: async () => plans } as unknown as DayPlanRepository,
+      tasks: { list: async () => [makeTask({ id: 'a', title: '锻炼', tags: ['personal'] })] } as unknown as TaskRepository,
+    });
+
+    await advisor.recommendDraw(INPUT);
+
+    const body = JSON.parse(String(calls[0]?.init.body)) as {
+      rhythm: { weekdayLabel: string; periodLabel: string; tagLabel: string; drawn: number }[];
+    };
+    expect(body.rhythm).toHaveLength(1);
+    expect(body.rhythm[0]).toMatchObject({ weekdayLabel: '周三', periodLabel: '下午', tagLabel: '个人', drawn: 3 });
   });
 });
