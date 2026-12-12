@@ -16,10 +16,11 @@ import {
   type TaskRepository,
   type TodayEntry,
 } from '@elastic-reminder/domain';
-import { readAiConfig, type AiConfig } from '../app/aiConfig';
 import { localDate } from '../app/format';
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+/** 服务端给模型 30 秒预算，客户端留一点余量；超时或 502 再试一次。 */
+const REQUEST_TIMEOUT_MS = 35_000;
+const RETRY_DELAY_MS = 300;
 
 /** 优先把服务端的错误文案给用户，不是 JSON 时退回状态码。 */
 async function failure(response: Response): Promise<Error> {
@@ -42,8 +43,7 @@ export interface AdvisorStatus {
 
 /** 问服务端配没配 DEEPSEEK_API_KEY：页面不再接受 key 输入，只显示状态。 */
 export async function fetchAdvisorStatus(fetchImpl: typeof fetch = fetch): Promise<AdvisorStatus> {
-  const { apiBase } = readAiConfig();
-  const response = await fetchImpl(`${apiBase}/api/advisor/status`, {
+  const response = await fetchImpl('/api/advisor/status', {
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) {
@@ -55,8 +55,8 @@ export async function fetchAdvisorStatus(fetchImpl: typeof fetch = fetch): Promi
 export interface HttpAdvisorOptions {
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
   timeoutMs?: number;
-  /** 便于测试注入本机配置。 */
-  config?: () => AiConfig;
+  /** 重试前等待多久，测试可缩短。 */
+  retryDelayMs?: number;
   /** 给了仓储就一并算近期完成情况（FR-70）；缺省则不带。 */
   dayPlans?: DayPlanRepository;
   tasks?: TaskRepository;
@@ -69,25 +69,37 @@ export interface HttpAdvisorOptions {
 export class HttpAdvisor implements AiAdvisor {
   private readonly fetchImpl: (url: string, init: RequestInit) => Promise<Response>;
   private readonly timeoutMs: number;
+  private readonly retryDelayMs: number;
   private readonly dayPlans: DayPlanRepository | undefined;
   private readonly tasks: TaskRepository | undefined;
-  private readonly readConfig: () => AiConfig;
 
   constructor(options: HttpAdvisorOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? ((url, init) => fetch(url, init));
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.retryDelayMs = options.retryDelayMs ?? RETRY_DELAY_MS;
     this.dayPlans = options.dayPlans;
     this.tasks = options.tasks;
-    this.readConfig = options.config ?? readAiConfig;
   }
 
-  private headers(): Record<string, string> {
-    const { token } = this.readConfig();
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (token !== '') {
-      headers.authorization = `Bearer ${token}`;
+  /**
+   * 页面和服务端永远同源，不再有「接口地址」和「接口 token」两个口子。
+   * 上游慢或网关抖动会回 502，这里给一次干净的重试机会。
+   */
+  private async post(path: string, body: unknown): Promise<Response> {
+    const send = (): Promise<Response> =>
+      this.fetchImpl(`/api/advisor${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+
+    const first = await send();
+    if (first.status !== 502) {
+      return first;
     }
-    return headers;
+    await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs));
+    return send();
   }
 
   private async history(date: string): Promise<HistorySummary | null> {
@@ -116,30 +128,24 @@ export class HttpAdvisor implements AiAdvisor {
     context: DayContext;
     settings: Settings;
   }): Promise<DrawSuggestion[]> {
-    const { apiBase } = this.readConfig();
-    const response = await this.fetchImpl(`${apiBase}/api/advisor/draw`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify({
-        date: input.date,
-        count: Math.max(input.settings.drawCountMin, 1),
-        dayType: input.context.dayType,
-        busyBlocks: input.context.busyBlocks,
-        history: await this.history(input.date),
-        rhythm: await this.rhythm(input.date),
-        candidates: input.candidates.map((task) => ({
-          id: task.id,
-          title: task.title,
-          weight: task.weight,
-          tags: task.tags,
-          estimatedMinutes: task.estimatedMinutes,
-          progress: task.progress,
-          // FR-70：今天被换掉过的候选标出来，提示词里点名别再推荐。
-          rejectedToday:
-            task.lastRejectedAt !== null && localDate(new Date(task.lastRejectedAt)) === input.date,
-        })),
-      }),
-      signal: AbortSignal.timeout(this.timeoutMs),
+    const response = await this.post('/draw', {
+      date: input.date,
+      count: Math.max(input.settings.drawCountMin, 1),
+      dayType: input.context.dayType,
+      busyBlocks: input.context.busyBlocks,
+      history: await this.history(input.date),
+      rhythm: await this.rhythm(input.date),
+      candidates: input.candidates.map((task) => ({
+        id: task.id,
+        title: task.title,
+        weight: task.weight,
+        tags: task.tags,
+        estimatedMinutes: task.estimatedMinutes,
+        progress: task.progress,
+        // FR-70：今天被换掉过的候选标出来，提示词里点名别再推荐。
+        rejectedToday:
+          task.lastRejectedAt !== null && localDate(new Date(task.lastRejectedAt)) === input.date,
+      })),
     });
     if (!response.ok) {
       throw await failure(response);
@@ -150,13 +156,7 @@ export class HttpAdvisor implements AiAdvisor {
 
   /** 用一次最小的解析请求验证配置是否可用，失败时抛带原因的错。 */
   async ping(): Promise<boolean> {
-    const { apiBase } = this.readConfig();
-    const response = await this.fetchImpl(`${apiBase}/api/advisor/parse`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify({ text: '连接测试', tasks: [] }),
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
+    const response = await this.post('/parse', { text: '连接测试', tasks: [] });
     if (!response.ok) {
       throw await failure(response);
     }
@@ -173,20 +173,14 @@ export class HttpAdvisor implements AiAdvisor {
   }
 
   async parseInstruction(input: { text: string; tasks: readonly TaskRef[] }): Promise<TaskIntent[]> {
-    const { apiBase } = this.readConfig();
-    const response = await this.fetchImpl(`${apiBase}/api/advisor/parse`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify({
-        text: input.text,
-        tasks: input.tasks.map((task) => ({
-          id: task.id,
-          title: task.title,
-          kind: task.kind,
-          status: task.status,
-        })),
-      }),
-      signal: AbortSignal.timeout(this.timeoutMs),
+    const response = await this.post('/parse', {
+      text: input.text,
+      tasks: input.tasks.map((task) => ({
+        id: task.id,
+        title: task.title,
+        kind: task.kind,
+        status: task.status,
+      })),
     });
     if (!response.ok) {
       throw await failure(response);

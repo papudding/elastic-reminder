@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import type { DrawEngine, DrawGranularity, Settings } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
-import { isInsecureRemote, readAiConfig, writeAiConfig } from '../app/aiConfig';
 import { HttpAdvisor, fetchAdvisorStatus } from '../data/httpAdvisor';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
@@ -37,8 +36,6 @@ export function SettingsPage() {
   const [reminder, setReminder] = useState<ReminderStatus | null>(null);
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
-  const [apiBase, setApiBase] = useState(() => readAiConfig().apiBase);
-  const [token, setToken] = useState(() => readAiConfig().token);
   const [importPending, setImportPending] = useState<unknown>(null);
   const [pingResult, setPingResult] = useState<string | null>(null);
   const [pinging, setPinging] = useState(false);
@@ -302,47 +299,19 @@ export function SettingsPage() {
         </select>
       </label>
 
-      <label className="field">
-        <span>接口地址（留空表示与页面同源）</span>
-        <input
-          className="input"
-          value={apiBase}
-          placeholder="例如 http://192.0.2.10:8787"
-          onChange={(event) => setApiBase(event.target.value)}
-          onBlur={() => writeAiConfig({ apiBase })}
-        />
-      </label>
-
-      <label className="field">
-        <span>接口 token（服务端配了才需要）</span>
-        <input
-          className="input"
-          type="password"
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-          onBlur={() => writeAiConfig({ token })}
-        />
-      </label>
-
       <p className="muted">
-        DeepSeek 的 key 只放服务端：在服务器 `.env` 里配 `DEEPSEEK_API_KEY` 后重启，这里不再填 key。
+        页面和服务端同源，不用再填地址和 token。DeepSeek 的 key 只放服务端：在服务器 `.env` 里配
+        `DEEPSEEK_API_KEY` 后重启即可。
       </p>
       {aiConfigured === false && (
         <p className="muted">服务端还没配 `DEEPSEEK_API_KEY`，选「AI 推荐」也会退回基础规则。</p>
       )}
-      {isInsecureRemote(apiBase) && token !== '' && (
-        <p className="notice notice-error">
-          接口地址走的是明文 http，接口 token 会明文发出去。改用 https，或只在本机使用。
-        </p>
-      )}
-
       <button
         type="button"
         className="btn"
         disabled={pinging}
         onClick={() =>
           void (async () => {
-            writeAiConfig({ apiBase, token });
             setPinging(true);
             setPingResult(null);
             try {

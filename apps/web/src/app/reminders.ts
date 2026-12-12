@@ -1,5 +1,4 @@
 import type { Settings } from '@elastic-reminder/domain';
-import { readAiConfig } from './aiConfig';
 
 export interface ReminderStatus {
   configured: boolean;
@@ -8,18 +7,14 @@ export interface ReminderStatus {
   notificationsEnabled: boolean;
 }
 
+const HEADERS: Record<string, string> = { 'content-type': 'application/json' };
+
 function endpoint(path: string): string {
-  const { apiBase } = readAiConfig();
-  return `${apiBase}/api/reminders${path}`;
+  return `/api/reminders${path}`;
 }
 
 function headers(): Record<string, string> {
-  const { token } = readAiConfig();
-  const result: Record<string, string> = { 'content-type': 'application/json' };
-  if (token !== '') {
-    result.authorization = `Bearer ${token}`;
-  }
-  return result;
+  return HEADERS;
 }
 
 /** 把节点时间同步给服务端；服务端据此在页面关着时也能推 Bark。 */

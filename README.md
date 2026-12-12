@@ -132,12 +132,12 @@ curl http://127.0.0.1:8790/api/health
 - 护栏：单次调用总预算 15 秒（`AbortSignal.timeout(15_000)`，含一次 `maxRetries: 1` 重试），不设每日调用上限；超时或失败直接退回规则并在 `reasons.fallback` 说明。注意 `generateObject` 的类型显式排除 `timeout` 选项，只能用 abortSignal 实现。
 - 推荐理由：模型给的 `reason` 写入今日条目 `aiReason`，今日卡片显示「AI：一句话理由」；退回规则抽取时该字段为空、不显示。落库为 SQLite `today_entries.ai_reason` 列（含旧库迁移），页面直接读这一列。
 - API key 只有一个来源：服务端环境变量 `DEEPSEEK_API_KEY`（空值视同没配）。设置页不再接收 key，只显示服务端配没配；请求里带 `x-deepseek-key` 也会被忽略。没配时 `/api/advisor/*` 返回 503，抽取退回基础规则。
-  - 接口地址走非本机的明文 http 且填了接口 token 时，设置页会警告 token 会明文传输。
+  - 页面与服务端同源，设置页不再提供「接口地址 / 接口 token」两项。
   - 模型调用失败返回 502 并带上原因；设置页「测试连接」用一次最小解析请求验证配置，能直接看到 DeepSeek 的报错。
   - `GET /api/advisor/status` 返回 `{ configured, acceptsRequestKey, model, engine }`。
 - 兜底（FR-72）：模型输出先过校验——候选外的 id 与重复 id 丢掉、超名额截断；建议里没有轻量时强制换入一条；调用失败或没有可用建议时退回基础规则并在抽取结果里说明。人工纠偏沿用「换一条 / 放进今日 / 放回库里」。
 - 切换方式：设置页「AI 抽取」里选「AI 推荐」（写 `settings.drawEngine`），或 `PUT /api/settings {"drawEngine":"ai"}`。
-- 手机端接入：Web PWA 在线时把本地候选（id / 标题 / 轻重 / 标签 / 预估 / 进度）、当天日类型、忙碌时段与近 7 天完成情况 POST 给 `POST /api/advisor/draw`，服务端只问模型、**不读写任务库**；接口地址与 token 存在浏览器本地（留空表示同源）。离线、503、超时都自动退回规则，今日页显示「AI 推荐不可用，已按基础规则抽取」。任务数据只在服务端本机 SQLite 里，发给模型的只有候选字段。
+- 手机端接入：Web PWA 在线时把本地候选（id / 标题 / 轻重 / 标签 / 预估 / 进度）、当天日类型、忙碌时段与近 7 天完成情况 POST 给 `POST /api/advisor/draw`，服务端只问模型、**不读写任务库**；请求固定打到同源 `/api/advisor/draw`，上游超时（服务端 30 秒预算）或网关抖动回 502 时页面自动重试一次。离线、503、超时都自动退回规则，今日页显示「AI 推荐不可用，已按基础规则抽取」。任务数据只在服务端本机 SQLite 里，发给模型的只有候选字段。
 - 不卡界面：手动抽取时，问模型在串行队列之外（`prepareAiInput` 只读 + 顾问调用），只有落库那一步排队；回顾节点自动抽取仍占用队列，模型慢时最长 15 秒内其他操作要排队。
 - 知情提示（NFR-07）：设置页开启 AI 时写明候选字段会发给服务端。
 - 真实调用未验证：本环境没有 API key。带 key 跑一次即可验证：`DEEPSEEK_API_KEY=... npm test`（`apps/server/test/ai.test.ts` 里那条被跳过的用例会自动执行）。

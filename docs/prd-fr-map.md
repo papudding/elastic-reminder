@@ -24,7 +24,7 @@
 | FR-14 | P0 | `todayService.replaceEntry`、`drawService.drawSpecific` | 已实现 |
 | FR-15 | P0 | `settings.drawGranularity`、`settingsService.updateSettings` | 已实现 |
 | FR-16 | P1 | `settings.workdayTagRatio / weekendTagRatio`、`rules/drawSelection.ts`（配额）、设置页比例录入 | 已实现 |
-| FR-17 | P1 | `settings.drawEngine`、`apps/server/src/ai/deepSeekAdvisor.ts`、`apps/server/src/advisor.ts`（按 key 取顾问）、`POST /api/advisor/draw`、`apps/web/src/data/httpAdvisor.ts`、`apps/web/src/app/aiConfig.ts`、设置页「AI 抽取」（引擎开关、接口地址、token、DeepSeek key、测试连接） | 已实现（服务端 DeepSeek provider；手机端在线时走无状态建议端点，失败退回规则；key 可页面配置，服务端只在内存用） |
+| FR-17 | P1 | `settings.drawEngine`、`apps/server/src/ai/deepSeekAdvisor.ts`、`apps/server/src/advisor.ts`（按 key 取顾问）、`POST /api/advisor/draw`、`apps/web/src/data/httpAdvisor.ts`、设置页「AI 抽取」（引擎开关、模型与配置状态、测试连接） | 已实现（服务端 DeepSeek provider；手机端在线时走同源无状态建议端点，502 自动重试一次，失败退回规则；key 只在服务端 env） |
 
 ## 4.3 今日列表与进度回收
 

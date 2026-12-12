@@ -106,9 +106,9 @@ export class DeepSeekAdvisor implements AiAdvisor {
         history: input.history,
         rhythm: input.rhythm,
       }),
-      // 护栏：generateObject 不接受 timeout 选项，用 AbortSignal 卡 15 秒总预算
+      // 护栏：generateObject 不接受 timeout 选项，用 AbortSignal 卡 30 秒总预算
       // （含一次重试）；超时或失败由调用方退回规则抽取。
-      abortSignal: AbortSignal.timeout(15_000),
+      abortSignal: AbortSignal.timeout(30_000),
       maxRetries: 1,
     });
     return toDrawSuggestions(
@@ -128,7 +128,7 @@ export class DeepSeekAdvisor implements AiAdvisor {
       model: this.provider(this.model),
       schema: intentSchema,
       prompt: buildParsePrompt({ text: input.text, tasks: input.tasks }),
-      abortSignal: AbortSignal.timeout(15_000),
+      abortSignal: AbortSignal.timeout(30_000),
       maxRetries: 1,
     });
     return toTaskIntents(

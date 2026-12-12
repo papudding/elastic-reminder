@@ -157,20 +157,65 @@ describe('HttpAdvisor', () => {
     await expect(advisor.recommendDraw(INPUT)).rejects.toThrow(/500/);
   });
 
-  it('不再往请求里带 DeepSeek key，只带接口 token', async () => {
-    const headers: Record<string, string>[] = [];
+  it('走同源 /api/advisor/draw，不带 key 也不带 token', async () => {
+    const calls: { url: string; headers: Record<string, string> }[] = [];
     const advisor = new HttpAdvisor({
-      config: () => ({ apiBase: '', token: 't-1' }),
-      fetchImpl: async (_url, init) => {
-        headers.push((init?.headers ?? {}) as Record<string, string>);
+      fetchImpl: async (url, init) => {
+        calls.push({ url: String(url), headers: (init?.headers ?? {}) as Record<string, string> });
         return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
       },
     });
 
     await advisor.recommendDraw(INPUT);
 
-    expect(headers[0]).toMatchObject({ authorization: 'Bearer t-1' });
-    expect(headers[0]?.['x-deepseek-key']).toBeUndefined();
+    expect(calls[0]?.url).toBe('/api/advisor/draw');
+    expect(calls[0]?.headers.authorization).toBeUndefined();
+    expect(calls[0]?.headers['x-deepseek-key']).toBeUndefined();
+  });
+
+  it('上游 502 时重试一次就成功', async () => {
+    let count = 0;
+    const advisor = new HttpAdvisor({
+      retryDelayMs: 0,
+      fetchImpl: async () => {
+        count += 1;
+        if (count === 1) {
+          return new Response(JSON.stringify({ error: 'AI 服务调用失败：timeout' }), { status: 502 });
+        }
+        return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
+      },
+    });
+
+    await expect(advisor.recommendDraw(INPUT)).resolves.toEqual([]);
+    expect(count).toBe(2);
+  });
+
+  it('两次都 502 时把服务端原因抛出来', async () => {
+    let count = 0;
+    const advisor = new HttpAdvisor({
+      retryDelayMs: 0,
+      fetchImpl: async () => {
+        count += 1;
+        return new Response(JSON.stringify({ error: 'AI 服务调用失败：timeout' }), { status: 502 });
+      },
+    });
+
+    await expect(advisor.recommendDraw(INPUT)).rejects.toThrow(/timeout/);
+    expect(count).toBe(2);
+  });
+
+  it('500 是业务错误，不重试', async () => {
+    let count = 0;
+    const advisor = new HttpAdvisor({
+      retryDelayMs: 0,
+      fetchImpl: async () => {
+        count += 1;
+        return new Response('boom', { status: 500 });
+      },
+    });
+
+    await expect(advisor.recommendDraw(INPUT)).rejects.toThrow();
+    expect(count).toBe(1);
   });
 
   it('网络不可达时抛错', async () => {
@@ -194,7 +239,6 @@ describe('HttpAdvisor.ping', () => {
   it('服务端接受连接时返回 ok', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const advisor = new HttpAdvisor({
-      config: () => ({ apiBase: '', token: '' }),
       fetchImpl: async (url, init) => {
         calls.push({ url: String(url), init: init ?? {} });
         return new Response(JSON.stringify({ intents: [] }), { status: 200 });
@@ -208,7 +252,7 @@ describe('HttpAdvisor.ping', () => {
 
   it('失败时抛错并带上服务端原因', async () => {
     const advisor = new HttpAdvisor({
-      config: () => ({ apiBase: '', token: '' }),
+      retryDelayMs: 0,
       fetchImpl: async () =>
         new Response(JSON.stringify({ error: 'AI 服务调用失败：api key is invalid' }), { status: 502 }),
     });
