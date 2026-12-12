@@ -4,6 +4,7 @@ import {
   taskSchema,
   todayEntrySchema,
   type CreateTaskInput,
+  type Cycle,
   type DayPlan,
   type Task,
   type TodayEntry,
@@ -117,6 +118,52 @@ export class RoutineService {
       }
     }
     return updated;
+  }
+
+  /**
+   * 改重复周期。今天不再匹配就把今天这条撤掉（只撤没动过的），
+   * 改成匹配今天则立刻补进来，不用等下次打开。
+   */
+  async setCycle(
+    id: string,
+    cycle: Cycle,
+    cycleWeekday: number | null,
+    date: string,
+  ): Promise<Task> {
+    const task = await this.deps.tasks.get(id);
+    if (task === null) {
+      throw new NotFoundError(`任务 ${id}`);
+    }
+    if (task.kind !== 'routine') {
+      throw new ConflictError('只有每日固定项可以改周期');
+    }
+    const updated = await this.deps.taskPool.updateTask(id, {
+      cycle,
+      cycleWeekday: cycle === 'weekly' ? cycleWeekday : null,
+    });
+    await this.reconcileToday(updated, date);
+    return updated;
+  }
+
+  private async reconcileToday(routine: Task, date: string): Promise<void> {
+    const context = await this.deps.dayContexts.get(date);
+    const active = isRoutineActive(routine.cycle ?? 'daily', date, context, routine.cycleWeekday);
+    const plan = await this.deps.dayPlans.get(date);
+    const entry = plan.entries.find((item) => item.taskId === routine.id);
+    if (active) {
+      if (entry === undefined) {
+        await this.materializeForDate(date);
+      }
+      return;
+    }
+    if (entry === undefined) {
+      return;
+    }
+    const touched = entry.completedAt !== null || entry.skippedAt !== null || routine.progress > 0;
+    if (touched) {
+      return;
+    }
+    await this.deps.dayPlans.save({ date, entries: plan.entries.filter((item) => item.id !== entry.id) });
   }
 
   /** FR-34：统计窗口内每条固定项被手动隐藏的次数。 */

@@ -61,6 +61,59 @@ describe('weekly 周期（FR-75）', () => {
   });
 });
 
+describe('setCycle 改周期', () => {
+  it('从每天改成工作日，今天周六的那条当场撤掉', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '写两句', kind: 'routine', cycle: 'daily' });
+    await harness.routines.materializeForDate('2026-12-12');
+    expect((await harness.dayPlans.get('2026-12-12')).entries).toHaveLength(1);
+
+    await harness.routines.setCycle(routine.id, 'weekday', null, '2026-12-12');
+
+    expect((await harness.routines.listRoutines())[0]?.cycle).toBe('weekday');
+    expect((await harness.dayPlans.get('2026-12-12')).entries).toHaveLength(0);
+  });
+
+  it('改完匹配今天时立刻补进来', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '写两句', kind: 'routine', cycle: 'weekend' });
+
+    await harness.routines.setCycle(routine.id, 'daily', null, '2026-12-12');
+
+    expect((await harness.dayPlans.get('2026-12-12')).entries.map((entry) => entry.taskId)).toEqual([routine.id]);
+  });
+
+  it('已经做过的今天记录不撤', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '写两句', kind: 'routine', cycle: 'daily' });
+    const plan = await harness.routines.materializeForDate('2026-12-12');
+    const entry = plan.entries[0];
+    if (entry === undefined) {
+      throw new Error('没有投放');
+    }
+    await harness.dayPlans.save({
+      date: '2026-12-12',
+      entries: [{ ...entry, completedAt: '2026-12-12T09:00:00.000Z' }],
+    });
+
+    await harness.routines.setCycle(routine.id, 'weekday', null, '2026-12-12');
+
+    expect((await harness.dayPlans.get('2026-12-12')).entries).toHaveLength(1);
+  });
+
+  it('每周某天带上周几，改回每天则清空周几', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '写两句', kind: 'routine', cycle: 'daily' });
+
+    const weekly = await harness.routines.setCycle(routine.id, 'weekly', 3, '2026-12-12');
+    expect(weekly.cycleWeekday).toBe(3);
+    expect((await harness.dayPlans.get('2026-12-12')).entries).toHaveLength(0);
+
+    const daily = await harness.routines.setCycle(routine.id, 'daily', 3, '2026-12-12');
+    expect(daily.cycleWeekday).toBeNull();
+  });
+});
+
 describe('materializeForDate', () => {
   it('按周期投放', async () => {
     const harness = createHarness();

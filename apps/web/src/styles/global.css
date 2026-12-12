@@ -1613,3 +1613,31 @@ select.input {
     padding: 6px 10px;
   }
 }
+
+.routine-cycle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.input-cycle {
+  width: auto;
+  min-width: 132px;
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.chips-inline {
+  margin: 0;
+  gap: 6px;
+}
+
+.chip-sm {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 12px;
+}

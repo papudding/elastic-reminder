@@ -165,6 +165,47 @@ export function RoutinesPage() {
               这段时间经常隐藏它，要不要降级进弹性库，或者干脆删掉？
             </p>
           )}
+          <div className="routine-cycle">
+            <span className="muted">重复</span>
+            <select
+              className="input input-cycle"
+              value={routine.cycle ?? 'daily'}
+              aria-label={`${routine.title} 的重复周期`}
+              onChange={(event) => {
+                const next = event.target.value as Cycle;
+                void run(() =>
+                  container.routines.setCycle(
+                    routine.id,
+                    next,
+                    next === 'weekly' ? (routine.cycleWeekday ?? weekdayOf(localDate())) : null,
+                    localDate(),
+                  ),
+                );
+              }}
+            >
+              <option value="daily">每天</option>
+              <option value="weekday">周一至周五</option>
+              <option value="weekend">周六周日</option>
+              <option value="weekly">每周某天</option>
+            </select>
+            {routine.cycle === 'weekly' && (
+              <div className="chips chips-inline" role="group" aria-label={`${routine.title} 每周几`}>
+                {WEEKDAY_LABEL.map((label, weekday) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={`chip chip-sm${routine.cycleWeekday === weekday ? ' chip-on' : ''}`}
+                    aria-pressed={routine.cycleWeekday === weekday}
+                    onClick={() =>
+                      void run(() => container.routines.setCycle(routine.id, 'weekly', weekday, localDate()))
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <label className="routine-time">
             <span className="muted">固定时间</span>
             <input
