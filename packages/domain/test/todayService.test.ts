@@ -110,6 +110,17 @@ describe('returnToPool', () => {
     expect((await harness.tasks.get(task.id))?.status).toBe('pool');
     expect(await harness.today.getToday(DATE)).toHaveLength(0);
   });
+
+  it('FR-70：放回库里的那条记下负反馈时间', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE);
+    expect((await harness.tasks.get(task.id))?.lastRejectedAt).toBeNull();
+
+    await harness.today.returnToPool(DATE, drawn.entries[0]?.id ?? '');
+
+    expect((await harness.tasks.get(task.id))?.lastRejectedAt).toBe('2026-12-11T09:00:00.000Z');
+  });
 });
 
 describe('replaceEntry', () => {
@@ -128,6 +139,21 @@ describe('replaceEntry', () => {
     expect(plan.entries[0]?.taskId).toBe(inPool.id);
     expect((await harness.tasks.get(inToday.id))?.status).toBe('pool');
     expect((await harness.tasks.get(inPool.id))?.status).toBe('today');
+  });
+
+  it('FR-70：被换掉的那条记上负反馈，换进来的不算', async () => {
+    const harness = createHarness();
+    const first = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
+    const second = await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    const drawn = await harness.draw.draw(DATE, { count: 1 });
+    const entry = drawn.entries[0];
+    const inToday = entry?.taskId === first.id ? first : second;
+    const inPool = entry?.taskId === first.id ? second : first;
+
+    await harness.today.replaceEntry(DATE, entry?.id ?? '', inPool.id);
+
+    expect((await harness.tasks.get(inToday.id))?.lastRejectedAt).toBe('2026-12-11T09:00:00.000Z');
+    expect((await harness.tasks.get(inPool.id))?.lastRejectedAt).toBeNull();
   });
 
   it('固定项不能被替换', async () => {

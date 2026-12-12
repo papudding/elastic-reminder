@@ -6,6 +6,12 @@ import { HttpAdvisor } from '../data/httpAdvisor';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { localDate } from '../app/format';
+import {
+  readReminderStatus,
+  syncReminderSchedule,
+  sendTestReminder,
+  type ReminderStatus,
+} from '../app/reminders';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const REVIEW_NODE_OPTIONS = [
@@ -15,6 +21,12 @@ const REVIEW_NODE_OPTIONS = [
   { value: '22:00', label: '22:00 收官' },
 ];
 
+/** 同步时间是 UTC 字符串，界面上按本机时区显示。 */
+function clockOf(iso: string): string {
+  const date = new Date(iso);
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
 /** FR-15 / FR-16 / NFR-05：抽取口径、标签比例与回顾节点偏好。 */
 export function SettingsPage() {
   const container = useContainer();
@@ -22,9 +34,9 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() =>
-    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
-  );
+  const [reminder, setReminder] = useState<ReminderStatus | null>(null);
+  const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
   const [apiBase, setApiBase] = useState(() => readAiConfig().apiBase);
   const [token, setToken] = useState(() => readAiConfig().token);
   const [deepseekKey, setDeepseekKey] = useState(() => readAiConfig().deepseekKey);
@@ -32,9 +44,17 @@ export function SettingsPage() {
   const [pingResult, setPingResult] = useState<string | null>(null);
   const [pinging, setPinging] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [bias, setBias] = useState<{ ratio: number; samples: number } | null>(null);
 
   const load = useCallback(async () => {
-    setSettings(await container.settings.getSettings());
+    const [next, learned, status] = await Promise.all([
+      container.settings.getSettings(),
+      container.schedule.biasFor(localDate()),
+      readReminderStatus().catch(() => null),
+    ]);
+    setSettings(next);
+    setBias(learned);
+    setReminder(status);
   }, [container]);
 
   useEffect(() => {
@@ -43,7 +63,10 @@ export function SettingsPage() {
 
   async function save(patch: Partial<Settings>): Promise<void> {
     try {
-      setSettings(await container.settings.updateSettings(patch));
+      const next = await container.settings.updateSettings(patch);
+      setSettings(next);
+      // 节点时间一改就同步给服务端，否则关着页面时推的还是旧时间。
+      void syncReminderSchedule(next).catch(() => undefined);
       setError(null);
       setSaved(true);
       bump();
@@ -192,8 +215,18 @@ export function SettingsPage() {
         />
       </label>
 
-      <h3 className="section-title">回顾节点</h3>
-      <p className="muted">到点自动执行：早间抽取，午间 / 下午回收未完成并补抽，收官全部留库。应用打开期间才会触发。</p>
+            <h3 className="section-title">排布校准（FR-73）</h3>
+      <p className="muted">
+        {bias === null || bias.samples < 3
+          ? `还没学出来：近 14 天只有 ${bias?.samples ?? 0} 条时长改动，少于 3 条就沿用 15 / 30 / 60 分钟的档位。`
+          : `按近 14 天的 ${bias.samples} 条时长改动校准：默认档位 ×${bias.ratio}。自己填过预估分钟数的任务不受影响。`}
+      </p>
+
+<h3 className="section-title">回顾节点</h3>
+      <p className="muted">
+        到点自动执行：早间抽取，午间 / 下午回收未完成并补抽，收官全部留库。
+        页面开着时由页面自己执行；页面关着时服务端只负责发一条 Bark 提醒，数据操作留到你下次打开。
+      </p>
 
       <label className="row">
         <input
@@ -223,18 +256,31 @@ export function SettingsPage() {
         ))}
       </div>
 
-      {permission === 'unsupported' && <p className="muted">当前浏览器不支持通知</p>}
-      {permission === 'granted' && <p className="muted">浏览器通知已开启</p>}
-      {permission === 'denied' && <p className="muted">浏览器拒绝了通知，请在浏览器站点设置里放开</p>}
-      {permission === 'default' && (
-        <button
-          type="button"
-          className="btn"
-          onClick={() => void Notification.requestPermission().then(setPermission)}
-        >
-          启用浏览器通知
-        </button>
-      )}
+      <p className="muted">
+        {reminder === null
+          ? '连不上服务端：节点只在页面里执行，提醒发不出去。'
+          : reminder.configured
+            ? reminder.syncedAt === null
+              ? 'Bark 已配置，等待同步节点时间（改一次设置或重开应用即可）。'
+              : `Bark 已接通，节点时间已同步（${clockOf(reminder.syncedAt)}），关掉页面也会推送。`
+            : '服务端没配 BARK_KEY，提醒发不出去。'}
+      </p>
+      <button
+        type="button"
+        className="btn"
+        disabled={reminder?.configured !== true || testing}
+        onClick={() => {
+          setTesting(true);
+          setReminderMessage(null);
+          void sendTestReminder()
+            .then(() => setReminderMessage('已发一条测试通知，看看手机'))
+            .catch((reason: unknown) => setReminderMessage(toUserMessage(reason)))
+            .finally(() => setTesting(false));
+        }}
+      >
+        {testing ? '发送中…' : '发一条测试通知'}
+      </button>
+      {reminderMessage !== null && <p className="muted">{reminderMessage}</p>}
 
       <h3 className="section-title">AI 抽取（FR-17 / FR-70）</h3>
       <p className="muted">

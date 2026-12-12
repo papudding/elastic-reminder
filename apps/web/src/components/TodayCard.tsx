@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Task, TimeSlot, TodayItem } from '@elastic-reminder/domain';
+import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
 
 const SOURCE_LABEL: Record<TodayItem['entry']['source'], string> = {
   routine: '固定项',
@@ -17,6 +18,8 @@ interface TodayCardProps {
   onToggleSubtask: (subtaskId: string, done: boolean) => void;
   onSkip: () => void;
   onSetSlot: (slot: TimeSlot | null) => void;
+  /** FR-91：下拉到底换一条。 */
+  onQuickSwap: () => void;
 }
 
 /** FR-90 / FR-91：打开即可操作的单列卡片。 */
@@ -30,12 +33,55 @@ export function TodayCard({
   onToggleSubtask,
   onSkip,
   onSetSlot,
+  onQuickSwap,
 }: TodayCardProps) {
   const { task, parent, stepIndex, entry } = item;
   const isRoutine = entry.source === 'routine';
   const [adjusting, setAdjusting] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [draftStart, setDraftStart] = useState(entry.recommendedSlot?.start ?? '09:00');
   const [draftEnd, setDraftEnd] = useState(entry.recommendedSlot?.end ?? '10:00');
+  const [pull, setPull] = useState(0);
+  const dragStart = useRef<number | null>(null);
+
+  /** 先播完离场动画再真正提交，列表不会突然跳一下。 */
+  function finish(): void {
+    if (closing) {
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(onComplete, 200);
+  }
+
+  /** 下拉手势：抓住卡片头往下拖，松手超过阈值就换一条。 */
+  function startPull(event: React.PointerEvent<HTMLDivElement>): void {
+    if (isRoutine || closing) {
+      return;
+    }
+    dragStart.current = event.clientY;
+    setPull(0);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function movePull(event: React.PointerEvent<HTMLDivElement>): void {
+    if (dragStart.current === null) {
+      return;
+    }
+    const distance = event.clientY - dragStart.current;
+    setPull(distance > 0 ? Math.min(distance, QUICK_SWAP_DISTANCE * 1.6) : 0);
+  }
+
+  function endPull(): void {
+    if (dragStart.current === null) {
+      return;
+    }
+    const distance = pull;
+    dragStart.current = null;
+    setPull(0);
+    if (distance >= QUICK_SWAP_DISTANCE) {
+      onQuickSwap();
+    }
+  }
 
   function openAdjust(): void {
     setDraftStart(entry.recommendedSlot?.start ?? '09:00');
@@ -44,8 +90,18 @@ export function TodayCard({
   }
 
   return (
-    <article className="card">
-      <div className="card-head">
+    <article
+      className={['card', closing ? 'card-closing' : '', pull > 0 ? 'card-pulling' : ''].filter(Boolean).join(' ')}
+      style={pull > 0 ? { transform: `translateY(${pull}px)` } : undefined}
+    >
+      <div
+        className={isRoutine ? 'card-head card-head-static' : 'card-head'}
+        onPointerDown={startPull}
+        onPointerMove={movePull}
+        onPointerUp={endPull}
+        onPointerCancel={endPull}
+        title={isRoutine ? undefined : '按住往下拖可以换一条'}
+      >
         <span className="badge">{SOURCE_LABEL[entry.source]}</span>
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
         {entry.recommendedSlot !== null && (
@@ -57,6 +113,11 @@ export function TodayCard({
         {parent !== null && (
           <span className="muted">
             {parent.title} · 第 {stepIndex} 步
+          </span>
+        )}
+        {!isRoutine && (
+          <span className="pull-hint" aria-hidden="true">
+            {pull >= QUICK_SWAP_DISTANCE ? '松手换一条' : '下拉换一条'}
           </span>
         )}
       </div>
@@ -137,7 +198,7 @@ export function TodayCard({
         </button>
         {isRoutine ? (
           <>
-            <button type="button" className="btn btn-primary" onClick={onComplete}>
+            <button type="button" className="btn btn-primary" onClick={finish}>
               打卡
             </button>
             <button type="button" className="btn" onClick={onSkip}>
@@ -159,9 +220,9 @@ export function TodayCard({
             <button
               type="button"
               className="btn btn-primary"
-              disabled={task.progress < 100}
+              disabled={task.progress < 100 || closing}
               title={task.progress < 100 ? '进度做满后才能完成' : undefined}
-              onClick={onComplete}
+              onClick={finish}
             >
               完成
             </button>

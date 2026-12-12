@@ -11,6 +11,7 @@ function entry(overrides: Partial<TodayEntry> & { date: string; source: TodayEnt
     taskId: 'task-x',
     order: 0,
     recommendedSlot: null,
+    suggestedSlot: null,
     completedAt: null,
     skippedAt: null,
     slotIgnored: false,

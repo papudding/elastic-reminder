@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConflictError, NotFoundError } from '../src/index.js';
+import { ConflictError, NotFoundError, todayEntrySchema } from '../src/index.js';
 import { createHarness, type Harness } from './harness.js';
 
 const DATE = '2026-12-11';
@@ -145,5 +145,51 @@ describe('setEntrySlot（FR-74）', () => {
     await expect(
       harness.today.setEntrySlot(DATE, 'missing', { start: '10:00', end: '11:00' }),
     ).rejects.toThrow(NotFoundError);
+  });
+
+  it('FR-73：前几天的时长调整会放宽默认档位', async () => {
+    const harness = createHarness();
+    const seed = await harness.taskPool.createTask({ title: '晨间整理', kind: 'flexible', weight: 'light' });
+    for (const date of ['2026-12-08', '2026-12-09', '2026-12-10']) {
+      await harness.dayPlans.save({
+        date,
+        entries: [
+          todayEntrySchema.parse({
+            id: `${date}-seed`,
+            date,
+            taskId: seed.id,
+            source: 'draw',
+            suggestedSlot: { start: '09:00', end: '09:15' },
+            recommendedSlot: { start: '09:00', end: '09:45' },
+            createdAt: `${date}T00:00:00.000Z`,
+          }),
+        ],
+      });
+    }
+    await harness.taskPool.createTask({ title: '回消息', kind: 'flexible', weight: 'light' });
+    await harness.draw.draw(DATE);
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    const light = await entryIdOf(harness, '回消息');
+    const slot = plan.entries.find((entry) => entry.id === light)?.recommendedSlot;
+    const minutes =
+      slot === null || slot === undefined
+        ? 0
+        : Number(slot.end.slice(0, 2)) * 60 + Number(slot.end.slice(3)) -
+          (Number(slot.start.slice(0, 2)) * 60 + Number(slot.start.slice(3)));
+    // 默认 15 分钟被三条约 3 倍的样本拉到 2 倍上限，取整后 30 分钟。
+    expect(minutes).toBe(30);
+  });
+
+  it('FR-73：排布时把当时给的时段一起记下，之后才知道用户改没改', async () => {
+    const harness = createHarness();
+    await seedTwo(harness);
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    for (const entry of plan.entries) {
+      expect(entry.suggestedSlot).toEqual(entry.recommendedSlot);
+    }
   });
 });

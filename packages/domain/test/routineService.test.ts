@@ -25,6 +25,42 @@ describe('createRoutine', () => {
   });
 });
 
+describe('weekly 周期（FR-75）', () => {
+  it('每周三只在那一天投放', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '下班跑步', kind: 'routine', cycle: 'weekly', cycleWeekday: 3 });
+
+    const thursday = await harness.routines.materializeForDate('2026-12-17');
+    const wednesday = await harness.routines.materializeForDate('2026-12-16');
+
+    expect(thursday.entries).toHaveLength(0);
+    expect(wednesday.entries).toHaveLength(1);
+  });
+
+  it('每周固定项必须带周几', async () => {
+    const harness = createHarness();
+
+    await expect(
+      harness.routines.createRoutine({ title: '下班跑步', kind: 'routine', cycle: 'weekly' }),
+    ).rejects.toThrow();
+  });
+
+  it('把每周改成每天后不再带周几', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({
+      title: '下班跑步',
+      kind: 'routine',
+      cycle: 'weekly',
+      cycleWeekday: 3,
+    });
+
+    const updated = await harness.routines.updateRoutine(routine.id, { cycle: 'daily' });
+
+    expect(updated.cycle).toBe('daily');
+    expect(updated.cycleWeekday).toBeNull();
+  });
+});
+
 describe('materializeForDate', () => {
   it('按周期投放', async () => {
     const harness = createHarness();

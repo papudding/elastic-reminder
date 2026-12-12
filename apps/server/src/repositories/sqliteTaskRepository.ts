@@ -2,10 +2,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import { NotFoundError, taskSchema, type Task, type TaskFilter, type TaskRepository } from '@elastic-reminder/domain';
 
 const COLUMNS =
-  'id, parent_id, title, note, kind, tags, weight, progress, status, cycle, estimated_minutes, "order", last_touched_at, created_at, updated_at, archived_at';
-const PLACEHOLDERS = Array.from({ length: 16 }, () => '?').join(', ');
+  'id, parent_id, title, note, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
+const PLACEHOLDERS = Array.from({ length: 18 }, () => '?').join(', ');
 const UPDATE_SET =
-  'parent_id = ?, title = ?, note = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, estimated_minutes = ?, "order" = ?, last_touched_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
+  'parent_id = ?, title = ?, note = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, estimated_minutes = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
 
 interface TaskRow {
   id: string;
@@ -18,9 +18,11 @@ interface TaskRow {
   progress: number;
   status: string;
   cycle: string | null;
+  cycle_weekday: number | null;
   estimated_minutes: number | null;
   order: number;
   last_touched_at: string;
+  rejected_at: string | null;
   created_at: string;
   updated_at: string;
   archived_at: string | null;
@@ -38,9 +40,11 @@ function toTask(row: TaskRow): Task {
     progress: row.progress,
     status: row.status,
     cycle: row.cycle,
+    cycleWeekday: row.cycle_weekday,
     estimatedMinutes: row.estimated_minutes,
     order: row.order,
     lastTouchedAt: row.last_touched_at,
+    lastRejectedAt: row.rejected_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     archivedAt: row.archived_at,
@@ -59,9 +63,11 @@ function toValues(task: Task): (string | number | null)[] {
     task.progress,
     task.status,
     task.cycle,
+    task.cycleWeekday,
     task.estimatedMinutes,
     task.order,
     task.lastTouchedAt,
+    task.lastRejectedAt,
     task.createdAt,
     task.updatedAt,
     task.archivedAt,

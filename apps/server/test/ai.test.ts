@@ -75,6 +75,45 @@ describe('buildDrawPrompt（FR-70）', () => {
     expect(prompt).toContain('2');
   });
 });
+describe('buildDrawPrompt 带负反馈（FR-70）', () => {
+  it('今天被换掉过的候选会被点名，只点这些', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-11',
+      candidates: [
+        { id: 'a', title: '写周报', weight: 'heavy', tags: ['work'], estimatedMinutes: 60, progress: 20 },
+        {
+          id: 'b',
+          title: '回邮件',
+          weight: 'light',
+          tags: [],
+          estimatedMinutes: null,
+          progress: 0,
+          rejectedToday: true,
+        },
+      ],
+      context: defaultDayContext('2026-12-11'),
+      count: 2,
+    });
+
+    const line = prompt.split('\n').find((row) => row.includes('别再推荐')) ?? '';
+    expect(line).toContain('回邮件');
+    expect(line).not.toContain('写周报');
+  });
+
+  it('没有负反馈时不出现这段提示', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-11',
+      candidates: [
+        { id: 'a', title: '写周报', weight: 'heavy', tags: [], estimatedMinutes: 60, progress: 20 },
+      ],
+      context: defaultDayContext('2026-12-11'),
+      count: 1,
+    });
+
+    expect(prompt).not.toContain('别再推荐');
+  });
+});
+
 describe('GET /api/advisor/status', () => {
   it('未配置 key 时报告未配置且引擎为规则', async () => {
     const { createApp } = await import('../src/app.js');
@@ -108,9 +147,11 @@ describe('DeepSeekAdvisor 真实调用', () => {
       progress: 0,
       status: 'pool' as const,
       cycle: null,
+      cycleWeekday: null,
       estimatedMinutes: null,
       order: 0,
       lastTouchedAt: '2026-12-11T00:00:00.000Z',
+      lastRejectedAt: null,
       createdAt: '2026-12-11T00:00:00.000Z',
       updatedAt: '2026-12-11T00:00:00.000Z',
       archivedAt: null,
@@ -162,6 +203,7 @@ describe('ai_reason 落库', () => {
           source: 'draw',
           order: 0,
           recommendedSlot: null,
+          suggestedSlot: null,
           slotIgnored: false,
           aiReason: '上午精力最好',
           completedAt: null,

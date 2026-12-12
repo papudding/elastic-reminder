@@ -21,15 +21,16 @@ import {
   type IdGenerator,
   type RandomSource,
 } from '@elastic-reminder/domain';
-import { openLocalDatabase } from './indexedDb/database';
+import { createHttpClient, type HttpRequest } from './httpClient';
 import {
-  IndexedDbDayContextRepository,
-  IndexedDbDayPlanRepository,
-  IndexedDbSettingsRepository,
-  IndexedDbTaskRepository,
-} from './indexedDb/repositories';
+  HttpDayContextRepository,
+  HttpDayPlanRepository,
+  HttpSettingsRepository,
+  HttpTaskRepository,
+} from './httpRepositories';
+import { migrateLegacyData } from './migrateLegacy';
 import { HttpAdvisor } from './httpAdvisor';
-import { createBrowserNotifier } from './notifier';
+import { createSilentNotifier } from './notifier';
 
 const systemClock: Clock = { now: () => new Date() };
 const systemRandom: RandomSource = { next: () => Math.random() };
@@ -117,13 +118,26 @@ export interface AppContainer {
   naturalLanguage: NaturalLanguageService;
 }
 
-/** FR-110 / NFR-03：单用户本地数据，离线可用，数据存在浏览器 IndexedDB 里。 */
-export async function createContainer(): Promise<AppContainer> {
-  const db = await openLocalDatabase();
-  const tasks = new IndexedDbTaskRepository(db);
-  const dayPlans = new IndexedDbDayPlanRepository(db);
-  const dayContexts = new IndexedDbDayContextRepository(db);
-  const settings = new IndexedDbSettingsRepository(db);
+/**
+ * 数据放在服务端 SQLite 里，页面只做读写；这样关掉页面后回顾节点仍能在服务端跑。
+ * 老的浏览器本地数据在首次启动时一次性搬过来（migrateLegacyData）。
+ */
+export interface ContainerOptions {
+  /** 测试可注入内存实现；默认走同源 /api/repos。 */
+  request?: HttpRequest;
+  /** 测试与迁移本身都关掉，避免重复读旧库。 */
+  migrate?: boolean;
+}
+
+export async function createContainer(options: ContainerOptions = {}): Promise<AppContainer> {
+  const request = options.request ?? createHttpClient();
+  if (options.migrate !== false) {
+    await migrateLegacyData(request);
+  }
+  const tasks = new HttpTaskRepository(request);
+  const dayPlans = new HttpDayPlanRepository(request);
+  const dayContexts = new HttpDayContextRepository(request);
+  const settings = new HttpSettingsRepository(request);
   const clock = systemClock;
   const ids = createIdGenerator();
 
@@ -150,7 +164,7 @@ export async function createContainer(): Promise<AppContainer> {
     draw,
     routines,
     settings,
-    notifier: createBrowserNotifier(),
+    notifier: createSilentNotifier(),
   });
   const stale = new StaleGovernanceService({ tasks, settings, clock });
   const stats = new StatsService({ dayPlans, tasks, settings, stale });

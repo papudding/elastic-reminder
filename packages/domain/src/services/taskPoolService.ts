@@ -65,7 +65,20 @@ export class TaskPoolService {
     const task = await this.getTask(id);
     const patch = updateTaskInputSchema.parse(input);
     const now = this.now();
-    const updated = taskSchema.parse({ ...task, ...patch, updatedAt: now, lastTouchedAt: now });
+    // FR-75：换周期时顺手把周几对齐，避免留下「每天 + 周三」这种矛盾数据。
+    const nextCycle = patch.cycle === undefined ? task.cycle : patch.cycle;
+    const nextWeekday =
+      nextCycle === 'weekly'
+        ? (patch.cycleWeekday === undefined ? task.cycleWeekday : patch.cycleWeekday)
+        : null;
+    const updated = taskSchema.parse({
+      ...task,
+      ...patch,
+      cycle: nextCycle,
+      cycleWeekday: nextWeekday,
+      updatedAt: now,
+      lastTouchedAt: now,
+    });
     await this.deps.tasks.update(updated);
     return updated;
   }

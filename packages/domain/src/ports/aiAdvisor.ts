@@ -34,6 +34,8 @@ export interface TaskIntent {
   weight?: TaskWeight;
   tags?: string[];
   cycle?: Cycle | null;
+  /** FR-75：每周固定项的周几，0 = 周日。 */
+  cycleWeekday?: number | null;
   estimatedMinutes?: number | null;
 }
 

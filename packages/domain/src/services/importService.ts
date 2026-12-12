@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { ConflictError } from '../errors.js';
-import { dayContextSchema, dayPlanSchema, settingsSchema, taskSchema, type DayPlan } from '../model/index.js';
+import {
+  dayContextSchema,
+  dayPlanSchema,
+  settingsSchema,
+  taskSchema,
+  type DayPlan,
+  type Task,
+} from '../model/index.js';
 import type { DayContextRepository, DayPlanRepository, SettingsRepository, TaskRepository } from '../ports/index.js';
 
 const bundleSchema = z.object({
@@ -18,6 +25,23 @@ export interface ImportResult {
   dayPlans: number;
   dayContexts: number;
   settings: boolean;
+}
+
+/** 父任务先落库：SQLite 的 tasks.parent_id 有外键，子任务不能先插。 */
+function parentsFirst(tasks: readonly Task[]): Task[] {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const depthOf = (task: Task): number => {
+    let depth = 0;
+    let current: Task | undefined = task;
+    const seen = new Set<string>();
+    while (current?.parentId != null && byId.has(current.parentId) && !seen.has(current.id)) {
+      seen.add(current.id);
+      depth += 1;
+      current = byId.get(current.parentId);
+    }
+    return depth;
+  };
+  return [...tasks].sort((a, b) => depthOf(a) - depthOf(b));
 }
 
 export interface ImportServiceDeps {
@@ -41,7 +65,7 @@ export class ImportService {
       throw new ConflictError(`不支持的导出文件版本：${parsed.version}`);
     }
 
-    for (const task of parsed.tasks) {
+    for (const task of parentsFirst(parsed.tasks)) {
       const existing = await this.deps.tasks.get(task.id);
       if (existing === null) {
         await this.deps.tasks.insert(task);
@@ -50,12 +74,13 @@ export class ImportService {
       }
     }
 
-    for (const plan of parsed.dayPlans) {
-      await this.deps.dayPlans.save(await this.mergePlan(plan));
-    }
-
+    // 日上下文先于计划：today_entries.date 有外键指向 day_contexts。
     for (const context of parsed.dayContexts ?? []) {
       await this.deps.dayContexts.save(context);
+    }
+
+    for (const plan of parsed.dayPlans) {
+      await this.deps.dayPlans.save(await this.mergePlan(plan));
     }
 
     if (parsed.settings !== undefined) {

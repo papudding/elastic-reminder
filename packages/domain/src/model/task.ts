@@ -10,8 +10,25 @@ export type TaskStatus = z.infer<typeof taskStatusSchema>;
 export const taskWeightSchema = z.enum(['light', 'medium', 'heavy']);
 export type TaskWeight = z.infer<typeof taskWeightSchema>;
 
-export const cycleSchema = z.enum(['daily', 'weekday', 'weekend']);
+export const cycleSchema = z.enum(['daily', 'weekday', 'weekend', 'weekly']);
 export type Cycle = z.infer<typeof cycleSchema>;
+
+/** 日类型覆盖只允许三种老周期：每周固定项按自然周几投放，不受调休影响。 */
+export const dayCycleSchema = z.enum(['daily', 'weekday', 'weekend']);
+export type DayCycle = z.infer<typeof dayCycleSchema>;
+
+/** 0 = 周日，6 = 周六，与 weekdayOf 一致。 */
+export const cycleWeekdaySchema = z
+  .number({ error: '周几需为 0～6 的整数' })
+  .int('周几需为 0～6 的整数')
+  .min(0, '周几需为 0～6 的整数')
+  .max(6, '周几需为 0～6 的整数');
+export type CycleWeekday = z.infer<typeof cycleWeekdaySchema>;
+
+/** FR-75：每周周期必须带周几；其余周期不允许带，避免脏数据。 */
+export function isCycleWeekdayValid(cycle: Cycle | null, cycleWeekday: number | null): boolean {
+  return cycle === 'weekly' ? cycleWeekday !== null : cycleWeekday === null;
+}
 
 export const taskSchema = z.object({
   id: z.string().min(1),
@@ -24,12 +41,18 @@ export const taskSchema = z.object({
   progress: z.number().int().min(0).max(100).default(0),
   status: taskStatusSchema.default('pool'),
   cycle: cycleSchema.nullable().default(null),
+  cycleWeekday: cycleWeekdaySchema.nullable().default(null),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().default(null),
   order: z.number().int().min(0).default(0),
   lastTouchedAt: isoTimestampSchema,
+  /** FR-70：最近一次被「换一条 / 放回库里」换掉的时间，给 AI 提示词当负反馈。 */
+  lastRejectedAt: isoTimestampSchema.nullable().default(null),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
   archivedAt: isoTimestampSchema.nullable().default(null),
+}).refine((value) => isCycleWeekdayValid(value.cycle, value.cycleWeekday), {
+  message: '每周固定项需要指定周几，其余周期不能带周几',
+  path: ['cycleWeekday'],
 });
 export type Task = z.infer<typeof taskSchema>;
 
@@ -41,6 +64,7 @@ export const createTaskInputSchema = z.object({
   tags: z.array(z.string().min(1)).default([]),
   weight: taskWeightSchema.default('medium'),
   cycle: cycleSchema.nullable().default(null),
+  cycleWeekday: cycleWeekdaySchema.nullable().default(null),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().default(null),
 });
 export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
@@ -51,6 +75,7 @@ export const updateTaskInputSchema = z.object({
   tags: z.array(z.string().min(1)).optional(),
   weight: taskWeightSchema.optional(),
   cycle: cycleSchema.nullable().optional(),
+  cycleWeekday: cycleWeekdaySchema.nullable().optional(),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().optional(),
 });
 export type UpdateTaskInput = z.input<typeof updateTaskInputSchema>;

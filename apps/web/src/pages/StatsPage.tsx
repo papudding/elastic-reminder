@@ -60,11 +60,11 @@ export function StatsPage() {
               <span className="muted">滞留占比 {Math.round(health.staleRatio * 100)}%</span>
             )}
           </div>
-          <p>
-            在库 {health.totalCount} 条 · 超过一年没触动 {health.staleCount} 条
+          <p className="stat-line">
+            <strong>{health.totalCount}</strong> 条在库 · 超过一年没触动 <strong>{health.staleCount}</strong> 条
           </p>
           {health.totalCount > 0 && (
-            <div className="progress">
+            <div className="progress progress-slim">
               <div className="progress-bar" style={{ width: `${Math.min(health.staleRatio * 100, 100)}%` }} />
             </div>
           )}
@@ -81,10 +81,10 @@ export function StatsPage() {
               <span className="badge">{week.weekStart} 周</span>
               {ratio !== null && <span className="muted">完成率 {ratio}%</span>}
             </div>
-            <p>
-              抽 {week.drawnCount} 条 · 完成 {week.completedCount} 条
+            <p className="stat-line">
+              <strong>{week.drawnCount}</strong> 条抽出 · <strong>{week.completedCount}</strong> 条完成
             </p>
-            <div className="progress">
+            <div className="progress progress-slim">
               <div className="progress-bar" style={{ width: `${Math.min(ratio ?? 0, 100)}%` }} />
             </div>
           </article>

@@ -81,6 +81,8 @@ export function createContainer(
     reminders?: AppleScriptReminderService;
     resolveAdvisor?: AdvisorResolver;
     newAdvisor?: (apiKey: string) => DrawAdvisor;
+    /** 节点轻通知的去处；默认只打日志，index.ts 会换成 Bark。 */
+    notifier?: Notifier;
   } = {},
 ): ServerContainer {
   const db = openDatabase(dbPath);
@@ -177,7 +179,7 @@ export function createContainer(
         draw,
         routines,
         settings: repositories.settings,
-        notifier: consoleNotifier,
+        notifier: options.notifier ?? consoleNotifier,
       }),
       stale,
       stats,

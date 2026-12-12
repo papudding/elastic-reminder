@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import express, { type Express } from 'express';
 import { createAuthMiddleware, createExternalAuthMiddleware } from './auth.js';
 import type { ServerContainer } from './container.js';
@@ -10,6 +12,8 @@ import { externalRouter } from './routes/external.js';
 import { importRouter } from './routes/import.js';
 import { healthRouter } from './routes/health.js';
 import { reviewRouter } from './routes/review.js';
+import { remindersRouter } from './routes/reminders.js';
+import { reposRouter } from './routes/repos.js';
 import { routinesRouter } from './routes/routines.js';
 import { scheduleRouter } from './routes/schedule.js';
 import { settingsRouter } from './routes/settings.js';
@@ -17,10 +21,24 @@ import { staleRouter } from './routes/stale.js';
 import { statsRouter } from './routes/stats.js';
 import { tasksRouter } from './routes/tasks.js';
 import { todayRouter } from './routes/today.js';
+import type { BarkSender } from './reminders/bark.js';
+import type { ReminderStore } from './reminders/reminderStore.js';
+import { Router } from 'express';
+
+export interface NotificationDeps {
+  store: ReminderStore;
+  sender: BarkSender;
+}
 
 export function createApp(
   container: ServerContainer,
-  options: { token?: string | null; externalToken?: string | null } = {},
+  options: {
+    token?: string | null;
+    externalToken?: string | null;
+    notifications?: NotificationDeps;
+    /** 有前端构建产物时由服务端托管，省掉单独的静态服务器。 */
+    webDist?: string;
+  } = {},
 ): Express {
   const app = express();
   app.use(express.json());
@@ -45,6 +63,25 @@ export function createApp(
   app.use('/api/import', importRouter(container));
   app.use('/api/schedule', scheduleRouter(container));
   app.use('/api/advisor', advisorRouter(container));
+  /** 浏览器端的本地优先改为服务端存储后，实体级读写走这里。 */
+  app.use('/api/repos', reposRouter(container));
+  app.use(
+    '/api/reminders',
+    options.notifications === undefined
+      ? Router().use((_req, res) => {
+          res.status(503).json({ error: '提醒调度未启用' });
+        })
+      : remindersRouter({ ...options.notifications, clock: { now: () => new Date() } }),
+  );
+
+  const webIndex = options.webDist === undefined ? null : join(options.webDist, 'index.html');
+  if (options.webDist !== undefined && webIndex !== null && existsSync(webIndex)) {
+    app.use(express.static(options.webDist, { index: 'index.html' }));
+    // /api 之外的前端路由都回 index.html；接口仍走上面的 404。
+    app.get(/^\/(?!api\/).*/, (_req, res) => {
+      res.sendFile(webIndex);
+    });
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: '接口不存在' });

@@ -11,6 +11,7 @@ function entry(overrides: Partial<TodayEntry> = {}): TodayEntry {
     source: 'draw',
     order: 0,
     recommendedSlot: { start: '15:00', end: '16:00' },
+    suggestedSlot: null,
     slotIgnored: false,
     aiReason: '',
     completedAt: null,

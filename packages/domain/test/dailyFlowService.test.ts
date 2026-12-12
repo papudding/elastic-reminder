@@ -14,6 +14,18 @@ describe('openDay', () => {
     expect(items.map((item) => item.entry.source)).toEqual(['routine', 'draw']);
   });
 
+  it('新的一天打开时，先把前一天没回收的任务放回总库', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '没做完的报告', kind: 'flexible', weight: 'light' });
+    await harness.dailyFlow.openDay('2026-12-10');
+
+    await harness.dailyFlow.openDay(DATE);
+
+    const pool = await harness.taskPool.listPool();
+    expect(pool.map((item) => item.id)).toContain(task.id);
+    expect(await harness.today.getToday('2026-12-10')).toHaveLength(0);
+  });
+
   it('重复打开当天不会重复抽取', async () => {
     const harness = createHarness();
     await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });

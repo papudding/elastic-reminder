@@ -17,6 +17,7 @@ import {
   type TodayEntry,
 } from '@elastic-reminder/domain';
 import { readAiConfig, type AiConfig } from '../app/aiConfig';
+import { localDate } from '../app/format';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
@@ -118,6 +119,9 @@ export class HttpAdvisor implements AiAdvisor {
           tags: task.tags,
           estimatedMinutes: task.estimatedMinutes,
           progress: task.progress,
+          // FR-70：今天被换掉过的候选标出来，提示词里点名别再推荐。
+          rejectedToday:
+            task.lastRejectedAt !== null && localDate(new Date(task.lastRejectedAt)) === input.date,
         })),
       }),
       signal: AbortSignal.timeout(this.timeoutMs),

@@ -3,6 +3,7 @@ export * from './busy.js';
 export * from './progress.js';
 export * from './status.js';
 export * from './drawCandidate.js';
+export * from './durationBias.js';
 export * from './drawSelection.js';
 export * from './review.js';
 export * from './history.js';

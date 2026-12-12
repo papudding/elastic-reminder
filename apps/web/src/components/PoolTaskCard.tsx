@@ -78,6 +78,9 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
         ) : (
           <span className="muted">触动于 {task.lastTouchedAt.slice(0, 10)}</span>
         )}
+        {task.lastRejectedAt !== null && localDate(new Date(task.lastRejectedAt)) === localDate() && (
+          <span className="muted">今天换掉过</span>
+        )}
       </div>
 
       {editing ? (

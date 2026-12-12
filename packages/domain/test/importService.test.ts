@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConflictError } from '../src/index.js';
+import { ConflictError, ImportService, type Task, type TaskRepository } from '../src/index.js';
 import { createHarness } from './harness.js';
 
 describe('importBundle（NFR-06 导入恢复）', () => {
@@ -225,5 +225,54 @@ describe('导入的设置不合法', () => {
       }),
     ).rejects.toBeInstanceOf(ConflictError);
     expect((await harness.settings.get()).drawCountMax).toBe(3);
+  });
+
+
+  it('子任务排在父任务前面也能导进去（SQLite 外键要求父先落库）', async () => {
+    const harness = createHarness();
+    const inserted: string[] = [];
+    const tasks: TaskRepository = {
+      get: (id) => harness.tasks.get(id),
+      list: (filter) => harness.tasks.list(filter),
+      update: (task) => harness.tasks.update(task),
+      remove: (id) => harness.tasks.remove(id),
+      insert: async (task) => {
+        if (task.parentId !== null && !inserted.includes(task.parentId)) {
+          throw new Error('FOREIGN KEY constraint failed');
+        }
+        inserted.push(task.id);
+        await harness.tasks.insert(task);
+      },
+    };
+    const service = new ImportService({
+      tasks,
+      dayPlans: harness.dayPlans,
+      settings: harness.settings,
+      dayContexts: harness.dayContexts,
+    });
+    const base = {
+      note: '',
+      kind: 'flexible' as const,
+      tags: [],
+      weight: 'light' as const,
+      progress: 0,
+      status: 'pool' as const,
+      cycle: null,
+      cycleWeekday: null,
+      estimatedMinutes: null,
+      order: 0,
+      lastTouchedAt: '2026-12-01T00:00:00.000Z',
+      lastRejectedAt: null,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      archivedAt: null,
+    };
+    const child: Task = { ...base, id: 'child', parentId: 'parent', title: '子任务' };
+    const parent: Task = { ...base, id: 'parent', parentId: null, title: '父任务' };
+
+    await service.importBundle({ version: 1, tasks: [child, parent], dayPlans: [] });
+
+    expect(inserted).toEqual(['parent', 'child']);
+    expect((await harness.tasks.get('child'))?.parentId).toBe('parent');
   });
 });

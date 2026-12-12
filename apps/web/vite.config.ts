@@ -12,8 +12,8 @@ export default defineConfig({
         short_name: '任务清单',
         description: '弹性任务池 + 每日抽取 + 自动回库',
         lang: 'zh-CN',
-        theme_color: '#111827',
-        background_color: '#f9fafb',
+        theme_color: '#f7f2e8',
+        background_color: '#f7f2e8',
         display: 'standalone',
         start_url: '/',
         icons: [

@@ -27,7 +27,16 @@ export function defaultDayContext(date: string): DayContext {
 }
 
 /** FR-34：调休可临时改当天算工作日还是周末，覆盖自然周几。 */
-export function isRoutineActive(cycle: Cycle, date: string, context: DayContext | null): boolean {
+/** FR-75：weekly 按自然周几投放，不看调休覆盖；没写周几时永不投放。 */
+export function isRoutineActive(
+  cycle: Cycle,
+  date: string,
+  context: DayContext | null,
+  cycleWeekday: number | null = null,
+): boolean {
+  if (cycle === 'weekly') {
+    return cycleWeekday !== null && weekdayOf(date) === cycleWeekday;
+  }
   const override = context?.cycleOverride ?? null;
   if (cycle === 'daily' || override === 'daily') {
     return true;

@@ -22,9 +22,11 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     progress: 0,
     status: 'pool',
     cycle: null,
+    cycleWeekday: null,
     estimatedMinutes: 60,
     order: 0,
     lastTouchedAt: '2026-12-11T00:00:00.000Z',
+    lastRejectedAt: null,
     createdAt: '2026-12-11T00:00:00.000Z',
     updatedAt: '2026-12-11T00:00:00.000Z',
     archivedAt: null,
@@ -70,6 +72,28 @@ describe('HttpAdvisor', () => {
     expect(body.count).toBe(2);
     expect(body.dayType).toBe('workday');
     expect(body.candidates[0]).toMatchObject({ id: 'a', title: '写周报' });
+  });
+
+  it('把今天被换掉过的候选标成负反馈（FR-70）', async () => {
+    const calls: { init: RequestInit }[] = [];
+    const advisor = new HttpAdvisor({
+      fetchImpl: async (_url, init) => {
+        calls.push({ init: init ?? {} });
+        return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
+      },
+    });
+    const rejected = makeTask({ id: 'b', title: '回邮件', lastRejectedAt: '2026-12-11T02:00:00.000Z' });
+    const older = makeTask({ id: 'c', title: '写周报', lastRejectedAt: '2026-12-09T02:00:00.000Z' });
+
+    await advisor.recommendDraw({ ...INPUT, candidates: [rejected, older] });
+
+    const body = JSON.parse(String(calls[0]?.init.body)) as {
+      candidates: { id: string; rejectedToday: boolean }[];
+    };
+    expect(body.candidates).toEqual([
+      expect.objectContaining({ id: 'b', rejectedToday: true }),
+      expect.objectContaining({ id: 'c', rejectedToday: false }),
+    ]);
   });
 
   it('服务端返回非 2xx 时抛错', async () => {

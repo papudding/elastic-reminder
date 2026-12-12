@@ -45,6 +45,9 @@ function describe(intent: TaskIntent): string {
     parts.push('工作日');
   } else if (intent.cycle === 'weekend') {
     parts.push('周末');
+  } else if (intent.cycle === 'weekly') {
+    const weekday = intent.cycleWeekday;
+    parts.push(weekday === undefined || weekday === null ? '每周' : `每${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][weekday]}`);
   }
   if (intent.weight === 'light') {
     parts.push('轻量');

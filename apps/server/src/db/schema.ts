@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 6;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS tasks (
@@ -11,10 +11,12 @@ CREATE TABLE IF NOT EXISTS tasks (
   weight TEXT NOT NULL DEFAULT 'medium' CHECK (weight IN ('light', 'medium', 'heavy')),
   progress INTEGER NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
   status TEXT NOT NULL DEFAULT 'pool' CHECK (status IN ('pool', 'today', 'done', 'archived', 'frozen')),
-  cycle TEXT CHECK (cycle IN ('daily', 'weekday', 'weekend')),
+  cycle TEXT CHECK (cycle IN ('daily', 'weekday', 'weekend', 'weekly')),
+  cycle_weekday INTEGER CHECK (cycle_weekday IS NULL OR cycle_weekday BETWEEN 0 AND 6),
   estimated_minutes INTEGER,
   "order" INTEGER NOT NULL DEFAULT 0,
   last_touched_at TEXT NOT NULL,
+  rejected_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   archived_at TEXT
@@ -32,6 +34,8 @@ CREATE TABLE IF NOT EXISTS today_entries (
   "order" INTEGER NOT NULL DEFAULT 0,
   slot_start TEXT,
   slot_end TEXT,
+  suggested_start TEXT,
+  suggested_end TEXT,
   completed_at TEXT,
   skipped_at TEXT,
   slot_ignored INTEGER NOT NULL DEFAULT 0,

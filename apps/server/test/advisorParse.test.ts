@@ -127,6 +127,29 @@ describe('toTaskIntents（FR-75 落库前校验）', () => {
     });
   });
 
+  it('每周意图保留周几（FR-75）', () => {
+    const result = toTaskIntents(
+      [{ action: 'create', title: '下班跑步', kind: 'routine', cycle: 'weekly', cycleWeekday: 3 }],
+      ids,
+    );
+
+    expect(result[0]).toMatchObject({ cycle: 'weekly', cycleWeekday: 3 });
+  });
+
+  it('周几越界或没有 weekly 时丢掉（FR-75）', () => {
+    const result = toTaskIntents(
+      [
+        { action: 'create', title: '下班跑步', kind: 'routine', cycle: 'weekly', cycleWeekday: 9 },
+        { action: 'create', title: '背单词', kind: 'routine', cycle: 'daily', cycleWeekday: 3 },
+      ],
+      ids,
+    );
+
+    expect(result[0]?.cycleWeekday).toBeUndefined();
+    expect(result[0]?.cycle).toBe('weekly');
+    expect(result[1]?.cycleWeekday).toBeUndefined();
+  });
+
   it('标题截断到 200 字', () => {
     const result = toTaskIntents([{ action: 'create', title: 'x'.repeat(300) }], ids);
 

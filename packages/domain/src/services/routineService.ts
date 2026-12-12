@@ -64,6 +64,7 @@ export class RoutineService {
       ...task,
       kind: 'flexible',
       cycle: null,
+      cycleWeekday: null,
       status: 'pool',
       updatedAt: now,
       lastTouchedAt: now,
@@ -112,7 +113,7 @@ export class RoutineService {
       if (existing.has(routine.id) || routine.status === 'archived' || routine.status === 'frozen') {
         continue;
       }
-      if (!isRoutineActive(routine.cycle ?? 'daily', date, context)) {
+      if (!isRoutineActive(routine.cycle ?? 'daily', date, context, routine.cycleWeekday)) {
         continue;
       }
       added.push(

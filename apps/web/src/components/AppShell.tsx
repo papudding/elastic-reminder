@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useReviewScheduler } from '../app/useReviewScheduler';
+import { useReminderSync } from '../app/useReminderSync';
 import { QuickAddSheet } from './QuickAddSheet';
 import { SaySheet } from './SaySheet';
 
@@ -22,22 +22,29 @@ interface AppShellProps {
 export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [sayOpen, setSayOpen] = useState(false);
-  useReviewScheduler();
+  useReminderSync();
 
   return (
     <div className="app-shell">
       <header className="app-header">
         <h1>弹性任务清单</h1>
+        <div className="header-actions">
+          <button type="button" className="header-action" onClick={() => setSayOpen(true)}>
+            说一句
+          </button>
+        </div>
       </header>
 
       <main className="app-main">{children}</main>
 
-      <button type="button" className="fab fab-secondary" aria-label="说一句" onClick={() => setSayOpen(true)}>
-        说
-      </button>
-
-      <button type="button" className="fab" aria-label="快速加任务" onClick={() => setQuickAddOpen(true)}>
-        +
+      {/* FR-92：底部常驻悬浮按钮，任何页面都能一秒记一条。 */}
+      <button
+        type="button"
+        className="fab"
+        aria-label="快速记录任务"
+        onClick={() => setQuickAddOpen(true)}
+      >
+        <span aria-hidden="true">+</span>
       </button>
 
       <nav className="app-tabs" aria-label="主导航">

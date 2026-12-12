@@ -60,4 +60,20 @@ describe('isRoutineActive', () => {
     expect(isRoutineActive('weekend', '2026-12-12', context)).toBe(true);
     expect(isRoutineActive('weekday', '2026-12-12', context)).toBe(true);
   });
+
+  it('每周三只在周三生效（FR-75）', () => {
+    expect(isRoutineActive('weekly', '2026-12-16', null, 3)).toBe(true);
+    expect(isRoutineActive('weekly', '2026-12-17', null, 3)).toBe(false);
+    expect(isRoutineActive('weekly', '2026-12-11', null, 3)).toBe(false);
+  });
+
+  it('每周周期不受当天调休覆盖影响（FR-75）', () => {
+    const context = contextWithOverride('2026-12-16', 'weekend');
+    expect(isRoutineActive('weekly', '2026-12-16', context, 3)).toBe(true);
+    expect(isRoutineActive('weekly', '2026-12-17', context, 3)).toBe(false);
+  });
+
+  it('每周周期没写周几时永不投放（FR-75）', () => {
+    expect(isRoutineActive('weekly', '2026-12-16', null, null)).toBe(false);
+  });
 });

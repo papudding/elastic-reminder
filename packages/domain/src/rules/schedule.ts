@@ -1,5 +1,6 @@
 import type { BusyBlock, TaskWeight, TimeSlot, TodayEntrySource } from '../model/index.js';
 import { formatMinutes, freeWindows, toMinutes } from './busy.js';
+import { applyBias } from './durationBias.js';
 
 export interface SchedulableItem {
   taskId: string;
@@ -27,7 +28,9 @@ export function suggestSlots(
   occupied: readonly TimeSlot[],
   busyBlocks: readonly BusyBlock[],
   range: TimeSlot,
+  options: { bias?: number } = {},
 ): SlotSuggestion[] {
+  const bias = options.bias ?? 1;
   const blocked: BusyBlock[] = [
     ...busyBlocks,
     ...occupied.map((slot, index) => ({ id: `occupied-${index}`, start: slot.start, end: slot.end, label: '' })),
@@ -55,7 +58,8 @@ export function suggestSlots(
   let cursor = windows[0]?.start ?? 0;
 
   for (const item of ordered) {
-    const duration = item.estimatedMinutes ?? SLOT_DEFAULT_MINUTES[item.weight];
+    // FR-73：只有没填预估的才吃习惯校准，用户自己写的分钟数不动。
+    const duration = item.estimatedMinutes ?? applyBias(SLOT_DEFAULT_MINUTES[item.weight], bias);
     let index = windowIndex;
     let start = index === windowIndex ? cursor : (windows[index]?.start ?? 0);
     while (index < windows.length && (windows[index]?.end ?? 0) - start < duration) {

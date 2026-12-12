@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cycleSchema } from './task.js';
+import { dayCycleSchema } from './task.js';
 import { hhmmSchema, localDateSchema } from './common.js';
 
 export const dayTypeSchema = z.enum(['workday', 'weekend']);
@@ -20,7 +20,7 @@ export const dayContextSchema = z.object({
   date: localDateSchema,
   dayType: dayTypeSchema,
   busyBlocks: z.array(busyBlockSchema).default([]),
-  cycleOverride: cycleSchema.nullable().default(null),
+  cycleOverride: dayCycleSchema.nullable().default(null),
 });
 export type DayContext = z.infer<typeof dayContextSchema>;
 
@@ -30,6 +30,6 @@ export const setDayTypeInputSchema = z.object({
 export type SetDayTypeInput = z.infer<typeof setDayTypeInputSchema>;
 
 export const setCycleOverrideInputSchema = z.object({
-  override: cycleSchema.nullable(),
+  override: dayCycleSchema.nullable(),
 });
 export type SetCycleOverrideInput = z.infer<typeof setCycleOverrideInputSchema>;

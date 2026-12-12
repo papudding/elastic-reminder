@@ -25,6 +25,8 @@ export interface PromptCandidate {
   tags: string[];
   estimatedMinutes: number | null;
   progress: number;
+  /** FR-70：今天被「换一条 / 放回库里」换掉的候选，提示词里点名别再推荐。 */
+  rejectedToday?: boolean;
 }
 
 /** 只把提示词需要的字段发给模型，任务备注等不外传。 */
@@ -118,6 +120,9 @@ export function buildDrawPrompt(input: {
     input.context.busyBlocks.length === 0
       ? '无'
       : input.context.busyBlocks.map((block) => `${block.start}–${block.end}`).join('、');
+  const rejected = input.candidates
+    .filter((candidate) => candidate.rejectedToday === true)
+    .map((candidate) => `「${candidate.title}」`);
   const lines = input.candidates.map(
     (candidate) =>
       `- id=${candidate.id} 「${candidate.title}」 轻重=${candidate.weight}` +
@@ -131,6 +136,7 @@ export function buildDrawPrompt(input: {
     ...(input.rhythm === undefined || input.rhythm === null || input.rhythm.length === 0
       ? []
       : rhythmLines(input.rhythm)),
+    ...(rejected.length === 0 ? [] : [`今天被换掉或放回库里的：${rejected.join('、')}——别再推荐这些。`]),
     `请从下面候选里挑出最适合今天的 ${input.count} 条，兼顾轻重与标签多样性，` +
       '碎片时间优先轻量任务，需要专注的任务放在较长的空闲段。',
     '只能推荐下面列出的 id，不要发明任务。每条给一句简短中文理由；' +
@@ -148,13 +154,14 @@ export interface RawIntent {
   weight?: string | null;
   tags?: unknown;
   cycle?: string | null;
+  cycleWeekday?: number | null;
   estimatedMinutes?: number | null;
 }
 
 const ACTIONS = ['create', 'update', 'delete'] as const;
 const KINDS = ['flexible', 'routine'] as const;
 const WEIGHTS = ['light', 'medium', 'heavy'] as const;
-const CYCLES = ['daily', 'weekday', 'weekend'] as const;
+const CYCLES = ['daily', 'weekday', 'weekend', 'weekly'] as const;
 const MAX_TITLE = 200;
 
 function pickAttributes(item: RawIntent): Partial<TaskIntent> {
@@ -167,6 +174,15 @@ function pickAttributes(item: RawIntent): Partial<TaskIntent> {
   }
   if (typeof item.cycle === 'string' && (CYCLES as readonly string[]).includes(item.cycle)) {
     attributes.cycle = item.cycle as Cycle;
+  }
+  if (
+    attributes.cycle === 'weekly' &&
+    typeof item.cycleWeekday === 'number' &&
+    Number.isInteger(item.cycleWeekday) &&
+    item.cycleWeekday >= 0 &&
+    item.cycleWeekday <= 6
+  ) {
+    attributes.cycleWeekday = item.cycleWeekday;
   }
   if (
     Array.isArray(item.tags) &&
@@ -234,7 +250,7 @@ export function buildParsePrompt(input: { text: string; tasks: readonly TaskRef[
     '- title：新增必填；修改时填新标题；删除可填原标题',
     '- requiresConfirmation：删除必须为 true',
     '- kind：flexible（弹性任务）或 routine（每日固定项），不确定就省略',
-    '- cycle：daily / weekday / weekend；按星期几的周期不支持，不要编造',
+    '- cycle：daily / weekday / weekend / weekly；weekly 必须同时给 cycleWeekday（0 = 周日，6 = 周六），「每周三」写成 cycle: weekly + cycleWeekday: 3',
     '- weight：light / medium / heavy；tags：work / personal；estimatedMinutes：正整数',
     '不要发明列表之外的 id，也不要输出多余说明。',
     '库里任务：',

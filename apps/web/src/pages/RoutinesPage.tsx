@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Cycle, Task } from '@elastic-reminder/domain';
-import { toUserMessage } from '@elastic-reminder/domain';
+import { toUserMessage, weekdayOf } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { daysBefore, localDate } from '../app/format';
 import { useRefresh } from '../app/RefreshContext';
@@ -12,7 +12,23 @@ const CYCLE_LABEL: Record<Cycle, string> = {
   daily: '每天',
   weekday: '周一至周五',
   weekend: '周六周日',
+  weekly: '每周',
 };
+
+/** 0 = 周日，与 weekdayOf 一致。 */
+const WEEKDAY_LABEL = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+function cycleText(task: Task): string {
+  if (task.cycle === null) {
+    return '每天';
+  }
+  if (task.cycle === 'weekly') {
+    return task.cycleWeekday === null || task.cycleWeekday === undefined
+      ? '每周'
+      : `每${WEEKDAY_LABEL[task.cycleWeekday]}`;
+  }
+  return CYCLE_LABEL[task.cycle];
+}
 
 /** FR-30～FR-33：每日固定项独立分区，不参与随机抽取。 */
 export function RoutinesPage() {
@@ -23,6 +39,7 @@ export function RoutinesPage() {
   const [threshold, setThreshold] = useState(4);
   const [title, setTitle] = useState('');
   const [cycle, setCycle] = useState<Cycle>('daily');
+  const [cycleWeekday, setCycleWeekday] = useState(() => weekdayOf(localDate()));
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
   const [pendingDemote, setPendingDemote] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +75,7 @@ export function RoutinesPage() {
   return (
     <section className="page">
       <h2 className="page-title">每日固定项</h2>
-      <p className="page-description">每天必做的打卡，固定出现在今日列表最前，不占抽取名额。</p>
+      <p className="page-description">按天或按周重复的打卡，固定出现在今日列表最前，不占抽取名额。</p>
 
       <div className="row">
         <input
@@ -71,13 +88,19 @@ export function RoutinesPage() {
           <option value="daily">每天</option>
           <option value="weekday">周一至周五</option>
           <option value="weekend">周六周日</option>
+          <option value="weekly">每周某天</option>
         </select>
         <button
           type="button"
           className="btn btn-primary"
           onClick={() =>
             void run(async () => {
-              await container.routines.createRoutine({ title, kind: 'routine', cycle });
+              await container.routines.createRoutine({
+                title,
+                kind: 'routine',
+                cycle,
+                cycleWeekday: cycle === 'weekly' ? cycleWeekday : null,
+              });
               setTitle('');
             })
           }
@@ -86,6 +109,22 @@ export function RoutinesPage() {
         </button>
       </div>
 
+      {cycle === 'weekly' && (
+        <div className="chips" role="group" aria-label="每周几">
+          {WEEKDAY_LABEL.map((label, weekday) => (
+            <button
+              key={label}
+              type="button"
+              className={`chip${weekday === cycleWeekday ? ' chip-on' : ''}`}
+              aria-pressed={weekday === cycleWeekday}
+              onClick={() => setCycleWeekday(weekday)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error !== null && <p className="notice notice-error">{error}</p>}
 
       {routines.length === 0 && <div className="empty-state">还没有固定项</div>}
@@ -93,7 +132,7 @@ export function RoutinesPage() {
       {routines.map((routine) => (
         <article key={routine.id} className="card">
           <div className="card-head">
-            <span className="badge">{routine.cycle === null ? '每天' : CYCLE_LABEL[routine.cycle]}</span>
+            <span className="badge">{cycleText(routine)}</span>
             {routine.status === 'archived' && <span className="muted">已归档</span>}
           </div>
           <h3 className="card-title">{routine.title}</h3>

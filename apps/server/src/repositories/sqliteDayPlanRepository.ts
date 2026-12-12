@@ -7,8 +7,8 @@ import {
 } from '@elastic-reminder/domain';
 
 const COLUMNS =
-  'id, date, task_id, source, "order", slot_start, slot_end, completed_at, skipped_at, slot_ignored, ai_reason, created_at';
-const PLACEHOLDERS = Array.from({ length: 12 }, () => '?').join(', ');
+  'id, date, task_id, source, "order", slot_start, slot_end, suggested_start, suggested_end, completed_at, skipped_at, slot_ignored, ai_reason, created_at';
+const PLACEHOLDERS = Array.from({ length: 14 }, () => '?').join(', ');
 
 interface EntryRow {
   id: string;
@@ -18,6 +18,8 @@ interface EntryRow {
   order: number;
   slot_start: string | null;
   slot_end: string | null;
+  suggested_start: string | null;
+  suggested_end: string | null;
   completed_at: string | null;
   skipped_at: string | null;
   slot_ignored: number;
@@ -34,6 +36,10 @@ function toEntry(row: EntryRow): TodayEntry {
     order: row.order,
     recommendedSlot:
       row.slot_start !== null && row.slot_end !== null ? { start: row.slot_start, end: row.slot_end } : null,
+    suggestedSlot:
+      row.suggested_start !== null && row.suggested_end !== null
+        ? { start: row.suggested_start, end: row.suggested_end }
+        : null,
     completedAt: row.completed_at,
     skippedAt: row.skipped_at,
     slotIgnored: row.slot_ignored === 1,
@@ -51,6 +57,8 @@ function toValues(entry: TodayEntry): (string | number | null)[] {
     entry.order,
     entry.recommendedSlot?.start ?? null,
     entry.recommendedSlot?.end ?? null,
+    entry.suggestedSlot?.start ?? null,
+    entry.suggestedSlot?.end ?? null,
     entry.completedAt,
     entry.skippedAt,
     entry.slotIgnored ? 1 : 0,

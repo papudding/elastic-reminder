@@ -1,12 +1,22 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { TodayEntry } from '@elastic-reminder/domain';
 import { createContainer } from '../src/data/container';
 import { openLocalDatabase } from '../src/data/indexedDb/database';
+import { IndexedDbDayPlanRepository } from '../src/data/indexedDb/repositories';
+import { createFakeServer, type FakeServer } from './fakeServer';
+
+let server: FakeServer;
+/** 页面容器现在只认服务端接口，测试用一个内存实现顶上。 */
+const newContainer = () => createContainer({ request: server.request, migrate: false });
+
+beforeAll(async () => {
+  server = await createFakeServer();
+});
 
 describe('本地容器（IndexedDB）', () => {
   it('加任务 → 抽取 → 改进度 → 完成归档', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const task = await container.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
 
     const items = await container.dailyFlow.openDay('2026-12-11');
@@ -21,7 +31,7 @@ describe('本地容器（IndexedDB）', () => {
   });
 
   it('未完成的带进度回库', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const task = await container.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
     await container.dailyFlow.openDay('2026-12-12');
     await container.taskPool.setProgress(task.id, 40);
@@ -34,7 +44,7 @@ describe('本地容器（IndexedDB）', () => {
   });
 
   it('固定项按周期投放，删除后连带清掉今日条目', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const routine = await container.routines.createRoutine({
       title: '背单词',
       kind: 'routine',
@@ -52,7 +62,7 @@ describe('本地容器（IndexedDB）', () => {
   });
 
   it('删除主任务连带删除子任务', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const parent = await container.taskPool.createTask({ title: '读厚书', kind: 'flexible' });
     const subtask = await container.taskPool.addSubtask(parent.id, { title: '第一章', kind: 'flexible' });
 
@@ -64,7 +74,7 @@ describe('本地容器（IndexedDB）', () => {
   });
 
   it('任务库按标签筛选', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     await container.taskPool.createTask({ title: '写周报', kind: 'flexible', tags: ['work'] });
 
     const work = await container.taskPool.listPool({ tag: 'work' });
@@ -73,7 +83,7 @@ describe('本地容器（IndexedDB）', () => {
   });
 
   it('设置写入后可读回', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
 
     await container.settings.updateSettings({ drawGranularity: 'subtask', drawCountMin: 3 });
 
@@ -83,7 +93,7 @@ describe('本地容器（IndexedDB）', () => {
   });
 
   it('22:00 回顾节点把未完成任务留库（无通知环境不报错）', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     await container.settings.updateSettings({ drawGranularity: 'parent' });
     const task = await container.taskPool.createTask({ title: '晚间任务', kind: 'flexible', weight: 'light' });
     await container.dailyFlow.openDay('2026-12-14');
@@ -97,14 +107,13 @@ describe('本地容器（IndexedDB）', () => {
   });
 
   it('滞留提醒按最后触动时间识别（FR-61）', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const task = await container.taskPool.createTask({ title: '老任务', kind: 'flexible' });
-    const db = await openLocalDatabase();
-    const stored = await db.get('tasks', task.id);
-    if (stored === undefined) {
+    const stored = await server.tasks.get(task.id);
+    if (stored === null) {
       throw new Error('任务未写入');
     }
-    await db.put('tasks', { ...stored, lastTouchedAt: '2020-01-01T00:00:00.000Z' });
+    await server.tasks.update({ ...stored, lastTouchedAt: '2020-01-01T00:00:00.000Z' });
 
     const candidates = await container.stale.listRemindCandidates();
 
@@ -112,7 +121,7 @@ describe('本地容器（IndexedDB）', () => {
   });
 
   it('按周统计抽取与完成（FR-80）', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const task = await container.taskPool.createTask({ title: '统计任务', kind: 'flexible', weight: 'light' });
     const entry = await container.draw.drawSpecific('2026-12-15', task.id);
     await container.taskPool.setProgress(task.id, 100);
@@ -127,7 +136,7 @@ describe('本地容器（IndexedDB）', () => {
 
 describe('并发写入', () => {
   it('抽取与回收并发时今日列表与任务状态保持一致', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     await container.settings.updateSettings({ drawGranularity: 'parent' });
     for (const title of ['并发一', '并发二', '并发三', '并发四']) {
       await container.taskPool.createTask({ title, kind: 'flexible' });
@@ -146,7 +155,7 @@ describe('并发写入', () => {
 
 describe('数据导出', () => {
   it('导出包含全部任务与每日计划（NFR-06）', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const task = await container.taskPool.createTask({ title: '导出任务', kind: 'flexible', weight: 'light' });
     await container.draw.drawSpecific('2026-12-17', task.id);
 
@@ -160,7 +169,7 @@ describe('数据导出', () => {
 
 describe('AI 引擎接线', () => {
   it('AI 服务不可用时退回规则抽取并说明原因', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     await container.settings.updateSettings({ drawEngine: 'ai' });
     await container.taskPool.createTask({ title: '退回规则的任务', kind: 'flexible', weight: 'light' });
 
@@ -179,7 +188,7 @@ describe('AI 引擎接线', () => {
   });
 
   it('AI 建议可用时落库并带上理由', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     await container.settings.updateSettings({ drawEngine: 'ai' });
     const task = await container.taskPool.createTask({ title: 'AI 选中的任务', kind: 'flexible', weight: 'light' });
 
@@ -204,7 +213,7 @@ describe('AI 引擎接线', () => {
 
 describe('自然语言加任务（FR-75）', () => {
   it('解析后确认执行才落库，删除未确认时拒绝', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const target = await container.taskPool.createTask({ title: '读厚书', kind: 'flexible' });
 
     const originalFetch = globalThis.fetch;
@@ -236,7 +245,7 @@ describe('自然语言加任务（FR-75）', () => {
 
 describe('数据导入（NFR-06）', () => {
   it('导入新任务，非法版本与结构被拒绝', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const bundle = {
       version: 1,
       exportedAt: '2026-12-01T00:00:00.000Z',
@@ -273,7 +282,7 @@ describe('数据导入（NFR-06）', () => {
 });
 
 describe('本地读取兼容性', () => {  it('旧记录缺 aiReason 等后加字段时读回默认值', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     const task = await container.taskPool.createTask({ title: '老条目任务', kind: 'flexible', weight: 'light' });
     const db = await openLocalDatabase();
     // 故意写成缺字段的旧记录：库里的 TodayEntry 类型是全字段，这里按老版本数据结构断言。
@@ -288,16 +297,17 @@ describe('本地读取兼容性', () => {  it('旧记录缺 aiReason 等后加�
       createdAt: '2026-12-18T00:00:00.000Z',
     } as unknown as TodayEntry);
 
-    const plan = await container.today.getToday('2026-12-18');
+    // 迁移导出仍走这个仓库，读旧记录时要按 schema 补默认值。
+    const plan = await new IndexedDbDayPlanRepository(db).get('2026-12-18');
 
-    expect(plan[0]?.entry.aiReason).toBe('');
-    expect(plan[0]?.entry.slotIgnored).toBe(false);
+    expect(plan.entries[0]?.aiReason).toBe('');
+    expect(plan.entries[0]?.slotIgnored).toBe(false);
   });
 });
 
 describe('AI 抽取请求带近期完成情况（FR-70）', () => {
   it('请求体里带上 7 天窗口的历史摘要', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     await container.settings.updateSettings({ drawEngine: 'ai' });
     await container.taskPool.createTask({ title: '历史任务', kind: 'flexible', weight: 'light' });
 
@@ -320,7 +330,7 @@ describe('AI 抽取请求带近期完成情况（FR-70）', () => {
 
 describe('导出与导入覆盖设置与日上下文', () => {
   it('导出带上设置与日上下文，导入能恢复', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     await container.settings.updateSettings({ drawCountMax: 4 });
     await container.dayContext.setDayType('2026-12-23', 'weekend');
     await container.dayContext.addBusyBlock('2026-12-23', { start: '09:00', end: '10:00', label: '晨会' });
@@ -340,7 +350,7 @@ describe('导出与导入覆盖设置与日上下文', () => {
 
 describe('AI 抽取不卡住界面队列', () => {
   it('模型还没返回时，其他操作照常完成', async () => {
-    const container = await createContainer();
+    const container = await newContainer();
     await container.settings.updateSettings({ drawEngine: 'ai' });
     await container.taskPool.createTask({ title: '慢 AI 任务', kind: 'flexible', weight: 'light' });
 

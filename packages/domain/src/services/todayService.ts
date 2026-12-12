@@ -127,6 +127,22 @@ export class TodayService {
     return recycled;
   }
 
+  /**
+   * 兜底：服务端错过收官节点时，之前几天的未完成项还挂在旧计划里。
+   * 打开新的一天时把它们一并放回总库，免得任务永远停在「今天」。
+   */
+  async recycleBefore(date: string): Promise<Task[]> {
+    const plans = await this.deps.dayPlans.listRange('0000-01-01', date);
+    const recycled: Task[] = [];
+    for (const plan of plans) {
+      if (plan.date >= date) {
+        continue;
+      }
+      recycled.push(...(await this.recycleUnfinished(plan.date)));
+    }
+    return recycled;
+  }
+
   /** FR-74：手动调整建议时段；传 null 表示忽略，之后不再自动排入。 */
   async setEntrySlot(date: string, entryId: string, slot: TimeSlot | null): Promise<TimeSlot | null> {
     const plan = await this.deps.dayPlans.get(date);
@@ -167,7 +183,13 @@ export class TodayService {
     let result = task;
     if (entry.source !== 'routine') {
       assertTransition(task.status, 'pool');
-      result = taskSchema.parse({ ...task, status: 'pool', updatedAt: now, lastTouchedAt: now });
+      result = taskSchema.parse({
+        ...task,
+        status: 'pool',
+        updatedAt: now,
+        lastTouchedAt: now,
+        lastRejectedAt: now,
+      });
       await this.deps.tasks.update(result);
     }
 
@@ -198,7 +220,13 @@ export class TodayService {
     const now = this.now();
     assertTransition(oldTask.status, 'pool');
     await this.deps.tasks.update(
-      taskSchema.parse({ ...oldTask, status: 'pool', updatedAt: now, lastTouchedAt: now }),
+      taskSchema.parse({
+        ...oldTask,
+        status: 'pool',
+        updatedAt: now,
+        lastTouchedAt: now,
+        lastRejectedAt: now,
+      }),
     );
     assertTransition(newTask.status, 'today');
     await this.deps.tasks.update(

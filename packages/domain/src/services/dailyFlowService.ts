@@ -19,6 +19,8 @@ export class DailyFlowService {
 
   /** 打开当天：固定项按周期投放，今天还没有弹性任务时抽一次。 */
   async openDay(date: string): Promise<TodayItem[]> {
+    // 先扫一遍以前几天没回收的条目，服务端漏跑收官节点也不会把任务卡住。
+    await this.deps.today.recycleBefore(date);
     await this.deps.routines.materializeForDate(date);
     const items = await this.deps.today.getToday(date);
     if (!items.some((item) => item.entry.source !== 'routine')) {

@@ -53,6 +53,7 @@ export class NaturalLanguageService {
         ...(intent.weight === undefined ? {} : { weight: intent.weight }),
         ...(intent.tags === undefined ? {} : { tags: intent.tags }),
         ...(intent.cycle === undefined ? {} : { cycle: intent.cycle }),
+        ...(intent.cycleWeekday === undefined ? {} : { cycleWeekday: intent.cycleWeekday }),
         ...(intent.estimatedMinutes === undefined ? {} : { estimatedMinutes: intent.estimatedMinutes }),
       });
     }
@@ -78,12 +79,17 @@ export class NaturalLanguageService {
     if (kind === 'routine' && cycle === null) {
       throw new ConflictError('每日固定项必须指定周期');
     }
+    const cycleWeekday = cycle === 'weekly' ? (intent.cycleWeekday ?? null) : null;
+    if (cycle === 'weekly' && cycleWeekday === null) {
+      throw new ConflictError('每周固定项需要说明是周几');
+    }
     return this.deps.taskPool.createTask({
       title,
       kind,
       weight: intent.weight ?? 'medium',
       tags: intent.tags ?? [],
       cycle,
+      cycleWeekday,
       estimatedMinutes: intent.estimatedMinutes ?? null,
     });
   }

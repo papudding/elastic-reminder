@@ -95,4 +95,8 @@ describe('assertSafeExposure', () => {
   it('对外监听且配了 token 时放行', () => {
     expect(() => assertSafeExposure('0.0.0.0', TOKEN)).not.toThrow();
   });
+
+  it('显式允许公开监听时放行（容器部署，靠 Tailscale 挡外网）', () => {
+    expect(() => assertSafeExposure('0.0.0.0', null, true)).not.toThrow();
+  });
 });

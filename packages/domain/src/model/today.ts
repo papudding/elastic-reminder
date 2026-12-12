@@ -17,6 +17,8 @@ export const todayEntrySchema = z.object({
   source: todayEntrySourceSchema,
   order: z.number().int().min(0).default(0),
   recommendedSlot: timeSlotSchema.nullable().default(null),
+  /** FR-73：自动排布当时给的时段；用户改过之后仍保留，用来算「预估 vs 实际」的偏差。 */
+  suggestedSlot: timeSlotSchema.nullable().default(null),
   /** FR-74：用户明确忽略建议时段后，不再自动排入。 */
   slotIgnored: z.boolean().default(false),
   /** FR-70：AI 抽取建议给的一句话理由；规则抽取时为空字符串。 */

@@ -60,6 +60,14 @@ describe('NaturalLanguageService.apply', () => {
     const created = (await harness.taskPool.listPool()).find((task) => task.title === '背单词');
     expect(created?.kind).toBe('routine');
     expect(created?.cycle).toBe('weekday');
+
+    await naturalLanguage.apply(
+      [create('下班跑步', { kind: 'routine', cycle: 'weekly', cycleWeekday: 3 })],
+      false,
+    );
+    const weekly = (await harness.taskPool.listPool()).find((task) => task.title === '下班跑步');
+    expect(weekly?.cycle).toBe('weekly');
+    expect(weekly?.cycleWeekday).toBe(3);
   });
 
   it('新增缺标题时抛冲突', async () => {

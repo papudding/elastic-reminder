@@ -35,6 +35,7 @@ const drawBodySchema = z.object({
         tags: z.array(z.string().min(1)).default([]),
         estimatedMinutes: z.number().int().positive().nullable().default(null),
         progress: z.number().int().min(0).max(100).default(0),
+        rejectedToday: z.boolean().default(false),
       }),
     )
     .max(MAX_CANDIDATES),

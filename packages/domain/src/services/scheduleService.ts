@@ -1,7 +1,15 @@
 import { DAY_WINDOW_END, DAY_WINDOW_START } from '../constants.js';
 import { todayEntrySchema, type DayPlan } from '../model/index.js';
 import type { DayContextRepository, DayPlanRepository, TaskRepository } from '../ports/index.js';
-import { defaultDayContext, suggestSlots, type SchedulableItem } from '../rules/index.js';
+import {
+  BIAS_WINDOW_DAYS,
+  defaultDayContext,
+  durationSamples,
+  historyWindow,
+  learnedBias,
+  suggestSlots,
+  type SchedulableItem,
+} from '../rules/index.js';
 
 export interface ScheduleServiceDeps {
   dayPlans: DayPlanRepository;
@@ -15,6 +23,13 @@ export class ScheduleService {
 
   constructor(deps: ScheduleServiceDeps) {
     this.deps = deps;
+  }
+
+  /** FR-73：近两周「预估 vs 实际」的整体偏差，设置页拿来显示，排布拿来做校准。 */
+  async biasFor(date: string): Promise<{ ratio: number; samples: number }> {
+    const { from } = historyWindow(date, BIAS_WINDOW_DAYS);
+    const recentPlans = await this.deps.dayPlans.listRange(from, date);
+    return learnedBias(durationSamples(recentPlans));
   }
 
   async recommendSlots(date: string): Promise<DayPlan> {
@@ -48,10 +63,19 @@ export class ScheduleService {
       return plan;
     }
 
-    const suggestions = suggestSlots(pending, occupied, context.busyBlocks, {
-      start: DAY_WINDOW_START,
-      end: DAY_WINDOW_END,
-    });
+    // FR-73：先看近两周用户把时长改成了多少，再决定没填预估的任务给多久。
+    const { ratio } = await this.biasFor(date);
+
+    const suggestions = suggestSlots(
+      pending,
+      occupied,
+      context.busyBlocks,
+      {
+        start: DAY_WINDOW_START,
+        end: DAY_WINDOW_END,
+      },
+      { bias: ratio },
+    );
     if (suggestions.length === 0) {
       return plan;
     }
@@ -59,7 +83,9 @@ export class ScheduleService {
     const byTaskId = new Map(suggestions.map((item) => [item.taskId, item.slot]));
     const entries = plan.entries.map((entry) => {
       const slot = byTaskId.get(entry.taskId);
-      return slot === undefined ? entry : todayEntrySchema.parse({ ...entry, recommendedSlot: slot });
+      return slot === undefined
+        ? entry
+        : todayEntrySchema.parse({ ...entry, recommendedSlot: slot, suggestedSlot: slot });
     });
     const next: DayPlan = { date, entries };
     await this.deps.dayPlans.save(next);
