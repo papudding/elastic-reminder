@@ -59,7 +59,7 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-50～FR-53 | P1 | `domain/src/services/reviewNodeService.ts`、`rules/review.ts`、`settings.reviewNodes`、`ports/notifier.ts`、Web 定时器与设置页、`POST /api/review/run` | 已实现（通知仅在应用打开期间触发，后台推送未建） |
+| FR-50～FR-53 | P1 | `domain/src/services/reviewNodeService.ts`、`rules/review.ts`（`dueReviewNode`）、`settings.reviewNodes`、`ports/notifier.ts`、`server/src/review/nodeScheduler.ts` + `reviewRunStore.ts`（服务端调度，页面关着也跑）、`server/src/reminders/*`（Bark 发送）、`GET/PUT/POST /api/reminders/*` | 已实现（节点开清单 / 回收 / 补抽 / 收官全部在服务端执行，每 30 秒一查、启动补跑最近一个过期节点，跑过的记 `review-runs.json`；打开新的一天前会把以前几天没回收的条目放回总库；通知走 Bark，`BARK_KEY` 没配只记日志） |
 
 ## 4.7 长期滞留任务治理
 
@@ -72,11 +72,11 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-70 | P1 | `drawService.draw`（AI 分支）、`apps/server/src/ai/suggestionMap.ts`（提示词 + 输出校验）、`packages/domain/src/rules/history.ts`（近 7 天完成情况）、`today_entries.ai_reason`、今日卡片「AI：…」 | 已实现（提示词含候选、当天约束与近期完成情况；「换一条 / 放回库里」的负反馈未统计） |
+| FR-70 | P1 | `drawService.draw`（AI 分支）、`apps/server/src/ai/suggestionMap.ts`（提示词 + 输出校验）、`packages/domain/src/rules/history.ts`（近 7 天完成情况）、`today_entries.ai_reason`、今日卡片「AI：…」 | 已实现（提示词含候选、当天约束与近期完成情况；换掉/放回会写 `tasks.rejected_at`，下次提示词点名「别再推荐」） |
 | FR-71 | P1 | `packages/domain/src/rules/rhythm.ts`、`apps/server/src/ai/suggestionMap.ts`（节奏提醒段落）、`apps/web/src/data/httpAdvisor.ts` | 已实现（口径：近 90 天、样本 ≥3、完成率 <50% 才提醒避开；只统计排过建议时段的弹性条目，提醒只进 AI 提示词） |
 | FR-72 | P1 | `drawService.applySuggestions`（非法 id 丢弃、名额截断、强制一条轻量）+ 既有「换一条 / 放进今日」作为人工纠偏 | 已实现 |
-| FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习未做，拖拽改为点选调整） |
-| FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/SaySheet.tsx` | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期不支持） |
+| FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/rules/durationBias.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略、设置页「排布校准」 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习按「排布原值 vs 用户改成的时长」学一个全局倍数：近 14 天 ≥3 条调整才生效、夹在 0.5～2 倍、排布时把 `suggested_slot` 一起落库，自动排进去的不算调整；拖拽改为点选调整） |
+| FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/SaySheet.tsx` | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期已支持） |
 | FR-76 | P2 | `apps/server/src/routes/external.ts`、`POST /api/external/tasks`、`PATCH /api/external/tasks/:id`、`DELETE /api/external/tasks/:id` | 已实现（只允许在库弹性任务的标题 / 备注 / 标签 / 轻重 / 预估耗时） |
 
 ## 4.9 统计与复盘
@@ -90,7 +90,7 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-90～FR-93 | P0 | `web/src/pages/*`、`AppShell.tsx`、`TodayCard.tsx`、`PoolTaskCard.tsx` | 已实现 |
+| FR-90～FR-93 | P0 | `web/src/pages/*`、`AppShell.tsx`、`TodayCard.tsx`、`PoolTaskCard.tsx` | 已实现（FR-91 下拉换一条：卡片头按住下拖过阈值直接换，选择面板仍在「换一条」按钮） |
 | FR-94 | P1 | `apps/web/src/components/SaySheet.tsx`（「说一句」文本入口 + 浏览器语音识别能力检测，不支持时给出说明） | 已实现（接线已用注入的假识别引擎实测；真实麦克风与浏览器识别服务本身未测） |
 
 ## 4.11 外部集成
@@ -103,7 +103,7 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-110 | P0 | Web 端 IndexedDB 本地数据，无账号体系 | 已实现 |
+| FR-110 | P0 | 单用户本地服务：数据在服务端 SQLite，页面经 `/api/repos` 读写，无账号体系 | 已实现（2026-12-12 从 IndexedDB 迁到服务端，老数据一次性导入） |
 | FR-111 | P1 | `apps/server/src/auth.ts`（`createExternalAuthMiddleware`）、`ELASTIC_REMINDER_EXTERNAL_TOKEN` | 已实现（独立 token；未配置时外部接口整体 503；外部 token 不能读写其他接口） |
 | FR-112 | P0 | 同 FR-25；自然语言里的删除必须单独勾选确认（`SaySheet`） | 已实现 |
 
@@ -113,7 +113,7 @@
 | --- | --- | --- |
 | NFR-01 轻量 | PWA 首屏即今日列表 | 已实现，已实测（390×844 视口：首屏可放 4 张今日卡片，默认上限 3 条；冷启动 domInteractive 262ms / 二次加载 35ms，本机 localhost） |
 | NFR-02 随手可用 | 悬浮快加、卡片内直接操作 | 已实现，已实测（快加 2 次点击、勾选子任务 1 次、查看 0 次） |
-| NFR-03 离线可用 | IndexedDB 本地仓储、PWA service worker | 已实现（生产构建断网重载与应用内读写已实测） |
+| NFR-03 离线可用 | PWA service worker 缓存外壳 | 已按要求放弃（数据在服务端，断网时外壳能渲染但读写失败，页面提示「连不上服务端」；取舍已与用户确认） |
 | NFR-04 防误触 | `ConfirmDialog` 二次确认、进度 ±10 可撤销 | 已实现 |
 | NFR-05 通知克制 | `settings.notificationsEnabled`、节点勾选 | 已实现 |
 | NFR-06 数据可携 | `domain/src/services/exportService.ts`、`domain/src/services/importService.ts`、`GET /api/export`、`POST /api/import`、设置页「导出数据 / 数据导入」 | 已实现（导出含任务、计划、设置与日上下文；导入为同 id 覆盖、本地其余数据保留） |

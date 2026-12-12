@@ -4,16 +4,18 @@
 
 需求来源：`弹性任务清单APP_需求PRD报告.docx`（V1.0）。功能需求与代码落点的对照见 [docs/prd-fr-map.md](docs/prd-fr-map.md)。
 
+<p align="center"><img src="docs/screenshots/today.png" alt="今日页" width="360"></p>
+
 ## 目录结构
 
 ```
 packages/domain   领域层：数据模型与 zod 契约、仓储端口、纯规则、服务
 apps/server       Express + node:sqlite，SQLite 仓储与 HTTP 接口
-apps/web          Vite + React PWA，IndexedDB 本地数据层，手机优先界面
+apps/web          Vite + React PWA，经 /api/repos 读写服务端数据，手机优先界面
 docs              PRD 功能需求映射
 ```
 
-领域层不依赖任何端：Web 端（IndexedDB）与服务端（SQLite）各自实现同一组仓储端口，共用规则与服务。
+领域层不依赖任何端：页面与服务端共用同一组规则、服务与仓储端口；数据统一存在服务端 SQLite，页面用 HTTP 仓库实现这组端口。
 
 ## 命令
 
@@ -28,7 +30,8 @@ npm run build
 ```
 
 服务端数据库默认落在 `~/.elastic-reminder/elastic-reminder.db`，可用 `ELASTIC_REMINDER_DB` 覆盖。
-Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 / NFR-03）。
+
+**数据在服务端**（2026-12-12 起）：页面通过 `/api/repos`（任务 / 每日计划 / 日上下文 / 设置四个实体级接口）读写 SQLite，服务端是唯一数据源。页面只是客户端——关掉页面后，回顾节点照样由服务端执行。首次用新版打开时，浏览器里原有的 IndexedDB 数据会一次性导入服务端（标记 `elastic-reminder.storage-migrated`；服务端已有任务就跳过，不覆盖）。服务端没起时页面显示「连不上服务端」并给重试按钮。
 
 日期一律按真实日历校验（`2026-02-30` 这类会被拒绝）；带子任务的今日卡片不显示 ±10，改为提示「进度由子任务决定」。iOS 加到主屏用 `apple-touch-icon.png`（由 `icon.svg` 转出的 180×180 PNG），manifest 同时提供 512×512 PNG。
 
@@ -36,7 +39,39 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 
 外部 AI 接口用独立 token `ELASTIC_REMINDER_EXTERNAL_TOKEN`（FR-76 / FR-111）：未配置时 `/api/external` 整体返回 503；配置后只能创建任务、以及修改 / 删除**在库的弹性任务**的标题、备注、标签、轻重、预估耗时——状态、进度、周期、固定项、设置、导入导出都碰不到，外部 token 也不能读写其他接口。
 
+节点由服务端调度（FR-50～FR-53）：服务端每 30 秒检查一次到期节点，启动时补跑最近一个过期节点；开清单、回收、补抽、收官都在服务端执行，**页面关着也照常做**。跑过的节点记在 `~/.elastic-reminder/review-runs.json`，重启不重跑。通知走 Bark（`BARK_SERVER` 默认 `https://api.day.app`，`BARK_KEY`），没配就只记日志。
+
 `ELASTIC_REMINDER_SYSTEM_REMINDERS=1` 开启系统提醒联动（FR-100）：仅当任务被抽成今日项时，用 AppleScript 往 Mac「提醒事项」推一条（默认关闭，只推送不读不改；手动放进今日不推）。
+
+## 部署（Docker）
+
+镜像里服务端同时托管前端构建产物，一个容器就是完整应用：`GET /` 给 `apps/web/dist`，`/api/*` 走接口，前端路由回 `index.html`。
+
+```bash
+docker compose build          # 国内环境先在 .env 里设 NODE_IMAGE=（见下）
+docker compose up -d
+curl http://127.0.0.1:8790/api/health
+```
+
+- 端口：容器内固定 `8787`，宿主用 `127.0.0.1:8790:8787`（compose 默认），避免和别的服务抢 8787。
+- 数据：命名卷 `elastic-reminder-data` 挂在 `/data`，库在 `/data/elastic-reminder.db`。
+- 环境变量：`TZ`（节点按本地时间触发，默认 `Asia/Shanghai`）、`BARK_KEY` / `BARK_URL`、`DEEPSEEK_API_KEY`；放 `.env` 里由 compose 读取。
+- 外网入口：默认只开在宿主回环。本机用 Tailscale，靠 `tailscale serve` 转出去：
+
+  ```bash
+  tailscale serve --bg --tcp=8790 tcp://127.0.0.1:8790
+  ```
+
+  之后从任意 tailnet 设备访问 `http://<主机 tailnet IP>:8790`。没有 Tailscale 时把 `ELASTIC_REMINDER_ALLOW_PUBLIC=1` 保留、前面挂一层带鉴权的反向代理。
+- 国内网络：Docker Hub 拉不动时把 `NODE_IMAGE` 指到镜像站（已在远程机器验证）：
+
+  ```bash
+  # .env
+  NODE_IMAGE=docker.1panel.live/library/node:22-bookworm-slim
+  ```
+
+  构建阶段固定用 `registry.npmmirror.com` 装依赖，不依赖 `registry.npmjs.org`。
+- 备份：`docker run --rm -v elastic-reminder_elastic-reminder-data:/data -v $PWD:/out alpine tar czf /out/backup.tgz -C /data .`；恢复用 `POST /api/import` 导 JSON 更省事。
 
 ## 当前进度
 
@@ -45,7 +80,7 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 - **领域层**：任务增删改归档、子任务拆分与勾选、进度记录、每日抽取（至少一条轻量）、固定项周期投放、今日列表、自动/手动回库、日类型与忙碌时段、设置读写。
 - **Web 端**：四个页面（今日 / 任务库 / 固定项 / 设置）、快速加任务悬浮按钮、编辑与删除确认、忙碌时段录入。
 - **服务端**：与领域层同套逻辑，读接口与写接口均可用，可用于脚本或外部调用。
-- **测试**：领域层规则与服务、SQLite 接口、IndexedDB 本地容器共 200 项（另有 1 项 DeepSeek 真实调用用例，未配 key 时跳过）。
+- **测试**：领域层规则与服务、SQLite 接口、HTTP 仓库与迁移、服务端节点调度共 441 项（另有 1 项 DeepSeek 真实调用用例，未配 key 时跳过）。
 
 **P1 第一批已实现并在真实浏览器里验证过**：
 
@@ -57,8 +92,8 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 **P1 第二批已实现并在真实浏览器里验证过**：
 
 - FR-50～FR-53 回顾节点：09:00 投放固定项并抽取；14:00 / 17:00 回收未完成（带进度）并补抽；22:00 全部留库不补抽。节点可在设置页逐个开关（密度），轻通知可整体关闭。14:00 / 17:00 节点自己投放固定项并保留当天条目（脚本只跑下午节点也不漏），22:00 收官与「今日完成」才把固定项清出今日。
-- 触发方式：应用打开期间每 30 秒检查一次，当天首次打开补触发最近一个过期节点；已执行节点记在 localStorage，不会重复触发。**收官节点（22:00）只到点触发、不补触发**——晚上才打开应用时替用户收工会把今日清空，留给用户自己点「今日完成」。服务端另有 `POST /api/review/run` 供脚本调用。
-- **限制**：浏览器通知走 Notification API，需在设置页授权；应用关着时节点不会触发，后台推送（Push API）未建。
+- 触发方式：**服务端调度**，每 30 秒检查一次，启动时补跑最近一个过期节点；跑过的节点记在 `review-runs.json`。打开新的一天前会先把以前几天没回收的条目放回总库，漏跑收官也不会把任务卡在「今天」。服务端另有 `POST /api/review/run` 供脚本调用。
+- **限制**：通知只走 Bark，不用浏览器通知，也没有 Push API 之类的设备推送。
 
 **P1 第三批已实现并在真实浏览器里验证过**：
 
@@ -89,14 +124,14 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 - 依赖：`ai@7` + `@ai-sdk/deepseek@3`（Vercel AI SDK 官方 DeepSeek provider，仓库 vercel/ai），只装进 `apps/server`；默认模型 `deepseek-flash`，可用 `DEEPSEEK_MODEL` / `DEEPSEEK_BASE_URL` 覆盖。
 - 调用频次：每个会抽取的回顾节点最多一次（09:00 / 14:00 / 17:00），手动点「去库里抽新的」也算一次；22:00 收官不抽取因而不调用。
 - 护栏：单次调用总预算 15 秒（`AbortSignal.timeout(15_000)`，含一次 `maxRetries: 1` 重试），不设每日调用上限；超时或失败直接退回规则并在 `reasons.fallback` 说明。注意 `generateObject` 的类型显式排除 `timeout` 选项，只能用 abortSignal 实现。
-- 推荐理由：模型给的 `reason` 写入今日条目 `aiReason`，今日卡片显示「AI：一句话理由」；退回规则抽取时该字段为空、不显示。落库为 SQLite `today_entries.ai_reason` 列（含旧库迁移），IndexedDB 侧读时按 schema 补默认值、无需升库版本。
+- 推荐理由：模型给的 `reason` 写入今日条目 `aiReason`，今日卡片显示「AI：一句话理由」；退回规则抽取时该字段为空、不显示。落库为 SQLite `today_entries.ai_reason` 列（含旧库迁移），页面直接读这一列。
 - API key 有两个来源：服务端环境变量 `DEEPSEEK_API_KEY`（默认），或设置页填写的 key。页面填的 key 存在本机浏览器 localStorage（`elastic-reminder.ai-config`，与接口地址、接口 token 一起），每次 AI 请求用 `x-deepseek-key` 头发给服务端；服务端只在内存里按 key 复用顾问实例，**不落盘、不写日志**。两者都没有时接口返回 503。
   - 接口地址走非本机的明文 http 且填了 key 时，设置页会警告 key 会明文传输。
   - 模型调用失败返回 502 并带上原因；设置页「测试连接」用一次最小解析请求验证配置，能直接看到 DeepSeek 的报错。
   - `GET /api/advisor/status` 返回 `{ configured, acceptsRequestKey, model, engine }`。
 - 兜底（FR-72）：模型输出先过校验——候选外的 id 与重复 id 丢掉、超名额截断；建议里没有轻量时强制换入一条；调用失败或没有可用建议时退回基础规则并在抽取结果里说明。人工纠偏沿用「换一条 / 放进今日 / 放回库里」。
 - 切换方式：设置页「AI 抽取」里选「AI 推荐」（写 `settings.drawEngine`），或 `PUT /api/settings {"drawEngine":"ai"}`。
-- 手机端接入：Web PWA 在线时把本地候选（id / 标题 / 轻重 / 标签 / 预估 / 进度）、当天日类型、忙碌时段与近 7 天完成情况 POST 给 `POST /api/advisor/draw`，服务端只问模型、**不读写任务库**；接口地址与 token 存在浏览器本地（留空表示同源）。离线、503、超时都自动退回规则，今日页显示「AI 推荐不可用，已按基础规则抽取」。任务数据始终只在本机浏览器里。
+- 手机端接入：Web PWA 在线时把本地候选（id / 标题 / 轻重 / 标签 / 预估 / 进度）、当天日类型、忙碌时段与近 7 天完成情况 POST 给 `POST /api/advisor/draw`，服务端只问模型、**不读写任务库**；接口地址与 token 存在浏览器本地（留空表示同源）。离线、503、超时都自动退回规则，今日页显示「AI 推荐不可用，已按基础规则抽取」。任务数据只在服务端本机 SQLite 里，发给模型的只有候选字段。
 - 不卡界面：手动抽取时，问模型在串行队列之外（`prepareAiInput` 只读 + 顾问调用），只有落库那一步排队；回顾节点自动抽取仍占用队列，模型慢时最长 15 秒内其他操作要排队。
 - 知情提示（NFR-07）：设置页开启 AI 时写明候选字段会发给服务端。
 - 真实调用未验证：本环境没有 API key。带 key 跑一次即可验证：`DEEPSEEK_API_KEY=... npm test`（`apps/server/test/ai.test.ts` 里那条被跳过的用例会自动执行）。
@@ -126,7 +161,7 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 
 **节奏学习已实现（FR-71）**：从近 90 天历史里按「星期几 × 时段 × 标签」统计完成率，样本 ≥3 且完成率 <50% 视为该时段这类任务容易完不成，写进 AI 提示词让它避开。只统计排过建议时段的弹性条目（固定项与没排时段的条目不算，避免时区问题）；提醒只影响 AI 推荐，不改规则抽取。
 
-**NFR-03 离线可用已断网实测**：生产构建下 service worker 接管后断网重载，应用外壳正常渲染，IndexedDB 读写照常（添加任务、打开当天自动抽取均可离线完成）。
+**NFR-03 离线可用：已按用户要求放弃**。数据搬到服务端后，断网时页面外壳还能渲染（service worker 缓存），但读写接口失败，页面提示「连不上服务端」——这是「后台也要处理数据」的代价，取舍已经和用户确认过。
 
 抽取口径：默认按设置里的下限抽（默认 2 条），手动触发可指定条数；忙碌时段把当天窗口占满时不抽取。时段推荐见 FR-73 / FR-74（规则版已实现，`recommendedSlot` 由排布或 AI 建议写入）。
 
@@ -141,4 +176,4 @@ Web 端数据存在浏览器 IndexedDB 里，不依赖服务端进程（FR-110 /
 - 每日抽取上限：设置里允许 1～5，默认 2～3。
 - 碎片日阈值：最长空闲缝隙不足 60 分钟时优先轻量任务（`FRAGMENT_WINDOW_MINUTES`）。
 - 标签比例取整：名额按四舍五入分配，抽 2 条时七成 / 三成与三成 / 七成都落在 1:1，抽 3 条才拉开差距。
-- 云同步：MVP 纯本地。
+- 云同步：数据在服务端本机 SQLite；跨设备需自己部署服务端，内建同步未做。

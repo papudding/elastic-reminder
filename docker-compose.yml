@@ -1,0 +1,36 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        # 国内机器用镜像站；国外/CI 可覆盖成 node:22-bookworm-slim。
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
+    image: elastic-reminder:latest
+    container_name: elastic-reminder
+    restart: unless-stopped
+    ports:
+      # 只开在主机回环上，外网入口交给 tailscale serve。
+      - "127.0.0.1:8790:8787"
+    environment:
+      TZ: Asia/Shanghai
+      ELASTIC_REMINDER_ALLOW_PUBLIC: "1"
+      # 机器上配了 Bark 就填进来，缺省只记日志。
+      BARK_KEY: ${BARK_KEY:-}
+      BARK_URL: ${BARK_URL:-}
+      # 服务端 AI 抽取用；不填就退回规则抽取。
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    volumes:
+      - elastic-reminder-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  elastic-reminder-data:
