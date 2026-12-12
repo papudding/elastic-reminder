@@ -37,15 +37,17 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
 
       <main className="app-main">{children}</main>
 
-      {/* FR-92：底部常驻悬浮按钮，任何页面都能一秒记一条。 */}
-      <button
-        type="button"
-        className="fab"
-        aria-label="快速记录任务"
-        onClick={() => setQuickAddOpen(true)}
-      >
-        <span aria-hidden="true">+</span>
-      </button>
+      {/* FR-92：只在今天和任务库显示，别盖住设置页的输入框。 */}
+      {(activeTab === 'today' || activeTab === 'pool') && (
+        <button
+          type="button"
+          className="fab"
+          aria-label="快速记录任务"
+          onClick={() => setQuickAddOpen(true)}
+        >
+          <span aria-hidden="true">+</span>
+        </button>
+      )}
 
       <nav className="app-tabs" aria-label="主导航">
         {TABS.map((tab) => (

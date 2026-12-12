@@ -70,6 +70,8 @@ export function TodayPage() {
   const [doneToday, setDoneToday] = useState(0);
   const [view, setView] = useState<TodayView>(readView);
   const [now, setNow] = useState(currentTime);
+  // 首屏还在读数据时别先闪一下「今天还空着」。
+  const [ready, setReady] = useState(false);
   const [highlight, setHighlight] = useState<string | null>(null);
   /** 固定项到点提醒的确认状态：只有服务端推过提醒的条目才有记录。 */
   const [acks, setAcks] = useState<Map<string, AckInfo>>(new Map());
@@ -96,6 +98,7 @@ export function TodayPage() {
     );
     setContext(dayContext);
     setChildren(groupChildren(allTasks));
+    setReady(true);
   }, [container, date]);
 
   useEffect(() => {
@@ -118,7 +121,10 @@ export function TodayPage() {
   }, [container, date, load]);
 
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
+    void load().catch((reason: unknown) => {
+      setError(toUserMessage(reason));
+      setReady(true);
+    });
   }, [load, version]);
 
   async function run(action: () => Promise<unknown>): Promise<void> {
@@ -374,10 +380,12 @@ export function TodayPage() {
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
-      {items.length === 0 && (
+      {!ready && items.length === 0 && <p className="muted">正在排今天的清单…</p>}
+
+      {ready && items.length === 0 && (
         <div className="empty-state empty-day">
           <p className="empty-title">今天还空着</p>
-          <p className="muted">从库里抽一条开始，或者点右上角「加一条」记件新事。</p>
+          <p className="muted">从库里抽一条开始，或者点右下角的「+」记件新事。</p>
           {drawButton}
         </div>
       )}
