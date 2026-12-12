@@ -11,18 +11,19 @@ services:
     ports:
       # 只开在主机回环上，外网入口交给 tailscale serve。
       - "127.0.0.1:8790:8787"
+    env_file:
+      # 服务器的密钥都在这一个文件里；运维面板改的也是它。
+      - .env
     environment:
       TZ: Asia/Shanghai
       ELASTIC_REMINDER_ALLOW_PUBLIC: "1"
-      # 机器上配了 Bark 就填进来，缺省只记日志。
-      BARK_KEY: ${BARK_KEY:-}
-      BARK_SERVER: ${BARK_SERVER:-}
-      # 固定项到点提醒里的确认链接按这个地址拼；换成你访问服务器的地址。
-      ELASTIC_REMINDER_PUBLIC_URL: ${PUBLIC_URL:-}
-      # 服务端 AI 抽取用；不填就退回规则抽取。
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ELASTIC_REMINDER_ENV_FILE: /app/.env
     volumes:
       - elastic-reminder-data:/data
+      # 面板要直接改 .env，读写挂载。
+      - ./.env:/app/.env
+      # 面板里的「重启容器」「日志」要用。
+      - /var/run/docker.sock:/var/run/docker.sock
     healthcheck:
       test:
         - CMD

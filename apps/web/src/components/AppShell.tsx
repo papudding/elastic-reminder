@@ -4,7 +4,7 @@ import { ChatSheet } from './ChatSheet';
 import { QuickAddSheet } from './QuickAddSheet';
 import { SaySheet } from './SaySheet';
 
-export type TabKey = 'today' | 'pool' | 'routines' | 'stats' | 'settings';
+export type TabKey = 'today' | 'pool' | 'routines' | 'stats' | 'settings' | 'admin';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'today', label: '今日' },
@@ -12,6 +12,7 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'routines', label: '固定项' },
   { key: 'stats', label: '统计' },
   { key: 'settings', label: '设置' },
+  { key: 'admin', label: '运维' },
 ];
 
 interface AppShellProps {

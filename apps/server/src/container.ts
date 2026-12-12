@@ -29,6 +29,7 @@ import { config } from './config.js';
 import { DeepSeekAdvisor } from './ai/deepSeekAdvisor.js';
 import { createChatActions } from './chat/actions.js';
 import { ChatService } from './chat/chatService.js';
+import { AdminService } from './admin/adminService.js';
 import type { AdvisorResolver } from './advisor.js';
 import { AppleScriptReminderService } from './reminders/appleScriptReminders.js';
 import {
@@ -59,6 +60,8 @@ export interface ServerContainer {
   advisor: DeepSeekAdvisor | undefined;
   /** 对话式操控；同样依赖 DEEPSEEK_API_KEY。 */
   chat: ChatService | undefined;
+  /** 运维面板：状态、日志、.env、重启。 */
+  admin: AdminService;
   repositories: {
     tasks: TaskRepository;
     dayPlans: DayPlanRepository;
@@ -81,6 +84,9 @@ export interface ServerContainer {
     schedule: ScheduleService;
   };
 }
+
+/** 进程启动时间：面板显示运行时长用。 */
+const startedAt = new Date();
 
 export function createContainer(
   dbPath: string,
@@ -157,6 +163,12 @@ export function createContainer(
     resolveAdvisor,
     advisor,
     chat: undefined,
+    admin: new AdminService({
+      db,
+      dbPath: config.dbPath,
+      envFile: config.envFile,
+      startedAt: startedAt,
+    }),
     repositories,
     services: {
       taskPool,

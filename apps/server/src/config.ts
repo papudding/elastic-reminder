@@ -20,6 +20,8 @@ export const config = {
   /** FR-100：默认关闭；开启后抽成今日项会往 Mac 提醒事项推一条。 */
   systemReminders: process.env.ELASTIC_REMINDER_SYSTEM_REMINDERS === '1',
   dataDir,
+  /** 运维面板改的就是这个文件；容器里由 compose 挂进来。 */
+  envFile: process.env.ELASTIC_REMINDER_ENV_FILE ?? '/app/.env',
   dbPath: process.env.ELASTIC_REMINDER_DB ?? join(dataDir, 'elastic-reminder.db'),
   /** 容器/内网部署：显式放弃「只监听回环」的保护，靠 Tailscale 或前置代理挡外网。 */
   allowPublic: process.env.ELASTIC_REMINDER_ALLOW_PUBLIC === '1',

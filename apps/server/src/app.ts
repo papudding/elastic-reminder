@@ -5,6 +5,7 @@ import { createAuthMiddleware, createExternalAuthMiddleware } from './auth.js';
 import type { ServerContainer } from './container.js';
 import { errorHandler } from './http.js';
 import { advisorRouter } from './routes/advisor.js';
+import { adminRouter } from './routes/admin.js';
 import { chatRouter } from './routes/chat.js';
 import { dayContextRouter } from './routes/dayContext.js';
 import { drawRouter } from './routes/draw.js';
@@ -70,6 +71,7 @@ export function createApp(
   app.use('/api/schedule', scheduleRouter(container));
   app.use('/api/advisor', advisorRouter(container));
   app.use('/api/chat', chatRouter(container));
+  app.use('/api/admin', adminRouter(container));
   /** 浏览器端的本地优先改为服务端存储后，实体级读写走这里。 */
   app.use('/api/repos', reposRouter(container));
   app.use(

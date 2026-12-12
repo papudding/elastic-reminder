@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { ContainerProvider } from './app/ContainerContext';
 import { RefreshProvider } from './app/RefreshContext';
 import { AppShell, type TabKey } from './components/AppShell';
+import { AdminPage } from './pages/AdminPage';
 import { PoolPage } from './pages/PoolPage';
 import { RoutinesPage } from './pages/RoutinesPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -14,6 +15,7 @@ const PAGES: Record<TabKey, () => ReactElement> = {
   routines: RoutinesPage,
   stats: StatsPage,
   settings: SettingsPage,
+  admin: AdminPage,
 };
 
 export function App() {

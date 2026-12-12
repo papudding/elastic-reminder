@@ -1,0 +1,7 @@
+# 离线增量构建：Docker Hub 拉不动时，用已经构建好的镜像做底座，只换产物。
+# 用法：把三个 dist 复制到 prebuilt/{server,web,domain} 后
+#   docker build -f Dockerfile.fast -t elastic-reminder:latest .
+FROM elastic-reminder:latest
+COPY prebuilt/server /app/apps/server/dist
+COPY prebuilt/web /app/apps/web/dist
+COPY prebuilt/domain /app/packages/domain/dist
