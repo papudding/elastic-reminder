@@ -57,6 +57,26 @@ describe('recommendSlots（FR-73）', () => {
     expect(heavySlot).toEqual({ start: '09:30', end: '10:30' });
   });
 
+  it('固定时间被清掉后，旧时段不用重排也会消失', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({
+      title: '拉伸',
+      kind: 'routine',
+      cycle: 'daily',
+      fixedTime: '09:00',
+    });
+    await harness.routines.materializeForDate(DATE);
+    await harness.schedule.recommendSlots(DATE);
+    const entryId = await entryIdOf(harness, '拉伸');
+    expect(
+      (await harness.schedule.recommendSlots(DATE)).entries.find((entry) => entry.id === entryId)?.recommendedSlot,
+    ).toEqual({ start: '09:00', end: '09:30' });
+
+    await harness.routines.setFixedTime(routine.id, null, DATE);
+    const plan = await harness.schedule.recommendSlots(DATE);
+    expect(plan.entries.find((entry) => entry.id === entryId)?.recommendedSlot).toBeNull();
+  });
+
   it('没设固定时间的固定项不排时段', async () => {
     const harness = createHarness();
     await harness.routines.createRoutine({ title: '喝水', kind: 'routine', cycle: 'daily' });

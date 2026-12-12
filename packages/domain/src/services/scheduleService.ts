@@ -63,8 +63,33 @@ export class ScheduleService {
     return learnedBias(durationSamples(recentPlans));
   }
 
+  /** 固定项改成「没固定时间」后，旧时段要随时清掉，不能等下一次重排。 */
+  private async stripUntimedRoutineSlots(date: string, plan: DayPlan): Promise<DayPlan> {
+    let changed = false;
+    const entries = [];
+    for (const entry of plan.entries) {
+      if (entry.recommendedSlot === null) {
+        entries.push(entry);
+        continue;
+      }
+      const task = await this.deps.tasks.get(entry.taskId);
+      if (task !== null && task.kind === 'routine' && task.fixedTime === null) {
+        entries.push({ ...entry, recommendedSlot: null });
+        changed = true;
+        continue;
+      }
+      entries.push(entry);
+    }
+    const next: DayPlan = { date, entries };
+    if (changed) {
+      await this.deps.dayPlans.save(next);
+    }
+    return next;
+  }
+
   async recommendSlots(date: string, options: { replan?: boolean } = {}): Promise<DayPlan> {
     let plan = await this.deps.dayPlans.get(date);
+    plan = await this.stripUntimedRoutineSlots(date, plan);
     if (options.replan === true) {
       plan = await this.clearUntouchedSlots(date, plan);
     }

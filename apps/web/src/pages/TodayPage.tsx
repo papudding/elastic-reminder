@@ -63,6 +63,7 @@ export function TodayPage() {
   const [busyLabel, setBusyLabel] = useState('');
   const [drawNotice, setDrawNotice] = useState<string | null>(null);
   const [swapNotice, setSwapNotice] = useState<string | null>(null);
+  const [doneNotice, setDoneNotice] = useState<{ entryId: string; title: string } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [summary, setSummary] = useState<{ drawn: number; completed: number; returned: number } | null>(
@@ -223,6 +224,23 @@ export function TodayPage() {
     context === null
       ? ''
       : (CYCLE_OPTIONS.find((option) => option.value === context.cycleOverride)?.label ?? '跟随自然');
+
+  const checkIn = (item: TodayItem): void => {
+    void run(async () => {
+      await container.today.completeEntry(date, item.entry.id);
+      setDoneNotice({ entryId: item.entry.id, title: item.task.title });
+      window.setTimeout(() => setDoneNotice(null), 8000);
+    });
+  };
+
+  const undoCheckIn = (): void => {
+    if (doneNotice === null) {
+      return;
+    }
+    const entryId = doneNotice.entryId;
+    setDoneNotice(null);
+    void run(() => container.today.revertEntry(date, entryId));
+  };
 
   const routineItems = items
     .filter((item) => item.entry.source === 'routine')
@@ -438,7 +456,7 @@ export function TodayPage() {
         <RoutineChecklist
           items={routineItems}
           acks={acks}
-          onCheck={(item) => void run(() => container.today.completeEntry(date, item.entry.id))}
+          onCheck={checkIn}
           onSkip={(item) => void run(() => container.today.skipEntry(date, item.entry.id))}
           onConfirmStart={(entryId) => void confirmStart(entryId)}
         />
@@ -455,7 +473,7 @@ export function TodayPage() {
             <TodayCard
               item={item}
               subtasks={children[item.task.id] ?? []}
-              onComplete={() => void run(() => container.today.completeEntry(date, item.entry.id))}
+              onComplete={() => checkIn(item)}
               onReturn={() => void run(() => container.today.returnToPool(date, item.entry.id))}
               onReplace={() => void openReplacePicker(item.entry.id)}
               onQuickSwap={() => void quickSwap(item.entry.id)}
@@ -472,6 +490,14 @@ export function TodayPage() {
         ))}
 
       {items.length > 0 && <div className="row">{drawButton}</div>}
+      {doneNotice !== null && (
+        <p className="notice">
+          已打卡：{doneNotice.title}
+          <button type="button" className="btn btn-link" onClick={undoCheckIn}>
+            撤销
+          </button>
+        </p>
+      )}
       {drawNotice !== null && <p className="notice">{drawNotice}</p>}
       {swapNotice !== null && <p className="notice">{swapNotice}</p>}
 

@@ -234,3 +234,33 @@ describe('skipEntry（FR-34 隐藏今日固定项）', () => {
     ).rejects.toThrow(ConflictError);
   });
 });
+
+describe('revertEntry（误点打卡）', () => {
+  it('固定项打卡可以撤销，条目回到清单', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '喝水', kind: 'routine', cycle: 'daily' });
+    await harness.routines.materializeForDate(DATE);
+    const entry = (await harness.today.getToday(DATE))[0];
+    if (entry === undefined) {
+      throw new Error('没有拿到今天的条目');
+    }
+
+    await harness.today.completeEntry(DATE, entry.entry.id);
+    expect((await harness.today.getToday(DATE))[0]?.entry.completedAt).not.toBeNull();
+
+    await harness.today.revertEntry(DATE, entry.entry.id);
+    const after = await harness.today.getToday(DATE);
+    expect(after[0]?.entry.completedAt).toBeNull();
+  });
+
+  it('没打卡的条目不能撤销', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '喝水', kind: 'routine', cycle: 'daily' });
+    await harness.routines.materializeForDate(DATE);
+    const entry = (await harness.today.getToday(DATE))[0];
+    if (entry === undefined) {
+      throw new Error('没有拿到今天的条目');
+    }
+    await expect(harness.today.revertEntry(DATE, entry.entry.id)).rejects.toThrow();
+  });
+});

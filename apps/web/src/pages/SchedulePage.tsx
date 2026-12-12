@@ -5,6 +5,7 @@ import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
+import { DayTimeline } from '../components/DayTimeline';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const UPCOMING_DAYS = 7;
@@ -210,6 +211,22 @@ export function SchedulePage() {
           )}
         </div>
       </div>
+
+      {blocks.length > 0 && (
+        <>
+          <h3 className="section-title">这天的时间线</h3>
+          <DayTimeline
+            entries={[]}
+            busy={blocks}
+            now={
+              date === localDate()
+                ? `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
+                : undefined
+            }
+            onSelect={() => {}}
+          />
+        </>
+      )}
 
       {blocks.length === 0 && <div className="empty-state">这天还没有安排</div>}
       {blocks.map((block) => (

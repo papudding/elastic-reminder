@@ -73,6 +73,23 @@ export class TodayService {
   }
 
   /** FR-24：进度做满才能完成，完成后归档不再进抽取池；固定项勾完即消失。 */
+  /** 误点打卡的口子：只给固定项当天用，把 completedAt 清掉，条目回到清单里。 */
+  async revertEntry(date: string, entryId: string): Promise<void> {
+    const plan = await this.deps.dayPlans.get(date);
+    const entry = this.findEntry(plan, entryId);
+    if (entry.source !== 'routine') {
+      throw new ConflictError('只有固定项打卡可以撤销');
+    }
+    if (entry.completedAt === null) {
+      throw new ConflictError('这条还没打卡');
+    }
+    const now = this.now();
+    const entries = plan.entries.map((item) =>
+      item.id === entryId ? todayEntrySchema.parse({ ...item, completedAt: null, updatedAt: now }) : item,
+    );
+    await this.deps.dayPlans.save({ date, entries });
+  }
+
   async completeEntry(date: string, entryId: string): Promise<void> {
     const plan = await this.deps.dayPlans.get(date);
     const entry = this.findEntry(plan, entryId);
