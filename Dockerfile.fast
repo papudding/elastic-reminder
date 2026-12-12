@@ -3,5 +3,6 @@
 #   docker build -f Dockerfile.fast -t elastic-reminder:latest .
 FROM elastic-reminder:latest
 COPY prebuilt/server /app/apps/server/dist
-COPY prebuilt/web /app/apps/web/dist
+COPY prebuilt/web /app/web-dist
+RUN rm -rf /app/apps/web/dist && mv /app/web-dist /app/apps/web/dist
 COPY prebuilt/domain /app/packages/domain/dist
