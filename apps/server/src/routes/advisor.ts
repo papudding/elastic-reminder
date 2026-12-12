@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import {
   busyBlockSchema,
@@ -63,7 +63,7 @@ export function advisorRouter(container: ServerContainer): Router {
     const current = await settings.getSettings();
     res.json({
       configured: container.advisor !== undefined,
-      acceptsRequestKey: true,
+      acceptsRequestKey: false,
       model: config.deepseek.model,
       engine: current.drawEngine,
     });
@@ -73,9 +73,9 @@ export function advisorRouter(container: ServerContainer): Router {
    * FR-17 / FR-70：无状态抽取建议。手机端把本地候选发过来，服务端只问模型、
    * 不读写任务库；模型输出仍由调用方按候选校验后落库。
    */
-  /** 页面可以自带 DeepSeek key（只在内存里用，不落盘不写日志），没带就回落到服务端环境变量。 */
-  function advisorFrom(req: Request): DrawAdvisor | undefined {
-    return container.resolveAdvisor(req.header('x-deepseek-key') ?? null);
+  /** 顾问只用服务端 DEEPSEEK_API_KEY：页面不再带 key，带来的也要忽略。 */
+  function advisorFrom(): DrawAdvisor | undefined {
+    return container.resolveAdvisor();
   }
 
   router.post('/draw', async (req, res) => {
@@ -84,9 +84,9 @@ export function advisorRouter(container: ServerContainer): Router {
       res.json({ suggestions: [] });
       return;
     }
-    const advisor = advisorFrom(req);
+    const advisor = advisorFrom();
     if (advisor === undefined) {
-      res.status(503).json({ error: '未配置 AI 服务：请在设置页填 DeepSeek key，或在服务端配 DEEPSEEK_API_KEY' });
+      res.status(503).json({ error: '未配置 AI 服务：服务端没有 DEEPSEEK_API_KEY，抽取走规则' });
       return;
     }
     let suggestions: DrawSuggestion[];
@@ -117,9 +117,9 @@ export function advisorRouter(container: ServerContainer): Router {
    */
   router.post('/parse', async (req, res) => {
     const body = parseBodySchema.parse(req.body);
-    const advisor = advisorFrom(req);
+    const advisor = advisorFrom();
     if (advisor === undefined) {
-      res.status(503).json({ error: '未配置 AI 服务：请在设置页填 DeepSeek key，或在服务端配 DEEPSEEK_API_KEY' });
+      res.status(503).json({ error: '未配置 AI 服务：服务端没有 DEEPSEEK_API_KEY，抽取走规则' });
       return;
     }
     let intents: TaskIntent[];

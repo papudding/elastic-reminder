@@ -6,11 +6,9 @@ export interface AiConfig {
   /** 留空表示与页面同源。 */
   apiBase: string;
   token: string;
-  /** 页面填的 DeepSeek key：只存在本机浏览器，随请求发给服务端用于调模型。 */
-  deepseekKey: string;
 }
 
-const EMPTY: AiConfig = { apiBase: '', token: '', deepseekKey: '' };
+const EMPTY: AiConfig = { apiBase: '', token: '' };
 
 function storage(): Storage | null {
   try {
@@ -36,7 +34,6 @@ export function readAiConfig(): AiConfig {
       return {
         apiBase: normalizeBase(parsed.apiBase ?? ''),
         token: (parsed.token ?? '').trim(),
-        deepseekKey: (parsed.deepseekKey ?? '').trim(),
       };
     } catch {
       return EMPTY;
@@ -45,7 +42,6 @@ export function readAiConfig(): AiConfig {
   return {
     apiBase: normalizeBase(store.getItem(LEGACY_BASE_KEY) ?? ''),
     token: (store.getItem(LEGACY_TOKEN_KEY) ?? '').trim(),
-    deepseekKey: '',
   };
 }
 
@@ -60,14 +56,13 @@ export function writeAiConfig(patch: Partial<AiConfig>): void {
     JSON.stringify({
       apiBase: normalizeBase(next.apiBase),
       token: next.token.trim(),
-      deepseekKey: next.deepseekKey.trim(),
     }),
   );
   store.removeItem(LEGACY_BASE_KEY);
   store.removeItem(LEGACY_TOKEN_KEY);
 }
 
-/** key 会随请求发出去；走非本机 http 时提醒用户是明文传输。 */
+/** token 会随请求发出去；走非本机 http 时提醒用户是明文传输。 */
 export function isInsecureRemote(apiBase: string): boolean {
   if (apiBase === '') {
     return false;

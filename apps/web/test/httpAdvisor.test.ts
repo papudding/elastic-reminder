@@ -157,22 +157,20 @@ describe('HttpAdvisor', () => {
     await expect(advisor.recommendDraw(INPUT)).rejects.toThrow(/500/);
   });
 
-  it('页面填了 DeepSeek key 时随请求发出，没填就不发', async () => {
+  it('不再往请求里带 DeepSeek key，只带接口 token', async () => {
     const headers: Record<string, string>[] = [];
-    const build = (deepseekKey: string) =>
-      new HttpAdvisor({
-        config: () => ({ apiBase: '', token: 't-1', deepseekKey }),
-        fetchImpl: async (_url, init) => {
-          headers.push((init?.headers ?? {}) as Record<string, string>);
-          return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
-        },
-      });
+    const advisor = new HttpAdvisor({
+      config: () => ({ apiBase: '', token: 't-1' }),
+      fetchImpl: async (_url, init) => {
+        headers.push((init?.headers ?? {}) as Record<string, string>);
+        return new Response(JSON.stringify({ suggestions: [] }), { status: 200 });
+      },
+    });
 
-    await build('sk-page').recommendDraw(INPUT);
-    await build('').recommendDraw(INPUT);
+    await advisor.recommendDraw(INPUT);
 
-    expect(headers[0]).toMatchObject({ 'x-deepseek-key': 'sk-page', authorization: 'Bearer t-1' });
-    expect(headers[1]?.['x-deepseek-key']).toBeUndefined();
+    expect(headers[0]).toMatchObject({ authorization: 'Bearer t-1' });
+    expect(headers[0]?.['x-deepseek-key']).toBeUndefined();
   });
 
   it('网络不可达时抛错', async () => {
@@ -196,7 +194,7 @@ describe('HttpAdvisor.ping', () => {
   it('服务端接受连接时返回 ok', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const advisor = new HttpAdvisor({
-      config: () => ({ apiBase: '', token: '', deepseekKey: 'sk-1' }),
+      config: () => ({ apiBase: '', token: '' }),
       fetchImpl: async (url, init) => {
         calls.push({ url: String(url), init: init ?? {} });
         return new Response(JSON.stringify({ intents: [] }), { status: 200 });
@@ -210,7 +208,7 @@ describe('HttpAdvisor.ping', () => {
 
   it('失败时抛错并带上服务端原因', async () => {
     const advisor = new HttpAdvisor({
-      config: () => ({ apiBase: '', token: '', deepseekKey: 'sk-bogus' }),
+      config: () => ({ apiBase: '', token: '' }),
       fetchImpl: async () =>
         new Response(JSON.stringify({ error: 'AI 服务调用失败：api key is invalid' }), { status: 502 }),
     });

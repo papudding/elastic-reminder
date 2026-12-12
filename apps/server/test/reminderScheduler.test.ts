@@ -18,6 +18,7 @@ function recordingSender(configured = true): { sent: Notification[]; sender: Bar
     sent,
     sender: {
       configured,
+      lastError: null,
       send: async (notification) => {
         sent.push(notification);
         return true;

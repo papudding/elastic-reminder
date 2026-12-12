@@ -33,7 +33,8 @@ export const config = {
     process.env.ELASTIC_REMINDER_WEB_DIST ??
     join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'dist'),
   deepseek: {
-    apiKey: process.env.DEEPSEEK_API_KEY ?? null,
+    // 空字符串等于没配：.env 里写了 DEEPSEEK_API_KEY= 但没填值时不能当成已配置。
+    apiKey: (process.env.DEEPSEEK_API_KEY ?? '').trim() === '' ? null : (process.env.DEEPSEEK_API_KEY ?? '').trim(),
     model: process.env.DEEPSEEK_MODEL ?? 'deepseek-flash',
     baseURL: process.env.DEEPSEEK_BASE_URL ?? null,
   },

@@ -103,6 +103,7 @@ function harness(options: { at: string; plan?: DayPlan; senderConfigured?: boole
   let now = new Date(options.at);
   const sender: BarkSender = {
     configured: options.senderConfigured ?? true,
+    lastError: null,
     send: async (notification) => {
       sent.push(notification);
       return true;

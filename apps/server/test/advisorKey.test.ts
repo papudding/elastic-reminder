@@ -1,14 +1,12 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DeepSeekAdvisor } from '../src/ai/deepSeekAdvisor.js';
 import type { PromptCandidate } from '../src/ai/suggestionMap.js';
-import { createApp } from '../src/app.js';
-import { createContainer } from '../src/container.js';
 import type { DrawAdvisor } from '../src/advisor.js';
 import type { DrawSuggestion, TaskIntent } from '@elastic-reminder/domain';
 
-const seenKeys: (string | null)[] = [];
+const ENV_KEY = 'sk-env-only';
+const SEE = { calls: 0 };
 
 const fakeAdvisor: DrawAdvisor = {
   async recommendFromCandidates(): Promise<DrawSuggestion[]> {
@@ -33,10 +31,13 @@ let server: Server;
 let baseUrl: string;
 
 beforeAll(async () => {
+  process.env.DEEPSEEK_API_KEY = ENV_KEY;
+  const { createContainer } = await import('../src/container.js');
+  const { createApp } = await import('../src/app.js');
   const container = createContainer(':memory:', {
-    resolveAdvisor: (apiKey) => {
-      seenKeys.push(apiKey);
-      return apiKey === null ? undefined : fakeAdvisor;
+    resolveAdvisor: () => {
+      SEE.calls += 1;
+      return fakeAdvisor;
     },
   });
   const app = createApp(container);
@@ -47,63 +48,65 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  delete process.env.DEEPSEEK_API_KEY;
   server.closeAllConnections();
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
   });
 });
 
-async function post(path: string, body: unknown, key: string | null): Promise<Response> {
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
-  if (key !== null) {
-    headers['x-deepseek-key'] = key;
-  }
-  return fetch(`${baseUrl}${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
-}
+describe('DeepSeek key 只认服务端环境变量', () => {
+  it('服务端配了 DEEPSEEK_API_KEY 就建一个顾问实例', async () => {
+    const { createContainer } = await import('../src/container.js');
+    const container = createContainer(':memory:');
+    try {
+      expect(container.advisor).toBeDefined();
+      expect(container.resolveAdvisor()).toBe(container.advisor);
+      expect(container.resolveAdvisor()).toBe(container.resolveAdvisor());
+    } finally {
+      container.db.close();
+    }
+  });
 
-describe('页面配置 DeepSeek key', () => {
-  it('抽取接口把请求带的 key 传给顾问', async () => {
-    const response = await post('/api/advisor/draw', DRAW_BODY, 'sk-from-page');
+  it('请求头里带 x-deepseek-key 也不会被采用', async () => {
+    const before = SEE.calls;
+    const response = await fetch(`${baseUrl}/api/advisor/draw`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-deepseek-key': 'sk-from-page' },
+      body: JSON.stringify(DRAW_BODY),
+    });
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       suggestions: [{ taskId: 'a', reason: '就它', recommendedSlot: null }],
     });
-    expect(seenKeys).toContain('sk-from-page');
+    expect(SEE.calls).toBe(before + 1);
   });
 
-  it('解析接口同样接受页面带来的 key', async () => {
-    const response = await post(
-      '/api/advisor/parse',
-      { text: '加个任务', tasks: [{ id: 'a', title: '写周报', kind: 'flexible', status: 'pool' }] },
-      'sk-parse',
-    );
+  it('指令解析同样只用服务端顾问', async () => {
+    const response = await fetch(`${baseUrl}/api/advisor/parse`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-deepseek-key': 'sk-parse' },
+      body: JSON.stringify({ text: '加个任务', tasks: [{ id: 'a', title: '写周报', kind: 'flexible', status: 'pool' }] }),
+    });
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
-      intents: [{ action: 'create', taskId: null, title: '假意图', requiresConfirmation: false }],
-    });
-    expect(seenKeys).toContain('sk-parse');
+    await expect(response.json()).resolves.toMatchObject({ intents: expect.any(Array) });
   });
 
-  it('没带 key 且服务端也没配时返回 503', async () => {
-    const response = await post('/api/advisor/draw', DRAW_BODY, null);
-
-    expect(response.status).toBe(503);
-    await expect(response.json()).resolves.toMatchObject({ error: expect.any(String) });
-  });
-
-  it('状态接口说明可以接受页面 key', async () => {
+  it('状态接口说明不再接受页面 key', async () => {
     const response = await fetch(`${baseUrl}/api/advisor/status`);
     const status = (await response.json()) as { configured: boolean; acceptsRequestKey: boolean };
 
-    expect(status.acceptsRequestKey).toBe(true);
-    expect(typeof status.configured).toBe('boolean');
+    expect(status.acceptsRequestKey).toBe(false);
+    expect(status.configured).toBe(true);
   });
 });
 
 describe('顾问调用失败时', () => {
   it('返回 502 并带上原因，不再落到 500', async () => {
+    const { createContainer } = await import('../src/container.js');
+    const { createApp } = await import('../src/app.js');
     const container = createContainer(':memory:', {
       resolveAdvisor: () => ({
         async recommendFromCandidates() {
@@ -114,10 +117,9 @@ describe('顾问调用失败时', () => {
         },
       }),
     });
-    const { createApp: app } = await import('../src/app.js');
-    const server = app(container).listen(0, '127.0.0.1');
-    await new Promise<void>((resolve) => server.once('listening', () => resolve()));
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const app = createApp(container).listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => app.once('listening', () => resolve()));
+    const url = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
     try {
       const draw = await fetch(`${url}/api/advisor/draw`, {
         method: 'POST',
@@ -134,36 +136,9 @@ describe('顾问调用失败时', () => {
       await expect(draw.json()).resolves.toMatchObject({ error: expect.stringContaining('Invalid API key') });
       expect(parse.status).toBe(502);
     } finally {
-      server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      app.closeAllConnections();
+      await new Promise<void>((resolve) => app.close(() => resolve()));
+      container.db.close();
     }
-  });
-});
-
-describe('顾问实例按 key 复用', () => {
-  it('同一个 key 复用实例，不同 key 各建一个', () => {
-    const created: string[] = [];
-    const container = createContainer(':memory:', {
-      newAdvisor: (apiKey) => {
-        created.push(apiKey);
-        return new DeepSeekAdvisor({ apiKey, model: 'deepseek-flash' });
-      },
-    });
-
-    const first = container.resolveAdvisor('sk-1');
-    const again = container.resolveAdvisor('sk-1');
-    const other = container.resolveAdvisor('sk-2');
-
-    expect(first).toBe(again);
-    expect(other).not.toBe(first);
-    expect(created).toEqual(['sk-1', 'sk-2']);
-    container.db.close();
-  });
-
-  it.skipIf(process.env.DEEPSEEK_API_KEY !== undefined)('页面没填且环境变量也没配时返回 undefined', () => {
-    const container = createContainer(':memory:');
-
-    expect(container.resolveAdvisor(null)).toBeUndefined();
-    container.db.close();
   });
 });

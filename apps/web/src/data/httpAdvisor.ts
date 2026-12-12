@@ -34,6 +34,24 @@ async function failure(response: Response): Promise<Error> {
   return new Error(`AI 服务返回 ${response.status}`);
 }
 
+export interface AdvisorStatus {
+  configured: boolean;
+  model: string;
+  engine: string;
+}
+
+/** 问服务端配没配 DEEPSEEK_API_KEY：页面不再接受 key 输入，只显示状态。 */
+export async function fetchAdvisorStatus(fetchImpl: typeof fetch = fetch): Promise<AdvisorStatus> {
+  const { apiBase } = readAiConfig();
+  const response = await fetchImpl(`${apiBase}/api/advisor/status`, {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${String(response.status)}`);
+  }
+  return (await response.json()) as AdvisorStatus;
+}
+
 export interface HttpAdvisorOptions {
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
   timeoutMs?: number;
@@ -64,13 +82,10 @@ export class HttpAdvisor implements AiAdvisor {
   }
 
   private headers(): Record<string, string> {
-    const { token, deepseekKey } = this.readConfig();
+    const { token } = this.readConfig();
     const headers: Record<string, string> = { 'content-type': 'application/json' };
     if (token !== '') {
       headers.authorization = `Bearer ${token}`;
-    }
-    if (deepseekKey !== '') {
-      headers['x-deepseek-key'] = deepseekKey;
     }
     return headers;
   }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import type { DrawEngine, DrawGranularity, Settings } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { isInsecureRemote, readAiConfig, writeAiConfig } from '../app/aiConfig';
-import { HttpAdvisor } from '../data/httpAdvisor';
+import { HttpAdvisor, fetchAdvisorStatus } from '../data/httpAdvisor';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { localDate } from '../app/format';
@@ -39,22 +39,24 @@ export function SettingsPage() {
   const [testing, setTesting] = useState(false);
   const [apiBase, setApiBase] = useState(() => readAiConfig().apiBase);
   const [token, setToken] = useState(() => readAiConfig().token);
-  const [deepseekKey, setDeepseekKey] = useState(() => readAiConfig().deepseekKey);
   const [importPending, setImportPending] = useState<unknown>(null);
   const [pingResult, setPingResult] = useState<string | null>(null);
   const [pinging, setPinging] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [bias, setBias] = useState<{ ratio: number; samples: number } | null>(null);
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
-    const [next, learned, status] = await Promise.all([
+    const [next, learned, status, advisorStatus] = await Promise.all([
       container.settings.getSettings(),
       container.schedule.biasFor(localDate()),
       readReminderStatus().catch(() => null),
+      fetchAdvisorStatus().catch(() => null),
     ]);
     setSettings(next);
     setBias(learned);
     setReminder(status);
+    setAiConfigured(advisorStatus?.configured ?? null);
   }, [container]);
 
   useEffect(() => {
@@ -284,8 +286,8 @@ export function SettingsPage() {
 
       <h3 className="section-title">AI 抽取（FR-17 / FR-70）</h3>
       <p className="muted">
-        开启后，候选任务的标题、标签、预估耗时与进度会发给你配置的服务端，由 DeepSeek 给出推荐；
-        任务数据仍只存在本机浏览器里。AI 不可用或离线时自动退回基础规则。
+        开启后，服务端拿候选任务的标题、标签、预估耗时与进度去问 DeepSeek 给出推荐；
+        AI 不可用或离线时自动退回基础规则。
       </p>
 
       <label className="field">
@@ -322,23 +324,15 @@ export function SettingsPage() {
         />
       </label>
 
-      <label className="field">
-        <span>DeepSeek API key（留空则用服务端环境变量）</span>
-        <input
-          className="input"
-          type="password"
-          value={deepseekKey}
-          placeholder="sk-..."
-          onChange={(event) => setDeepseekKey(event.target.value)}
-          onBlur={() => writeAiConfig({ deepseekKey })}
-        />
-      </label>
       <p className="muted">
-        key 只存在这台设备的浏览器里，每次 AI 请求发给服务端用于调模型；服务端不保存、不写日志。
+        DeepSeek 的 key 只放服务端：在服务器 `.env` 里配 `DEEPSEEK_API_KEY` 后重启，这里不再填 key。
       </p>
-      {isInsecureRemote(apiBase) && deepseekKey !== '' && (
+      {aiConfigured === false && (
+        <p className="muted">服务端还没配 `DEEPSEEK_API_KEY`，选「AI 推荐」也会退回基础规则。</p>
+      )}
+      {isInsecureRemote(apiBase) && token !== '' && (
         <p className="notice notice-error">
-          接口地址走的是明文 http，DeepSeek key 会明文传给服务端。改用 https，或只在本机使用。
+          接口地址走的是明文 http，接口 token 会明文发出去。改用 https，或只在本机使用。
         </p>
       )}
 
@@ -348,7 +342,7 @@ export function SettingsPage() {
         disabled={pinging}
         onClick={() =>
           void (async () => {
-            writeAiConfig({ apiBase, token, deepseekKey });
+            writeAiConfig({ apiBase, token });
             setPinging(true);
             setPingResult(null);
             try {

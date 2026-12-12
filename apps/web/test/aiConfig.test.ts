@@ -29,36 +29,42 @@ describe('aiConfig', () => {
   it('没有 localStorage 时给出空默认值', () => {
     delete (globalThis as Record<string, unknown>).localStorage;
 
-    expect(readAiConfig()).toEqual({ apiBase: '', token: '', deepseekKey: '' });
+    expect(readAiConfig()).toEqual({ apiBase: '', token: '' });
   });
 
   it('写入后可读回，接口地址去掉尾部斜杠', () => {
     stubStorage();
 
-    writeAiConfig({ apiBase: 'http://192.0.2.10:8787/', token: ' t-1 ', deepseekKey: ' sk-9 ' });
+    writeAiConfig({ apiBase: 'http://192.0.2.10:8787/', token: ' t-1 ' });
 
-    expect(readAiConfig()).toEqual({ apiBase: 'http://192.0.2.10:8787', token: 't-1', deepseekKey: 'sk-9' });
+    expect(readAiConfig()).toEqual({ apiBase: 'http://192.0.2.10:8787', token: 't-1' });
     expect(localStorage.getItem(KEY)).not.toBeNull();
   });
 
   it('只写一项时不影响其他项', () => {
     stubStorage({ [KEY]: JSON.stringify({ apiBase: 'http://x:1', token: 't', deepseekKey: 'k' }) });
 
-    writeAiConfig({ deepseekKey: 'k2' });
+    writeAiConfig({ token: 't2' });
 
-    expect(readAiConfig()).toEqual({ apiBase: 'http://x:1', token: 't', deepseekKey: 'k2' });
+    expect(readAiConfig()).toEqual({ apiBase: 'http://x:1', token: 't2' });
   });
 
   it('旧的分开的键还能读出来', () => {
     stubStorage({ 'elastic-reminder.api-base': 'http://legacy:1', 'elastic-reminder.api-token': 'lt' });
 
-    expect(readAiConfig()).toEqual({ apiBase: 'http://legacy:1', token: 'lt', deepseekKey: '' });
+    expect(readAiConfig()).toEqual({ apiBase: 'http://legacy:1', token: 'lt' });
   });
 
   it('存坏数据时回落到默认值', () => {
     stubStorage({ [KEY]: 'not-json' });
 
-    expect(readAiConfig().deepseekKey).toBe('');
+    expect(readAiConfig()).toEqual({ apiBase: '', token: '' });
+  });
+
+  it('旧配置里的 deepseekKey 不再读出来', () => {
+    stubStorage({ [KEY]: JSON.stringify({ apiBase: '', token: 't', deepseekKey: 'sk-old' }) });
+
+    expect(readAiConfig()).toEqual({ apiBase: '', token: 't' });
   });
 });
 

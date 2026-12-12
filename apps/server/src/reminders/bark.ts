@@ -9,6 +9,8 @@ export interface BarkConfig {
 
 export interface BarkSender {
   readonly configured: boolean;
+  /** 最近一次失败的原因；成功或没发过为 null。测试通知会把它回给页面。 */
+  readonly lastError: string | null;
   /** 返回是否真的送达；失败只记日志，绝不打断调用方。 */
   send(notification: Notification): Promise<boolean>;
 }
@@ -50,27 +52,37 @@ export function createBarkSender(config: BarkConfig, deps: BarkDeps = {}): BarkS
   const timeoutMs = deps.timeoutMs ?? 5000;
   const logger = deps.logger ?? ((message: string) => console.warn(message));
 
+  let lastError: string | null = null;
+
   return {
     configured: config.key !== null && config.key !== '',
+    get lastError() {
+      return lastError;
+    },
     async send(notification) {
       if (config.key === null || config.key === '') {
         return false;
       }
+      lastError = null;
       const { url, init } = barkRequest(config.server, config.key, notification);
       try {
         const response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
         if (!response.ok) {
-          logger(`Bark 推送失败：HTTP ${String(response.status)}`);
+          lastError = `Bark 返回 HTTP ${String(response.status)}`;
+          logger(`Bark 推送失败：${String(response.status)}`);
           return false;
         }
-        const payload = (await response.json().catch(() => null)) as { code?: number } | null;
+        const payload = (await response.json().catch(() => null)) as { code?: number; message?: string } | null;
         if (payload !== null && typeof payload.code === 'number' && payload.code !== 200) {
+          lastError = `Bark 拒绝：${payload.message ?? `code ${String(payload.code)}`}`;
           logger(`Bark 推送失败：${JSON.stringify(payload)}`);
           return false;
         }
         return true;
       } catch (error) {
-        logger(`Bark 推送失败：${error instanceof Error ? error.message : String(error)}`);
+        const message = error instanceof Error ? error.message : String(error);
+        lastError = `连不上 Bark：${message}`;
+        logger(`Bark 推送失败：${message}`);
         return false;
       }
     },

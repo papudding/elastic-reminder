@@ -11,11 +11,15 @@ import { createFileReminderStore } from '../src/reminders/reminderStore.js';
 import type { BarkSender } from '../src/reminders/bark.js';
 
 const sent: Notification[] = [];
+let lastError: string | null = null;
 const sender: BarkSender = {
   configured: true,
+  get lastError() {
+    return lastError;
+  },
   send: async (notification) => {
     sent.push(notification);
-    return true;
+    return lastError === null;
   },
 };
 
@@ -70,7 +74,17 @@ describe('提醒路由', () => {
 
   it('测试通知真的走 sender', async () => {
     const response = await fetch(`${baseUrl}/api/reminders/test`, { method: 'POST' });
-    expect(await response.json()).toEqual({ ok: true });
+    expect(await response.json()).toEqual({ ok: true, reason: null });
     expect(sent.at(-1)?.body).toContain('测试通知');
+  });
+
+  it('推送失败时把 Bark 的原因回给页面', async () => {
+    lastError = 'Bark 拒绝：device token 不存在';
+    try {
+      const response = await fetch(`${baseUrl}/api/reminders/test`, { method: 'POST' });
+      expect(await response.json()).toEqual({ ok: false, reason: 'Bark 拒绝：device token 不存在' });
+    } finally {
+      lastError = null;
+    }
   });
 });

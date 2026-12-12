@@ -46,7 +46,7 @@ export function remindersRouter(deps: ReminderRoutesDeps): Router {
       return;
     }
     const ok = await deps.sender.send({ title: '弹性任务清单', body: '测试通知：提醒已接通', node: null });
-    res.json({ ok });
+    res.json({ ok, reason: ok ? null : deps.sender.lastError });
   });
 
   return router;

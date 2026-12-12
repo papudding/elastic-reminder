@@ -23,7 +23,7 @@ export interface DrawAdvisor {
 }
 
 /**
- * 按 key 取顾问：页面带来的 key 优先，其次服务端的 DEEPSEEK_API_KEY。
- * key 只在内存里用，不落盘、不写日志。
+ * 取顾问：只用服务端的 DEEPSEEK_API_KEY，页面不能再带 key 过来。
+ * key 只在服务端进程内存与日志之外，不落盘、不写日志。
  */
-export type AdvisorResolver = (apiKey: string | null) => DrawAdvisor | undefined;
+export type AdvisorResolver = () => DrawAdvisor | undefined;
