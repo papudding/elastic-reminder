@@ -110,6 +110,18 @@ function migrateTasksForWeekly(db: DatabaseSync): void {
     // FR-70：负反馈时间，老库补一列即可，没有 CHECK 约束。
     db.exec('ALTER TABLE tasks ADD COLUMN rejected_at TEXT');
   }
+  const busyColumns = (): string[] =>
+    (db.prepare('PRAGMA table_info(busy_blocks)').all() as unknown as { name: string }[]).map((row) => row.name);
+  for (const [column, ddl] of [
+    ['note', "ALTER TABLE busy_blocks ADD COLUMN note TEXT NOT NULL DEFAULT ''"],
+    ['remind_minutes', 'ALTER TABLE busy_blocks ADD COLUMN remind_minutes INTEGER'],
+    ['all_day', 'ALTER TABLE busy_blocks ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0'],
+    ['source', "ALTER TABLE busy_blocks ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"],
+  ] as const) {
+    if (!busyColumns().includes(column)) {
+      db.exec(ddl);
+    }
+  }
   if (!taskColumns(db).includes('url')) {
     // 固定项的参考链接，老库补一列。
     db.exec('ALTER TABLE tasks ADD COLUMN url TEXT');

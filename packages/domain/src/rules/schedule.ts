@@ -52,9 +52,23 @@ export function suggestSlots(
   }
 
   const blocked: BusyBlock[] = [
-    ...busyBlocks,
-    ...occupied.map((slot, index) => ({ id: `occupied-${index}`, start: slot.start, end: slot.end, label: '' })),
+    // 全天日程不占排布时段。
+    ...busyBlocks.filter((block) => !block.allDay),
+    ...occupied.map((slot, index) => ({
+      id: `occupied-${index}`,
+      start: slot.start,
+      end: slot.end,
+      label: '',
+      note: '',
+      remindMinutes: null,
+      allDay: false,
+      source: 'manual' as const,
+    })),
     ...suggestions.map((suggestion, index) => ({
+      note: '',
+      remindMinutes: null,
+      allDay: false,
+      source: 'manual' as const,
       id: `fixed-${index}`,
       start: suggestion.slot.start,
       end: suggestion.slot.end,

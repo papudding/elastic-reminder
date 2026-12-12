@@ -17,6 +17,10 @@ interface BlockRow {
   start_time: string;
   end_time: string;
   label: string;
+  note: string;
+  remind_minutes: number | null;
+  all_day: number;
+  source: string;
 }
 
 export class SqliteDayContextRepository implements DayContextRepository {
@@ -35,13 +39,19 @@ export class SqliteDayContextRepository implements DayContextRepository {
     }
 
     const blocks = this.db
-      .prepare('SELECT id, start_time, end_time, label FROM busy_blocks WHERE date = ? ORDER BY start_time ASC')
+      .prepare(
+        'SELECT id, start_time, end_time, label, note, remind_minutes, all_day, source FROM busy_blocks WHERE date = ? ORDER BY start_time ASC',
+      )
       .all(date) as unknown as BlockRow[];
     const busyBlocks: BusyBlock[] = blocks.map((block) => ({
       id: block.id,
       start: block.start_time,
       end: block.end_time,
       label: block.label,
+      note: block.note,
+      remindMinutes: block.remind_minutes,
+      allDay: block.all_day === 1,
+      source: block.source === 'calendar' ? 'calendar' : 'manual',
     }));
 
     return dayContextSchema.parse({
@@ -72,7 +82,7 @@ export class SqliteDayContextRepository implements DayContextRepository {
     );
     const clearBlocks = this.db.prepare('DELETE FROM busy_blocks WHERE date = ?');
     const insertBlock = this.db.prepare(
-      'INSERT INTO busy_blocks (id, date, start_time, end_time, label) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO busy_blocks (id, date, start_time, end_time, label, note, remind_minutes, all_day, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
 
     this.db.exec('BEGIN');
@@ -80,7 +90,17 @@ export class SqliteDayContextRepository implements DayContextRepository {
       upsert.run(context.date, context.dayType, context.cycleOverride);
       clearBlocks.run(context.date);
       for (const block of context.busyBlocks) {
-        insertBlock.run(block.id, context.date, block.start, block.end, block.label);
+        insertBlock.run(
+          block.id,
+          context.date,
+          block.start,
+          block.end,
+          block.label,
+          block.note,
+          block.remindMinutes,
+          block.allDay ? 1 : 0,
+          block.source,
+        );
       }
       this.db.exec('COMMIT');
     } catch (error) {

@@ -10,10 +10,19 @@ export const busyBlockSchema = z.object({
   start: hhmmSchema,
   end: hhmmSchema,
   label: z.string().default(''),
+  note: z.string().default(''),
+  /** 开始前几分钟推一条提醒；null 表示不提醒。 */
+  remindMinutes: z.number().int().min(0).max(120).nullable().default(null),
+  /** 全天日程：只在列表里出现，不占排布时段。 */
+  allDay: z.boolean().default(false),
+  /** calendar = 日历同步进来的，--clean 只清这类。 */
+  source: z.enum(['manual', 'calendar']).default('manual'),
 });
 export type BusyBlock = z.infer<typeof busyBlockSchema>;
 
 export const createBusyBlockInputSchema = busyBlockSchema.omit({ id: true });
+export const updateBusyBlockInputSchema = createBusyBlockInputSchema.partial();
+export type UpdateBusyBlockInput = z.input<typeof updateBusyBlockInputSchema>;
 export type CreateBusyBlockInput = z.input<typeof createBusyBlockInputSchema>;
 
 export const dayContextSchema = z.object({

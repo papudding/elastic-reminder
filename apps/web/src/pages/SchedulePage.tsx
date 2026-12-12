@@ -1,0 +1,274 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { BusyBlock, DayContext } from '@elastic-reminder/domain';
+import { toUserMessage } from '@elastic-reminder/domain';
+import { useContainer } from '../app/ContainerContext';
+import { useRefresh } from '../app/RefreshContext';
+import { useRefreshOnChat } from '../app/useRefreshOnChat';
+import { localDate } from '../app/format';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+
+const UPCOMING_DAYS = 7;
+
+const REMIND_OPTIONS = [
+  { value: '', label: '不提醒' },
+  { value: '0', label: '到点提醒' },
+  { value: '5', label: '提前 5 分钟' },
+  { value: '10', label: '提前 10 分钟' },
+  { value: '30', label: '提前 30 分钟' },
+];
+
+function shiftDate(date: string, days: number): string {
+  const parts = date.split('-').map(Number);
+  const next = new Date(Date.UTC(parts[0] ?? 1970, (parts[1] ?? 1) - 1, (parts[2] ?? 1) + days));
+  return next.toISOString().slice(0, 10);
+}
+
+function dayLabel(date: string): string {
+  const weekday = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][
+    new Date(`${date}T00:00:00Z`).getUTCDay()
+  ];
+  return `${date.slice(5)} ${weekday}`;
+}
+
+interface Draft {
+  label: string;
+  note: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  remind: string;
+}
+
+const EMPTY_DRAFT: Draft = { label: '', note: '', start: '09:00', end: '10:00', allDay: false, remind: '10' };
+
+/** 需求 P3：按日期维护忙碌时段（日程），带备注、全天、提醒提前量。 */
+export function SchedulePage() {
+  const container = useContainer();
+  const { version, bump } = useRefresh();
+  const [date, setDate] = useState(() => localDate());
+  const [contexts, setContexts] = useState<DayContext[]>([]);
+  const [blocks, setBlocks] = useState<BusyBlock[]>([]);
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<BusyBlock | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const today = localDate();
+    const range = await container.dayContext.listRange(today, shiftDate(today, UPCOMING_DAYS - 1));
+    setContexts(range);
+    const current = await container.dayContext.getContext(date);
+    setBlocks(current.busyBlocks);
+  }, [container, date]);
+
+  useRefreshOnChat(() => { void load(); });
+
+  useEffect(() => {
+    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
+  }, [load, version]);
+
+  async function run(action: () => Promise<unknown>): Promise<void> {
+    try {
+      await action();
+      setError(null);
+      await load();
+      bump();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    }
+  }
+
+  const remindValue = draft.remind === '' ? null : Number(draft.remind);
+
+  function beginEdit(block: BusyBlock): void {
+    setEditingId(block.id);
+    setDraft({
+      label: block.label,
+      note: block.note,
+      start: block.start,
+      end: block.end,
+      allDay: block.allDay,
+      remind: block.remindMinutes === null ? '' : String(block.remindMinutes),
+    });
+  }
+
+  function resetDraft(): void {
+    setEditingId(null);
+    setDraft(EMPTY_DRAFT);
+  }
+
+  return (
+    <section className="page">
+      <h2 className="page-title">日程</h2>
+      <p className="page-description">会议、外出这类占时间的安排。这里维护，抽取和排布都会避开。</p>
+
+      <div className="row">
+        <input
+          type="date"
+          className="input input-date"
+          value={date}
+          aria-label="选择日期"
+          onChange={(event) => setDate(event.target.value === '' ? localDate() : event.target.value)}
+        />
+        <button type="button" className="btn" onClick={() => setDate(localDate())}>
+          今天
+        </button>
+      </div>
+
+      {error !== null && <p className="notice notice-error">{error}</p>}
+
+      <div className="card">
+        <div className="card-head">
+          <span className="badge">{editingId === null ? '加一段' : '编辑中'}</span>
+          <span className="muted">{dayLabel(date)}</span>
+        </div>
+        <input
+          className="input"
+          value={draft.label}
+          placeholder="标题，比如 开发供应链技术小组月会"
+          aria-label="日程标题"
+          onChange={(event) => setDraft({ ...draft, label: event.target.value })}
+        />
+        <div className="schedule-form">
+          <label className="schedule-check">
+            <input
+              type="checkbox"
+              checked={draft.allDay}
+              onChange={(event) => setDraft({ ...draft, allDay: event.target.checked })}
+            />
+            <span className="muted">全天</span>
+          </label>
+          {!draft.allDay && (
+            <>
+              <input
+                type="time"
+                className="input input-time"
+                value={draft.start}
+                aria-label="开始时间"
+                onChange={(event) => setDraft({ ...draft, start: event.target.value })}
+              />
+              <span className="muted">到</span>
+              <input
+                type="time"
+                className="input input-time"
+                value={draft.end}
+                aria-label="结束时间"
+                onChange={(event) => setDraft({ ...draft, end: event.target.value })}
+              />
+            </>
+          )}
+          <select
+            className="input input-remind"
+            value={draft.remind}
+            aria-label="提醒"
+            onChange={(event) => setDraft({ ...draft, remind: event.target.value })}
+          >
+            {REMIND_OPTIONS.map((option) => (
+              <option key={option.label} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <input
+          className="input"
+          value={draft.note}
+          placeholder="备注（可选）：地址、参会人、要带的东西"
+          aria-label="日程备注"
+          onChange={(event) => setDraft({ ...draft, note: event.target.value })}
+        />
+        <div className="card-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={draft.label.trim() === ''}
+            onClick={() =>
+              void run(async () => {
+                const payload = {
+                  label: draft.label.trim(),
+                  note: draft.note.trim(),
+                  start: draft.allDay ? '00:00' : draft.start,
+                  end: draft.allDay ? '23:59' : draft.end,
+                  allDay: draft.allDay,
+                  remindMinutes: remindValue,
+                };
+                if (editingId === null) {
+                  await container.dayContext.addBusyBlock(date, payload);
+                } else {
+                  await container.dayContext.updateBusyBlock(date, editingId, payload);
+                }
+                resetDraft();
+              })
+            }
+          >
+            {editingId === null ? '加进去' : '保存'}
+          </button>
+          {editingId !== null && (
+            <button type="button" className="btn" onClick={resetDraft}>
+              取消
+            </button>
+          )}
+        </div>
+      </div>
+
+      {blocks.length === 0 && <div className="empty-state">这天还没有安排</div>}
+      {blocks.map((block) => (
+        <article key={block.id} className="card">
+          <div className="card-head">
+            <span className="badge">{block.allDay ? '全天' : `${block.start}–${block.end}`}</span>
+            {block.source === 'calendar' && <span className="badge">日历</span>}
+            {block.remindMinutes !== null && (
+              <span className="muted">{block.remindMinutes === 0 ? '到点提醒' : `提前 ${block.remindMinutes} 分钟提醒`}</span>
+            )}
+          </div>
+          <h3 className="card-title">{block.label === '' ? '（未命名）' : block.label}</h3>
+          {block.note !== '' && <p className="muted">{block.note}</p>}
+          <div className="card-actions">
+            <button type="button" className="btn" onClick={() => beginEdit(block)}>
+              编辑
+            </button>
+            <button type="button" className="btn btn-danger" onClick={() => setPendingDelete(block)}>
+              删除
+            </button>
+          </div>
+        </article>
+      ))}
+
+      <h3 className="section-title">接下来 {UPCOMING_DAYS} 天</h3>
+      {contexts.filter((item) => item.busyBlocks.length > 0).length === 0 && (
+        <p className="muted">这几天都没有安排。</p>
+      )}
+      {contexts
+        .filter((item) => item.busyBlocks.length > 0)
+        .map((item) => (
+          <button
+            key={item.date}
+            type="button"
+            className="upcoming-row"
+            onClick={() => setDate(item.date)}
+          >
+            <span>{dayLabel(item.date)}</span>
+            <span className="muted">
+              {item.busyBlocks.map((block) => block.label || (block.allDay ? '全天' : block.start)).join('、')}
+            </span>
+            <span className="muted">{item.busyBlocks.length} 段</span>
+          </button>
+        ))}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="删除这段日程"
+        message={`删除「${pendingDelete?.label ?? ''}」？`}
+        confirmLabel="删除"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          const target = pendingDelete;
+          setPendingDelete(null);
+          if (target !== null) {
+            void run(() => container.dayContext.removeBusyBlock(date, target.id));
+          }
+        }}
+      />
+    </section>
+  );
+}

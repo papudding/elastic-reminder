@@ -70,7 +70,11 @@ CREATE TABLE IF NOT EXISTS busy_blocks (
   date TEXT NOT NULL REFERENCES day_contexts(date) ON DELETE CASCADE,
   start_time TEXT NOT NULL,
   end_time TEXT NOT NULL,
-  label TEXT NOT NULL DEFAULT ''
+  label TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  remind_minutes INTEGER,
+  all_day INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'manual'
 );
 CREATE INDEX IF NOT EXISTS idx_busy_blocks_date ON busy_blocks(date);
 

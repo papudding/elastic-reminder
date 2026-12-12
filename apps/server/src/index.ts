@@ -8,6 +8,7 @@ import { createFileReminderStore } from './reminders/reminderStore.js';
 import { createFileReviewRunStore } from './review/reviewRunStore.js';
 import { createNodeScheduler } from './review/nodeScheduler.js';
 import { createAckScheduler } from './ack/scheduler.js';
+import { createBusyScheduler } from './reminders/busyScheduler.js';
 import { resolveAckSecret } from './ack/secret.js';
 
 assertSafeExposure(config.host, config.token, config.allowPublic);
@@ -36,6 +37,13 @@ const ackScheduler = createAckScheduler({
   publicUrl: config.publicUrl,
 });
 
+// 日程提醒：忙碌时段按自身提前量推一条，不确认、不重试。
+const busyScheduler = createBusyScheduler({
+  dayContexts: container.repositories.dayContexts,
+  sender: bark,
+  clock: { now: () => new Date() },
+});
+
 const app = createApp(container, {
   token: config.token,
   externalToken: config.externalToken,
@@ -50,4 +58,5 @@ app.listen(config.port, config.host, () => {
   console.log(bark.configured ? 'Bark 提醒：已接通' : 'Bark 提醒：未配置（BARK_KEY），只记日志');
   nodeScheduler.start();
   ackScheduler.start();
+  busyScheduler.start();
 });

@@ -1,11 +1,13 @@
 import { ConflictError, NotFoundError } from '../errors.js';
 import {
+  busyBlockSchema,
   createBusyBlockInputSchema,
   dayContextSchema,
   type CreateBusyBlockInput,
   type Cycle,
   type DayContext,
   type DayType,
+  type UpdateBusyBlockInput,
 } from '../model/index.js';
 import { defaultDayContext, toMinutes } from '../rules/index.js';
 import type { DayContextRepository, IdGenerator } from '../ports/index.js';
@@ -16,6 +18,31 @@ export interface DayContextServiceDeps {
 }
 
 export class DayContextService {
+  /** 日程页用：一次拿一段日期的上下文。 */
+  async listRange(from: string, to: string): Promise<DayContext[]> {
+    const contexts = await this.deps.dayContexts.listRange(from, to);
+    return contexts;
+  }
+
+  /** 改一段忙碌时段；只覆盖传进来的字段。 */
+  async updateBusyBlock(date: string, blockId: string, patch: UpdateBusyBlockInput): Promise<DayContext> {
+    const context = await this.getContext(date);
+    const current = context.busyBlocks.find((block) => block.id === blockId);
+    if (current === undefined) {
+      throw new NotFoundError(`忙碌时段 ${blockId}`);
+    }
+    const merged = busyBlockSchema.parse({ ...current, ...patch });
+    if (!merged.allDay && toMinutes(merged.start) >= toMinutes(merged.end)) {
+      throw new ConflictError('忙碌时段的结束时间必须晚于开始时间');
+    }
+    const next = dayContextSchema.parse({
+      ...context,
+      busyBlocks: context.busyBlocks.map((block) => (block.id === blockId ? merged : block)),
+    });
+    await this.deps.dayContexts.save(next);
+    return next;
+  }
+
   private readonly deps: DayContextServiceDeps;
 
   constructor(deps: DayContextServiceDeps) {

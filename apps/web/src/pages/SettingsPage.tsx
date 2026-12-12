@@ -12,6 +12,7 @@ import {
   type ReminderStatus,
 } from '../app/reminders';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { navigateTo } from '../app/nav';
 
 const REVIEW_NODE_OPTIONS = [
   { value: '09:00', label: '09:00 早间抽取' },
@@ -332,6 +333,14 @@ export function SettingsPage() {
       {pingResult !== null && (
         <p className={pingResult === 'AI 服务可用' ? 'notice' : 'notice notice-error'}>{pingResult}</p>
       )}
+
+      <h3 className="section-title">运维</h3>
+      <p className="muted">看运行状态、改 .env、拉日志、重启容器——不用再登服务器。</p>
+      <div className="card-actions">
+        <button type="button" className="btn" onClick={() => navigateTo('admin')}>
+          打开运维面板
+        </button>
+      </div>
 
       <h3 className="section-title">数据导出</h3>
       <p className="muted">把全部任务（含子任务与进度）和每日计划导出成 JSON 文件，数据不锁在本机。</p>

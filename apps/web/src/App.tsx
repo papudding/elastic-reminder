@@ -1,9 +1,11 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
+import { registerNavigate } from './app/nav';
 import { ContainerProvider } from './app/ContainerContext';
 import { RefreshProvider } from './app/RefreshContext';
 import { AppShell, type TabKey } from './components/AppShell';
 import { AdminPage } from './pages/AdminPage';
 import { PoolPage } from './pages/PoolPage';
+import { SchedulePage } from './pages/SchedulePage';
 import { RoutinesPage } from './pages/RoutinesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StatsPage } from './pages/StatsPage';
@@ -12,6 +14,7 @@ import { TodayPage } from './pages/TodayPage';
 const PAGES: Record<TabKey, () => ReactElement> = {
   today: TodayPage,
   pool: PoolPage,
+  schedule: SchedulePage,
   routines: RoutinesPage,
   stats: StatsPage,
   settings: SettingsPage,
@@ -31,6 +34,11 @@ export function App() {
     // 页面保活后不会自己重读；广播一次，让目标页面在后台补数据（不挡渲染）。
     window.dispatchEvent(new CustomEvent('app:tab-shown', { detail: next }));
   };
+
+  useEffect(() => {
+    registerNavigate((next) => select(next as TabKey));
+    return () => registerNavigate(null);
+  });
 
   return (
     <ContainerProvider>

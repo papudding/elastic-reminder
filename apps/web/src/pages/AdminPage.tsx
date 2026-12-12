@@ -1,3 +1,4 @@
+import { navigateTo } from '../app/nav';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminUnauthorized, createAdminClient, ADMIN_KEYS, type AdminLogs, type AdminOverview } from '../data/adminClient';
 
@@ -103,7 +104,10 @@ export function AdminPage() {
   if (error === '需要面板口令') {
     return (
       <section className="page">
-        <h2 className="page-title">运维</h2>
+        <button type="button" className="btn btn-link" onClick={() => navigateTo('settings')}>
+        ← 返回设置
+      </button>
+      <h2 className="page-title">运维</h2>
         <p className="muted">这台服务器设了面板口令（ELASTIC_REMINDER_ADMIN_TOKEN），填一次会记在这个浏览器里。</p>
         <label className="field">
           <span className="field-label">面板口令</span>

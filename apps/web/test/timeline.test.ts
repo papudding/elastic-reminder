@@ -12,7 +12,7 @@ function entry(id: string, start: string | null, end: string | null, tone: 'rout
 }
 
 function busy(id: string, start: string, end: string): BusyBlock {
-  return { id, start, end, label: '会议' };
+  return { id, start, end, label: '会议', note: '', remindMinutes: null, allDay: false, source: 'manual' };
 }
 
 describe('buildTimeline', () => {

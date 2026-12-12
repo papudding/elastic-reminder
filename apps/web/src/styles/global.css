@@ -1664,3 +1664,40 @@ select.input {
   padding: 4px 10px;
   font-size: 13px;
 }
+
+.schedule-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.schedule-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.input-remind {
+  width: auto;
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.upcoming-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 2px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
