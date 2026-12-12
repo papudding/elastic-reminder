@@ -29,6 +29,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
   const [draftWeight, setDraftWeight] = useState<TaskWeight>(task.weight);
   const [draftTags, setDraftTags] = useState<string[]>(task.tags);
   const [draftEstimate, setDraftEstimate] = useState(task.estimatedMinutes?.toString() ?? '');
+  const [draftDueDate, setDraftDueDate] = useState(task.dueDate ?? '');
+  const [draftDueTime, setDraftDueTime] = useState(task.dueTime ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,6 +49,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
     setDraftWeight(task.weight);
     setDraftTags(task.tags);
     setDraftEstimate(task.estimatedMinutes?.toString() ?? '');
+    setDraftDueDate(task.dueDate ?? '');
+    setDraftDueTime(task.dueTime ?? '');
     setEditing(true);
   }
 
@@ -122,6 +126,26 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
               <option value="heavy">硬骨头</option>
             </select>
           </div>
+          <label className="field">
+            <span>约期（可不填：那天才进清单）</span>
+            <div className="row">
+              <input
+                className="input"
+                type="date"
+                aria-label="约期日期"
+                value={draftDueDate}
+                onChange={(event) => setDraftDueDate(event.target.value)}
+              />
+              <input
+                className="input input-time"
+                type="time"
+                aria-label="约期时间"
+                value={draftDueTime}
+                disabled={draftDueDate === ''}
+                onChange={(event) => setDraftDueTime(event.target.value)}
+              />
+            </div>
+          </label>
           <label className="field">
             <span>预估分钟（可不填）</span>
             <input
@@ -227,6 +251,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
                       weight: draftWeight,
                       tags: draftTags,
                       estimatedMinutes: draftEstimate.trim() === '' ? null : Number(draftEstimate),
+                      dueDate: draftDueDate === '' ? null : draftDueDate,
+                      dueTime: draftDueDate !== '' && draftDueTime !== '' ? draftDueTime : null,
                     });
                     setEditing(false);
                   })

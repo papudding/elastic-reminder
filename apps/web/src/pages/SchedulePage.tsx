@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { BusyBlock, DayContext } from '@elastic-reminder/domain';
+import type { BusyBlock, DayContext, Task } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
@@ -65,6 +65,7 @@ export function SchedulePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BusyBlock | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dueTasks, setDueTasks] = useState<Task[]>([]);
 
   const load = useCallback(async () => {
     const today = localDate();
@@ -72,6 +73,10 @@ export function SchedulePage() {
     setContexts(range);
     const current = await container.dayContext.getContext(date);
     setBlocks(current.busyBlocks);
+    // 「接下来 7 天」里也把约期任务带上，一眼看全。
+    const end = shiftDate(today, UPCOMING_DAYS - 1);
+    const pool = await container.taskPool.listPool();
+    setDueTasks(pool.filter((task) => task.dueDate && task.dueDate >= today && task.dueDate <= end));
   }, [container, date]);
 
   useRefreshOnChat(() => { void load(); });
@@ -357,25 +362,34 @@ export function SchedulePage() {
       ))}
 
       <h3 className="section-title">接下来 {UPCOMING_DAYS} 天</h3>
-      {contexts.filter((item) => item.busyBlocks.length > 0).length === 0 && (
-        <p className="muted">这几天都没有安排。</p>
-      )}
+      {contexts.filter(
+        (item) => item.busyBlocks.length > 0 || dueTasks.some((task) => task.dueDate === item.date),
+      ).length === 0 && <p className="muted">这几天都没有安排。</p>}
       {contexts
-        .filter((item) => item.busyBlocks.length > 0)
-        .map((item) => (
-          <button
-            key={item.date}
-            type="button"
-            className="upcoming-row"
-            onClick={() => setDate(item.date)}
-          >
-            <span>{dayLabel(item.date)}</span>
-            <span className="muted">
-              {item.busyBlocks.map((block) => block.label || (block.allDay ? '全天' : block.start)).join('、')}
-            </span>
-            <span className="muted">{item.busyBlocks.length} 段</span>
-          </button>
-        ))}
+        .filter(
+          (item) => item.busyBlocks.length > 0 || dueTasks.some((task) => task.dueDate === item.date),
+        )
+        .map((item) => {
+          const due = dueTasks.filter((task) => task.dueDate === item.date);
+          const labels = [
+            ...item.busyBlocks.map((block) => block.label || (block.allDay ? '全天' : block.start)),
+            ...due.map((task) => `约期·${task.title}${task.dueTime ? ` ${task.dueTime}` : ''}`),
+          ];
+          return (
+            <button
+              key={item.date}
+              type="button"
+              className="upcoming-row"
+              onClick={() => setDate(item.date)}
+            >
+              <span>{dayLabel(item.date)}</span>
+              <span className="muted">{labels.join('、')}</span>
+              <span className="muted">
+                {item.busyBlocks.length} 段{due.length > 0 ? ` · ${due.length} 约期` : ''}
+              </span>
+            </button>
+          );
+        })}
 
       <ConfirmDialog
         open={pendingDelete !== null}
