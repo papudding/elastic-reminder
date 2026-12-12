@@ -127,7 +127,7 @@ export function AdminPage() {
         <div className="admin-stat"><span>版本</span><strong>{overview.version}</strong></div>
         <div className="admin-stat"><span>已运行</span><strong>{formatUptime(overview.uptimeSeconds)}</strong></div>
         <div className="admin-stat"><span>数据库</span><strong>{formatBytes(overview.dbBytes)}</strong></div>
-        <div className="admin-stat"><span>任务 / 计划 / 今日项</span><strong>{overview.counts.tasks} / {overview.counts.plans} / {overview.counts.entries}</strong></div>
+        <div className="admin-stat"><span>任务 / 今日项 / 已完成</span><strong>{overview.counts.tasks} / {overview.counts.entries} / {overview.counts.done}</strong></div>
       </div>
       <p className="muted">
         {overview.container === null
@@ -143,7 +143,7 @@ export function AdminPage() {
           <label key={key} className="field">
             <span className="field-label">
               {LABELS[key] ?? key}
-              <span className="muted">　{item?.hint ?? '未配置'}</span>
+              <span className="muted">　{item?.configured === true ? item.preview : '未配置'}</span>
             </span>
             <input
               className="input"

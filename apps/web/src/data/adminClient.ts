@@ -1,8 +1,9 @@
 export interface AdminEnvItem {
   key: string;
   configured: boolean;
-  value: string;
-  hint: string;
+  /** 非密钥给明文，密钥只给末几位。 */
+  preview: string;
+  secret: boolean;
 }
 
 export interface AdminOverview {
@@ -10,7 +11,7 @@ export interface AdminOverview {
   startedAt: string;
   uptimeSeconds: number;
   dbBytes: number;
-  counts: { tasks: number; plans: number; entries: number };
+  counts: { tasks: number; entries: number; done: number };
   env: AdminEnvItem[];
   container: { name: string; state: string; image: string; startedAt: string } | null;
   docker: boolean;

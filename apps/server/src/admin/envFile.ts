@@ -1,7 +1,13 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 
 /** 面板能改的键：只认这几个，别的行原样保留。 */
-export const ADMIN_ENV_KEYS = ['BARK_KEY', 'BARK_SERVER', 'PUBLIC_URL', 'DEEPSEEK_API_KEY', 'DEEPSEEK_MODEL'] as const;
+export const ADMIN_ENV_KEYS = [
+  'BARK_KEY',
+  'BARK_SERVER',
+  'ELASTIC_REMINDER_PUBLIC_URL',
+  'DEEPSEEK_API_KEY',
+  'ELASTIC_REMINDER_ADMIN_TOKEN',
+] as const;
 export type AdminEnvKey = (typeof ADMIN_ENV_KEYS)[number];
 
 const SECRET_KEYS = new Set<string>(['BARK_KEY', 'DEEPSEEK_API_KEY']);

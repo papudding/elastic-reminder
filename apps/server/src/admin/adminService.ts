@@ -8,7 +8,7 @@ export interface AdminOverview {
   startedAt: string;
   uptimeSeconds: number;
   dbBytes: number;
-  counts: { tasks: number; plans: number; entries: number };
+  counts: { tasks: number; entries: number; done: number };
   env: EnvItem[];
   container: SelfInfo | null;
   docker: boolean;
@@ -66,8 +66,8 @@ export class AdminService {
       dbBytes,
       counts: {
         tasks: this.count('tasks'),
-        plans: this.count('day_plans'),
         entries: this.count('today_entries'),
+        done: this.count('today_entries WHERE completed_at IS NOT NULL'),
       },
       env: envStatus(this.deps.envFile),
       container,

@@ -57,7 +57,8 @@ curl http://127.0.0.1:8790/api/health
 
 - 端口：容器内固定 `8787`，宿主用 `127.0.0.1:8790:8787`（compose 默认），避免和别的服务抢 8787。
 - 数据：命名卷 `elastic-reminder-data` 挂在 `/data`，库在 `/data/elastic-reminder.db`。
-- 环境变量：`TZ`（节点按本地时间触发，默认 `Asia/Shanghai`）、`BARK_KEY` / `BARK_SERVER`、`DEEPSEEK_API_KEY`、`PUBLIC_URL`（到位提醒的确认链接前缀）；放 `.env` 里由 compose 读取。
+- 环境变量：全部放仓库根目录的 `.env`，compose 用 `env_file` 整份传进容器，运维面板改的也是这个文件（`cp .env.example .env`）。常用项：`TZ`（节点按本地时间触发，默认 `Asia/Shanghai`）、`BARK_KEY` / `BARK_SERVER`、`DEEPSEEK_API_KEY`、`ELASTIC_REMINDER_PUBLIC_URL`（到位提醒的确认链接前缀）、`ELASTIC_REMINDER_ADMIN_TOKEN`（面板口令，可选）。
+- 部署时别让 `rsync --delete` 删掉服务器上的 `.env`：同步命令加 `--exclude .env`。
 - 外网入口：默认只开在宿主回环。本机用 Tailscale，靠 `tailscale serve` 转出去：
 
   ```bash
@@ -74,6 +75,17 @@ curl http://127.0.0.1:8790/api/health
 
   构建阶段固定用 `registry.npmmirror.com` 装依赖，不依赖 `registry.npmjs.org`。
 - 备份：`docker run --rm -v elastic-reminder_elastic-reminder-data:/data -v $PWD:/out alpine tar czf /out/backup.tgz -C /data .`；恢复用 `POST /api/import` 导 JSON 更省事。
+
+## 运维面板（`/api/admin` + 「运维」页签）
+
+app 里最后一个页签是运维，手机和桌面都能用，不用再登服务器：
+
+- **运行状态**：版本、运行时长、库大小、任务/今日项/已完成条数、容器状态（读 `/var/run/docker.sock`）。
+- **配置**：直接改 `.env` 里的 4 个键（Bark key、Bark 地址、确认链接前缀、DeepSeek key）和面板口令。只显示是否配过与末几位，不回显明文；填空表示不改。保存后点「重启容器」生效。
+- **日志**：拉最近 200 行容器日志，可勾「每 5 秒刷新」。
+- **重启容器**：先回 202，再调 Engine API 重启自己，约 3 秒恢复。
+
+安全边界：面板能读写 `.env`、能重启容器（等于宿主机 root 权限），所以默认只在 Tailscale / 内网后面用；要在更开放的网络上跑，务必设 `ELASTIC_REMINDER_ADMIN_TOKEN`，请求带 `x-admin-token` 才放行。没挂 docker socket 时面板降级：状态里「容器状态读不到」，重启返回 501。
 
 ## 当前进度
 
