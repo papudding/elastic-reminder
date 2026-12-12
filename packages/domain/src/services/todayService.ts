@@ -35,6 +35,25 @@ export class TodayService {
   }
 
   /** FR-20 / FR-32：固定项置顶，已勾完的条目不再展示（记录留在仓储里供统计）。 */
+  /** 今天已经打过的固定项，给「撤销打卡」用。 */
+  async completedRoutines(date: string): Promise<TodayItem[]> {
+    const plan = await this.deps.dayPlans.get(date);
+    const done = plan.entries.filter((entry) => entry.completedAt !== null && entry.source === 'routine');
+    if (done.length === 0) {
+      return [];
+    }
+    const tasks = await this.deps.tasks.listByIds(done.map((entry) => entry.taskId));
+    const taskById = new Map(tasks.map((task) => [task.id, task]));
+    const items: TodayItem[] = [];
+    for (const entry of done) {
+      const task = taskById.get(entry.taskId);
+      if (task !== undefined) {
+        items.push({ entry, task, parent: null, stepIndex: null });
+      }
+    }
+    return items;
+  }
+
   async getToday(date: string): Promise<TodayItem[]> {
     const plan = await this.deps.dayPlans.get(date);
     const active = plan.entries.filter(

@@ -264,3 +264,20 @@ describe('revertEntry（误点打卡）', () => {
     await expect(harness.today.revertEntry(DATE, entry.entry.id)).rejects.toThrow();
   });
 });
+
+describe('completedRoutines', () => {
+  it('只列今天打过卡的固定项', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '喝水', kind: 'routine', cycle: 'daily' });
+    await harness.routines.materializeForDate(DATE);
+    const entry = (await harness.today.getToday(DATE))[0];
+    if (entry === undefined) {
+      throw new Error('没有拿到今天的条目');
+    }
+    await harness.today.completeEntry(DATE, entry.entry.id);
+    const done = await harness.today.completedRoutines(DATE);
+    expect(done.map((item) => item.task.title)).toEqual(['喝水']);
+    await harness.today.revertEntry(DATE, entry.entry.id);
+    expect(await harness.today.completedRoutines(DATE)).toHaveLength(0);
+  });
+});

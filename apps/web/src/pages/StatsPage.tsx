@@ -20,10 +20,7 @@ export function StatsPage() {
   const { bump } = useRefresh();
 
   const loadCheckedIn = useCallback(async () => {
-    const items = await container.today.getToday(localDate());
-    setCheckedIn(
-      items.filter((item) => item.entry.source === 'routine' && item.entry.completedAt !== null),
-    );
+    setCheckedIn(await container.today.completedRoutines(localDate()));
   }, [container]);
 
   const undo = async (item: TodayItem): Promise<void> => {
