@@ -127,3 +127,11 @@
 | 语音输入的可用性提示 | `apps/web/src/app/voice.ts`（`voiceAvailability` / `voiceHint`）、`SaySheet` | 已实现，4 项单测；http 打开提示换 https，无接口的浏览器提示改打字；语音只在 https 或 localhost 生效（Web Speech 的硬限制） |
 | 固定项到点确认提醒（FR-52 增补） | `apps/server/src/ack/scheduler.ts`（到点推送 / 3 分钟重试 / 5 次放弃）、`ack/store.ts`（`routine_acks` 表）、`ack/token.ts`（HMAC 签名链接）、`routes/ack.ts`（`GET /ack/:date/:entryId` 确认页 + `/api/ack` 状态与确认接口）、清单页「已开始 / 已提醒 n/5 / 本次没开始」 | 已实现，14 项单测（调度 7、路由 7）；Bark 推送带 `url`，点开即确认；确认后不再提醒，5 次没确认记 `abandoned` |
 | 固定项的固定时间 | `task.fixedTime`（`HH:mm`）、`suggestSlots` 的 `fixedStart`、`RoutineService.setFixedTime`、固定项页的时间输入 | 已实现；SQLite 加 `fixed_time` 列（SCHEMA_VERSION 7），排布钉点、当天立即挪位，8 项单测（规则 3、服务 3、迁移 2） |
+
+
+## 增补（2026-12-12，对话式操控）
+
+- `POST /api/chat`：`{ messages }` → `{ reply, actions }`，模型（DeepSeek）在服务端调用受控工具，直接读写 SQLite。
+- 工具在 `apps/server/src/chat/actions.ts`：今日/库列表、加改任务、改进度、完成、放回库、换一条、改时段、跳过固定项、建/降级固定项、抽一条、改今天设定、归档/恢复、周统计。
+- 刻意不做：删除任务、今日完成收工——不可撤销，留在卡片上点。
+- 页面 `apps/web/src/components/ChatSheet.tsx`，入口是顶栏「AI」；改过数据后广播 `elastic:refresh`，各页重新拉一次。

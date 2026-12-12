@@ -3,6 +3,7 @@ import type { Cycle, DayContext, DayType, DrawCandidate, Task, TodayItem } from 
 import { isRoutineActive, toUserMessage } from '@elastic-reminder/domain';
 import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
 import { useContainer } from '../app/ContainerContext';
+import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
 import { pickReplacement } from '../app/quickSwap';
 import type { AckInfo } from '../data/ackClient';
@@ -103,6 +104,8 @@ export function TodayPage() {
 
   // 别的地方写了数据（快速记一条等）会 bump version；只在它变化时补一次读，首次挂载不重复读。
   const versionRef = useRef(version);
+  useRefreshOnChat(() => { void load(); });
+
   useEffect(() => {
     if (versionRef.current === version) {
       return;

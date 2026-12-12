@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { PoolHealth, WeeklyCompletion } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
+import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { useRefresh } from '../app/RefreshContext';
 import { localDate } from '../app/format';
 
@@ -27,6 +28,8 @@ export function StatsPage() {
     setWeeks(weekly);
     setHealth(poolHealth);
   }, [container, range]);
+
+  useRefreshOnChat(() => { void load(); });
 
   useEffect(() => {
     void load().catch((reason: unknown) => setError(toUserMessage(reason)));

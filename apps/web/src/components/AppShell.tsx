@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useReminderSync } from '../app/useReminderSync';
+import { ChatSheet } from './ChatSheet';
 import { QuickAddSheet } from './QuickAddSheet';
 import { SaySheet } from './SaySheet';
 
@@ -22,6 +23,7 @@ interface AppShellProps {
 export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [sayOpen, setSayOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   useReminderSync();
 
   return (
@@ -31,6 +33,9 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
         <div className="header-actions">
           <button type="button" className="header-action" onClick={() => setSayOpen(true)}>
             说一句
+          </button>
+          <button type="button" className="header-action header-action-ai" onClick={() => setChatOpen(true)}>
+            AI
           </button>
         </div>
       </header>
@@ -48,6 +53,12 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
           <span aria-hidden="true">+</span>
         </button>
       )}
+
+      <ChatSheet
+        open={chatOpen}
+        onClose={() => setChatOpen(false)}
+        onChanged={() => window.dispatchEvent(new CustomEvent('elastic:refresh'))}
+      />
 
       <nav className="app-tabs" aria-label="主导航">
         {TABS.map((tab) => (

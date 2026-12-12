@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Task, TaskWeight } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
+import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren, matchesFilter, type PoolFilter } from '../app/tasks';
 import { PoolTaskCard } from '../components/PoolTaskCard';
@@ -127,6 +128,8 @@ export function PoolPage() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   // 按 / 直接跳到搜索框；正在别的输入框里打字时不抢。
+  useRefreshOnChat(() => { void load(); });
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Task, TimeSlot, TodayItem } from '@elastic-reminder/domain';
 import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
 import type { AckInfo } from '../data/ackClient';
@@ -60,12 +60,65 @@ export function TodayCard({
   const [draftEnd, setDraftEnd] = useState(entry.recommendedSlot?.end ?? '10:00');
   const [pull, setPull] = useState(0);
   const dragStart = useRef<number | null>(null);
+  /**
+   * 进度先改本地再写服务端：点 +10 立刻动，连点只发一次写。
+   * 服务端回包后由 props 校正一次。
+   */
+  const [progress, setProgress] = useState(task.progress);
+  const progressRef = useRef(task.progress);
+  const pendingProgress = useRef(false);
+  const flushTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!pendingProgress.current) {
+      progressRef.current = task.progress;
+      setProgress(task.progress);
+    }
+  }, [task.progress]);
+
+  useEffect(() => () => {
+    if (flushTimer.current !== null) {
+      window.clearTimeout(flushTimer.current);
+    }
+  }, []);
+
+  function flushProgress(): void {
+    if (!pendingProgress.current) {
+      return;
+    }
+    pendingProgress.current = false;
+    if (flushTimer.current !== null) {
+      window.clearTimeout(flushTimer.current);
+      flushTimer.current = null;
+    }
+    onProgress(progressRef.current);
+  }
+
+  function bumpProgress(delta: number): void {
+    // 用 ref 累加：同一帧里连点两次也能各算一次，不依赖上一次渲染的 state。
+    const next = Math.min(100, Math.max(0, progressRef.current + delta));
+    if (next === progressRef.current) {
+      return;
+    }
+    progressRef.current = next;
+    setProgress(next);
+    pendingProgress.current = true;
+    if (flushTimer.current !== null) {
+      window.clearTimeout(flushTimer.current);
+    }
+    flushTimer.current = window.setTimeout(() => {
+      pendingProgress.current = false;
+      flushTimer.current = null;
+      onProgress(progressRef.current);
+    }, 260);
+  }
 
   /** 先播完离场动画再真正提交，列表不会突然跳一下。 */
   function finish(): void {
     if (closing) {
       return;
     }
+    flushProgress();
     setClosing(true);
     window.setTimeout(onComplete, 200);
   }
@@ -162,8 +215,8 @@ export function TodayCard({
 
       {!isRoutine && (
         <div className="progress">
-          <div className="progress-bar" style={{ width: `${task.progress}%` }} />
-          <span className="progress-value">{task.progress}%</span>
+          <div className="progress-bar" style={{ width: `${progress}%` }} />
+          <span className="progress-value">{progress}%</span>
         </div>
       )}
 
@@ -243,10 +296,10 @@ export function TodayCard({
           <>
             {subtasks.length === 0 && (
               <>
-                <button type="button" className="btn" onClick={() => onProgress(task.progress - 10)}>
+                <button type="button" className="btn" onClick={() => bumpProgress(-10)}>
                   −10
                 </button>
-                <button type="button" className="btn" onClick={() => onProgress(task.progress + 10)}>
+                <button type="button" className="btn" onClick={() => bumpProgress(10)}>
                   +10
                 </button>
               </>
@@ -254,8 +307,8 @@ export function TodayCard({
             <button
               type="button"
               className="btn btn-primary"
-              disabled={task.progress < 100 || closing}
-              title={task.progress < 100 ? '进度做满后才能完成' : undefined}
+              disabled={progress < 100 || closing}
+              title={progress < 100 ? '进度做满后才能完成' : undefined}
               onClick={finish}
             >
               完成

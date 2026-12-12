@@ -31,6 +31,7 @@ import {
 import { migrateLegacyData } from './migrateLegacy';
 import { HttpAdvisor } from './httpAdvisor';
 import { createAckClient, type AckClient } from './ackClient';
+import { createChatClient, type ChatClient } from './chatClient';
 import { createSilentNotifier } from './notifier';
 
 const systemClock: Clock = { now: () => new Date() };
@@ -137,6 +138,8 @@ export interface AppContainer {
   naturalLanguage: NaturalLanguageService;
   /** 固定项到点提醒的确认账本（服务端）。 */
   ack: AckClient;
+  /** AI 对话：动作在服务端执行，页面只负责收发。 */
+  chat: ChatClient;
 }
 
 /**
@@ -211,5 +214,6 @@ export async function createContainer(options: ContainerOptions = {}): Promise<A
     schedule: serialize(schedule, READ_METHODS.schedule!),
     naturalLanguage: serialize(naturalLanguage, READ_METHODS.naturalLanguage!),
     ack: createAckClient(),
+    chat: createChatClient(),
   };
 }

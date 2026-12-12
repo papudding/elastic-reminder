@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Cycle, Task } from '@elastic-reminder/domain';
 import { toUserMessage, weekdayOf } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
+import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { daysBefore, localDate } from '../app/format';
 import { useRefresh } from '../app/RefreshContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -57,6 +58,8 @@ export function RoutinesPage() {
     setSkips(Object.fromEntries(counts.map((item) => [item.taskId, item.count])));
     setThreshold(settings.skipSuggestThreshold);
   }, [container]);
+
+  useRefreshOnChat(() => { void load(); });
 
   useEffect(() => {
     void load().catch((reason: unknown) => setError(toUserMessage(reason)));

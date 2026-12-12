@@ -1104,6 +1104,97 @@ select.input {
   font-size: 12px;
 }
 
+/* ---------- AI 对话 ---------- */
+
+.header-action-ai {
+  font-variant: small-caps;
+  letter-spacing: 0.12em;
+}
+
+.chat-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: min(80vh, 660px);
+}
+
+.chat-hint {
+  margin: 2px 0 10px;
+  font-size: 12.5px;
+}
+
+.chat-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 150px;
+  max-height: 46vh;
+  padding: 4px 2px;
+  overflow-y: auto;
+}
+
+.chat-empty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bubble {
+  align-self: flex-start;
+  max-width: 90%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.bubble-user {
+  align-self: flex-end;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.bubble-failed {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  color: var(--danger);
+}
+
+.bubble-thinking p {
+  color: var(--muted);
+}
+
+.chat-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--line-strong);
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.chat-compose {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chat-compose .input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---------- 底部导航 ---------- */
 
 .app-tabs {

@@ -27,6 +27,8 @@ import { openDatabase } from './db/database.js';
 import { createSqliteAckStore, type AckStore } from './ack/store.js';
 import { config } from './config.js';
 import { DeepSeekAdvisor } from './ai/deepSeekAdvisor.js';
+import { createChatActions } from './chat/actions.js';
+import { ChatService } from './chat/chatService.js';
 import type { AdvisorResolver } from './advisor.js';
 import { AppleScriptReminderService } from './reminders/appleScriptReminders.js';
 import {
@@ -55,6 +57,8 @@ export interface ServerContainer {
   resolveAdvisor: AdvisorResolver;
   /** 未配置 DEEPSEEK_API_KEY 时为 undefined，抽取一律走规则。 */
   advisor: DeepSeekAdvisor | undefined;
+  /** 对话式操控；同样依赖 DEEPSEEK_API_KEY。 */
+  chat: ChatService | undefined;
   repositories: {
     tasks: TaskRepository;
     dayPlans: DayPlanRepository;
@@ -146,12 +150,13 @@ export function createContainer(
 
   const reminders = options.reminders ?? new AppleScriptReminderService({ enabled: config.systemReminders });
 
-  return {
+  const container: ServerContainer = {
     db,
     acks,
     reminders,
     resolveAdvisor,
     advisor,
+    chat: undefined,
     repositories,
     services: {
       taskPool,
@@ -191,4 +196,18 @@ export function createContainer(
       }),
     },
   };
+
+  // 工具要能读回自己所在的服务，所以等容器拼好再挂。
+  if (config.deepseek.apiKey !== null) {
+    container.chat = new ChatService({
+      actions: createChatActions(container),
+      model: {
+        apiKey: config.deepseek.apiKey,
+        model: config.deepseek.model,
+        baseURL: config.deepseek.baseURL,
+      },
+    });
+  }
+
+  return container;
 }
