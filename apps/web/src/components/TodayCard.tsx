@@ -198,6 +198,8 @@ export function TodayCard({
 
       <h3 className="card-title">{task.title}</h3>
 
+      {task.note !== '' && <p className="card-note">{task.note}</p>}
+
       {entry.aiReason !== '' && <p className="muted">AI：{entry.aiReason}</p>}
 
       {isRoutine && ack !== null && (
@@ -284,6 +286,11 @@ export function TodayCard({
       )}
 
       <div className="card-actions">
+        {task.url !== null && task.url !== undefined && task.url !== '' && (
+          <a className="btn" href={task.url} target="_blank" rel="noreferrer noopener">
+            打开链接
+          </a>
+        )}
         <button type="button" className="btn" onClick={openAdjust}>
           调整时段
         </button>

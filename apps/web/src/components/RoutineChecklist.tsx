@@ -39,6 +39,7 @@ export function RoutineChecklist({ items, acks, onCheck, onSkip, onConfirmStart 
             <div className="routine-main">
               <span className="routine-title">{item.task.title}</span>
               <span className="routine-meta">{meta}</span>
+              {item.task.note !== '' && <span className="routine-note">{item.task.note}</span>}
             </div>
             <div className="routine-actions">
               {showConfirm && (
@@ -52,6 +53,12 @@ export function RoutineChecklist({ items, acks, onCheck, onSkip, onConfirmStart 
               <button className="btn btn-sm" onClick={() => onSkip(item)} title="今天不再显示">
                 隐藏
               </button>
+              {item.task.url !== null && item.task.url !== undefined && item.task.url !== '' && (
+                <a className="btn btn-sm" href={item.task.url} target="_blank" rel="noreferrer noopener">
+                  打开
+                </a>
+              )}
+
             </div>
           </div>
         );
