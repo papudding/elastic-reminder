@@ -19,6 +19,7 @@ interface BlockRow {
   label: string;
   note: string;
   remind_minutes: number | null;
+  remind_paused: number;
   all_day: number;
   source: string;
 }
@@ -40,7 +41,7 @@ export class SqliteDayContextRepository implements DayContextRepository {
 
     const blocks = this.db
       .prepare(
-        'SELECT id, start_time, end_time, label, note, remind_minutes, all_day, source FROM busy_blocks WHERE date = ? ORDER BY start_time ASC',
+        'SELECT id, start_time, end_time, label, note, remind_minutes, remind_paused, all_day, source FROM busy_blocks WHERE date = ? ORDER BY start_time ASC',
       )
       .all(date) as unknown as BlockRow[];
     const busyBlocks: BusyBlock[] = blocks.map((block) => ({
@@ -50,6 +51,7 @@ export class SqliteDayContextRepository implements DayContextRepository {
       label: block.label,
       note: block.note,
       remindMinutes: block.remind_minutes,
+      remindPaused: block.remind_paused === 1,
       allDay: block.all_day === 1,
       source: block.source === 'calendar' ? 'calendar' : 'manual',
     }));
@@ -82,7 +84,7 @@ export class SqliteDayContextRepository implements DayContextRepository {
     );
     const clearBlocks = this.db.prepare('DELETE FROM busy_blocks WHERE date = ?');
     const insertBlock = this.db.prepare(
-      'INSERT INTO busy_blocks (id, date, start_time, end_time, label, note, remind_minutes, all_day, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO busy_blocks (id, date, start_time, end_time, label, note, remind_minutes, remind_paused, all_day, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
 
     this.db.exec('BEGIN');
@@ -98,6 +100,7 @@ export class SqliteDayContextRepository implements DayContextRepository {
           block.label,
           block.note,
           block.remindMinutes,
+          block.remindPaused ? 1 : 0,
           block.allDay ? 1 : 0,
           block.source,
         );

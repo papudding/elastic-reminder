@@ -22,7 +22,19 @@ export function DayTimeline({ entries, busy, now, onSelect }: DayTimelineProps) 
         ))}
 
         {layout.blocks.map((block) =>
-          block.kind === 'busy' ? (
+          block.point === true ? (
+            <button
+              key={block.id}
+              type="button"
+              className="timeline-point"
+              style={{ top: block.top }}
+              onClick={() => onSelect(block.id)}
+            >
+              <span className="timeline-point-dot" aria-hidden="true" />
+              <span className="timeline-point-title">{block.title}</span>
+              <span className="timeline-point-time muted">{block.start}</span>
+            </button>
+          ) : block.kind === 'busy' ? (
             <div
               key={block.id}
               className="timeline-busy"

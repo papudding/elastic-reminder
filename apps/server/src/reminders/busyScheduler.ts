@@ -32,7 +32,7 @@ export function createBusyScheduler(deps: BusySchedulerDeps): BusyScheduler {
 
   function dueBlocks(blocks: BusyBlock[], nowSeconds: number, lateLimit: number): BusyBlock[] {
     return blocks.filter((block) => {
-      if (block.allDay || block.remindMinutes === null) {
+      if (block.allDay || block.remindPaused || block.remindMinutes === null) {
         return false;
       }
       const fireAt = toMinutes(block.start) * 60 - block.remindMinutes * 60;

@@ -253,6 +253,7 @@ export function TodayPage() {
   const otherItems = items.filter((item) => item.entry.source !== 'routine');
 
   const timelineEntries: TimelineEntry[] = items.map((item) => ({
+    point: item.entry.source === 'routine',
     id: item.entry.id,
     title: item.task.title,
     slot: item.entry.recommendedSlot,

@@ -234,6 +234,7 @@ export function SchedulePage() {
           <div className="card-head">
             <span className="badge">{block.allDay ? '全天' : `${block.start}–${block.end}`}</span>
             {block.source === 'calendar' && <span className="badge">日历</span>}
+            {block.remindPaused && <span className="badge">提醒已暂停</span>}
             {block.remindMinutes !== null && (
               <span className="muted">{block.remindMinutes === 0 ? '到点提醒' : `提前 ${block.remindMinutes} 分钟提醒`}</span>
             )}
@@ -241,6 +242,21 @@ export function SchedulePage() {
           <h3 className="card-title">{block.label === '' ? '（未命名）' : block.label}</h3>
           {block.note !== '' && <p className="muted">{block.note}</p>}
           <div className="card-actions">
+            {block.remindMinutes !== null && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() =>
+                  void run(() =>
+                    container.dayContext.updateBusyBlock(date, block.id, {
+                      remindPaused: !block.remindPaused,
+                    }),
+                  )
+                }
+              >
+                {block.remindPaused ? '恢复提醒' : '暂停提醒'}
+              </button>
+            )}
             <button type="button" className="btn" onClick={() => beginEdit(block)}>
               编辑
             </button>

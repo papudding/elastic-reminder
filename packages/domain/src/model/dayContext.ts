@@ -15,6 +15,8 @@ export const busyBlockSchema = z.object({
   remindMinutes: z.number().int().min(0).max(120).nullable().default(null),
   /** 全天日程：只在列表里出现，不占排布时段。 */
   allDay: z.boolean().default(false),
+  /** 暂停这条日程的提醒（日程本身照旧占用时间）。 */
+  remindPaused: z.boolean().default(false),
   /** calendar = 日历同步进来的，--clean 只清这类。 */
   source: z.enum(['manual', 'calendar']).default('manual'),
 });

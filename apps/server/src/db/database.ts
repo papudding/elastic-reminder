@@ -115,6 +115,7 @@ function migrateTasksForWeekly(db: DatabaseSync): void {
   for (const [column, ddl] of [
     ['note', "ALTER TABLE busy_blocks ADD COLUMN note TEXT NOT NULL DEFAULT ''"],
     ['remind_minutes', 'ALTER TABLE busy_blocks ADD COLUMN remind_minutes INTEGER'],
+    ['remind_paused', 'ALTER TABLE busy_blocks ADD COLUMN remind_paused INTEGER NOT NULL DEFAULT 0'],
     ['all_day', 'ALTER TABLE busy_blocks ADD COLUMN all_day INTEGER NOT NULL DEFAULT 0'],
     ['source', "ALTER TABLE busy_blocks ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"],
   ] as const) {

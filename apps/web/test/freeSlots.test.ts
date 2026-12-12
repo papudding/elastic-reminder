@@ -3,7 +3,7 @@ import { slotChoices, unselectedToBusyBlocks, SLOT_BLOCKS } from '../src/app/fre
 import type { BusyBlock } from '@elastic-reminder/domain';
 
 function busy(start: string, end: string): BusyBlock {
-  return { id: `b-${start}`, start, end, label: '会议', note: '', remindMinutes: null, allDay: false, source: 'manual' };
+  return { id: `b-${start}`, start, end, label: '会议', note: '', remindMinutes: null, remindPaused: false, allDay: false, source: 'manual' };
 }
 
 describe('slotChoices', () => {

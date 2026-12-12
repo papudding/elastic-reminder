@@ -174,11 +174,14 @@ export function TodayCard({
       >
         <span className="badge">{SOURCE_LABEL[entry.source]}</span>
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
-        {entry.recommendedSlot !== null && (
-          <span className="muted">
-            建议 {entry.recommendedSlot.start}–{entry.recommendedSlot.end}
-          </span>
-        )}
+        {entry.recommendedSlot !== null &&
+          (entry.source === 'routine' ? (
+            <span className="muted">{entry.recommendedSlot.start}</span>
+          ) : (
+            <span className="muted">
+              建议 {entry.recommendedSlot.start}–{entry.recommendedSlot.end}
+            </span>
+          ))}
         {entry.recommendedSlot === null && entry.slotIgnored && <span className="muted">不排时段</span>}
         {entry.recommendedSlot === null && entry.source === 'routine' && <span className="muted">今天之内</span>}
         {parent !== null && (

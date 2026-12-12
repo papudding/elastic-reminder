@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS busy_blocks (
   label TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT '',
   remind_minutes INTEGER,
+  remind_paused INTEGER NOT NULL DEFAULT 0,
   all_day INTEGER NOT NULL DEFAULT 0,
   source TEXT NOT NULL DEFAULT 'manual'
 );

@@ -13,6 +13,7 @@ function block(overrides: Partial<BusyBlock>): BusyBlock {
     label: '开发供应链技术小组月会',
     note: '西 3-2',
     remindMinutes: 10,
+    remindPaused: false,
     allDay: false,
     source: 'calendar',
     ...overrides,
@@ -55,6 +56,13 @@ describe('忙碌时段提醒', () => {
     at('2026-12-14T09:50:40+08:00');
     expect(await scheduler.tick()).toBe(0);
     expect(sent).toHaveLength(1);
+  });
+
+  it('暂停提醒的不推', async () => {
+    const { sent, scheduler, at } = harness([block({ remindPaused: true })]);
+    at('2026-12-14T09:50:10+08:00');
+    expect(await scheduler.tick()).toBe(0);
+    expect(sent).toHaveLength(0);
   });
 
   it('全天、不提醒、已过窗口的都不推', async () => {

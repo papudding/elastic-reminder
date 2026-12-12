@@ -12,8 +12,26 @@ function entry(id: string, start: string | null, end: string | null, tone: 'rout
 }
 
 function busy(id: string, start: string, end: string): BusyBlock {
-  return { id, start, end, label: '会议', note: '', remindMinutes: null, allDay: false, source: 'manual' };
+  return { id, start, end, label: '会议', note: '', remindMinutes: null, remindPaused: false, allDay: false, source: 'manual' };
 }
+
+describe('时间点', () => {
+  it('固定项画成点：矮块、不分道', () => {
+    const layout = buildTimeline(
+      [
+        { id: 'a', title: '喝水', slot: { start: '10:00', end: '10:30' }, tone: 'routine', point: true },
+        { id: 'b', title: '写报告', slot: { start: '10:00', end: '10:30' }, tone: 'task' },
+      ],
+      [],
+    );
+    const point = layout.blocks.find((block) => block.id === 'a');
+    const task = layout.blocks.find((block) => block.id === 'b');
+    expect(point?.point).toBe(true);
+    expect(point?.height).toBe(20);
+    expect(point?.lanes).toBe(1);
+    expect(task?.point).toBe(false);
+  });
+});
 
 describe('buildTimeline', () => {
   it('没有条目时用 07:00–18:00 的默认窗口', () => {

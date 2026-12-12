@@ -1701,3 +1701,62 @@ select.input {
   font-size: 13px;
   text-align: left;
 }
+
+.timeline-point {
+  position: absolute;
+  left: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 52px);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.timeline-point-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+.timeline-point-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-point-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.undo-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.undo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.undo-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

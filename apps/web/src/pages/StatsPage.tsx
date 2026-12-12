@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { PoolHealth, WeeklyCompletion } from '@elastic-reminder/domain';
+import type { PoolHealth, TodayItem, WeeklyCompletion } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
-import { useRefresh } from '../app/RefreshContext';
 import { localDate } from '../app/format';
+import { useRefresh } from '../app/RefreshContext';
 
 const RANGES = [4, 8, 12];
 
@@ -16,6 +16,25 @@ export function StatsPage() {
   const [health, setHealth] = useState<PoolHealth | null>(null);
   const [range, setRange] = useState(4);
   const [error, setError] = useState<string | null>(null);
+  const [checkedIn, setCheckedIn] = useState<TodayItem[]>([]);
+  const { bump } = useRefresh();
+
+  const loadCheckedIn = useCallback(async () => {
+    const items = await container.today.getToday(localDate());
+    setCheckedIn(
+      items.filter((item) => item.entry.source === 'routine' && item.entry.completedAt !== null),
+    );
+  }, [container]);
+
+  const undo = async (item: TodayItem): Promise<void> => {
+    try {
+      await container.today.revertEntry(localDate(), item.entry.id);
+      await loadCheckedIn();
+      bump();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    }
+  };
 
   const load = useCallback(async () => {
     const to = new Date();
@@ -27,7 +46,8 @@ export function StatsPage() {
     ]);
     setWeeks(weekly);
     setHealth(poolHealth);
-  }, [container, range]);
+    await loadCheckedIn();
+  }, [container, range, loadCheckedIn]);
 
   useRefreshOnChat(() => { void load(); });
 
@@ -54,6 +74,31 @@ export function StatsPage() {
       </div>
 
       {error !== null && <p className="notice notice-error">{error}</p>}
+
+      <h3 className="section-title">今天打过的卡</h3>
+      {checkedIn.length === 0 ? (
+        <p className="muted">今天还没有打卡。打错了卡可以到这里退回。</p>
+      ) : (
+        <ul className="undo-list">
+          {checkedIn.map((item) => (
+            <li key={item.entry.id} className="undo-row">
+              <span className="undo-title">{item.task.title}</span>
+              <span className="muted">
+                {item.entry.completedAt === null
+                  ? ''
+                  : new Date(item.entry.completedAt).toLocaleTimeString('zh-CN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: false,
+                    })}
+              </span>
+              <button type="button" className="btn btn-sm" onClick={() => void undo(item)}>
+                撤销打卡
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {health !== null && (
         <article className="card">

@@ -6,6 +6,8 @@ export interface TimelineEntry {
   title: string;
   slot: TimeSlot | null;
   tone: 'routine' | 'task';
+  /** 固定项是「时间点」不是「时间段」：只画一个点，不铺半小时的块。 */
+  point?: boolean;
 }
 
 export interface TimelineBlock {
@@ -22,6 +24,8 @@ export interface TimelineBlock {
   /** 这一簇重叠块共几条道；宽度 = 100% / lanes。 */
   lanes: number;
   tone: 'routine' | 'task' | 'busy';
+  /** 时间点块：高度固定，宽度按标签自适应。 */
+  point?: boolean;
 }
 
 export interface TimelineHour {
@@ -180,19 +184,27 @@ export function buildTimeline(
     .map((entry) => ({ entry, range: normalize(entry.slot) }))
     .sort((a, b) => a.range.startMinute - b.range.startMinute || b.range.endMinute - a.range.endMinute);
 
-  const lanes = assignLanes(scheduled.map((item) => item.range));
-  const entryBlocks: TimelineBlock[] = scheduled.map((item, index) => ({
-    id: item.entry.id,
-    kind: 'entry',
-    title: item.entry.title,
-    start: formatMinutes(item.range.startMinute),
-    end: formatMinutes(item.range.endMinute),
-    top: position(item.range.startMinute),
-    height: heightOf(item.range),
-    lane: lanes[index]?.lane ?? 0,
-    lanes: lanes[index]?.lanes ?? 1,
-    tone: item.entry.tone,
-  }));
+  // 时间点不参与分道，叠着就叠着，像日历里的一条待办。
+  const ranged = scheduled.filter((item) => item.entry.point !== true);
+  const lanes = assignLanes(ranged.map((item) => item.range));
+  const laneOf = new Map(ranged.map((item, index) => [item.entry.id, lanes[index] ?? { lane: 0, lanes: 1 }]));
+  const entryBlocks: TimelineBlock[] = scheduled.map((item) => {
+    const point = item.entry.point === true;
+    const lane = laneOf.get(item.entry.id) ?? { lane: 0, lanes: 1 };
+    return {
+      id: item.entry.id,
+      kind: 'entry' as const,
+      title: item.entry.title,
+      start: formatMinutes(item.range.startMinute),
+      end: formatMinutes(item.range.endMinute),
+      top: position(item.range.startMinute),
+      height: point ? 20 : heightOf(item.range),
+      lane: point ? 0 : lane.lane,
+      lanes: point ? 1 : lane.lanes,
+      tone: item.entry.tone,
+      point,
+    };
+  });
 
   const nowTop = nowMinute !== null && nowMinute >= startMinute && nowMinute <= endMinute ? position(nowMinute) : null;
 
