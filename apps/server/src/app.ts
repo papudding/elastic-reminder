@@ -14,6 +14,7 @@ import { externalRouter } from './routes/external.js';
 import { importRouter } from './routes/import.js';
 import { healthRouter } from './routes/health.js';
 import { ackRouter, createAckPageHandler } from './routes/ack.js';
+import { remindersViewRouter } from './routes/remindersView.js';
 import type { AckStore } from './ack/store.js';
 import { reviewRouter } from './routes/review.js';
 import { remindersRouter } from './routes/reminders.js';
@@ -54,6 +55,19 @@ export function createApp(
     createExternalAuthMiddleware(options.externalToken ?? null),
     externalRouter(container),
   );
+  if (options.notifications !== undefined && options.ack !== undefined) {
+  app.use(
+    '/api/external/reminders',
+    createExternalAuthMiddleware(options.externalToken ?? null),
+    remindersViewRouter({
+      container,
+      store: options.notifications!.store,
+      secret: options.ack!.secret,
+      publicUrl: options.ack!.publicUrl ?? null,
+      clock: { now: () => new Date() },
+    }),
+  );
+  }
 
   app.use('/api/health', healthRouter());
   app.use('/api/ack', ackRouter(container));
