@@ -43,7 +43,7 @@ export function createApp(
     /** 有前端构建产物时由服务端托管，省掉单独的静态服务器。 */
     webDist?: string;
     /** 固定项到点提醒：确认账本 + 链接签名密钥。 */
-    ack?: { store: AckStore; secret: string };
+    ack?: { store: AckStore; secret: string; publicUrl?: string | null };
   } = {},
 ): Express {
   const app = express();
@@ -84,7 +84,11 @@ export function createApp(
   );
 
   if (options.ack !== undefined) {
-    const confirm = createAckPageHandler({ store: options.ack.store, secret: options.ack.secret });
+    const confirm = createAckPageHandler({
+      store: options.ack.store,
+      secret: options.ack.secret,
+      publicUrl: options.ack.publicUrl,
+    });
     // 通知里点进来的链接：签名本身就是凭证，不能再要求 token。
     app.get('/ack/:date/:entryId', (req, res) => {
       const result = confirm(req.params.date ?? '', req.params.entryId ?? '', String(req.query.t ?? ''));

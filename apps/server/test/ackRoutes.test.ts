@@ -103,3 +103,21 @@ describe('固定项确认（接口与提醒链接）', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('确认页的深链', () => {
+  it('配了站点地址就给出「去今日清单」链接', async () => {
+    const local = createContainer(':memory:');
+    const app = createApp(local, {
+      ack: { store: local.acks, secret: SECRET, publicUrl: 'http://example.test:8790' },
+    });
+    const own = await new Promise<Server>((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+    const port = (own.address() as AddressInfo).port;
+    local.acks.create({ entryId: 'entry-x', date: '2026-12-13', taskId: 'task-x' });
+    const token = ackToken(SECRET, '2026-12-13', 'entry-x');
+    const html = await (await fetch(`http://127.0.0.1:${port}/ack/2026-12-13/entry-x?t=${token}`)).text();
+    expect(html).toContain('http://example.test:8790/?focus=entry-x');
+    await new Promise<void>((resolve) => own.close(() => resolve()));
+  });
+});

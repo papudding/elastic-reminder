@@ -201,10 +201,32 @@ export function TodayPage() {
     if (highlight === null) {
       return;
     }
-    document.getElementById(`entry-${highlight}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const timer = window.setTimeout(() => setHighlight(null), 1500);
+    const el = document.getElementById(`entry-${highlight}`);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // 打卡清单的行也用同一个高亮（卡片靠 state 渲染，行直接加类）。
+    el?.classList.add('card-highlight');
+    const timer = window.setTimeout(() => {
+      el?.classList.remove('card-highlight');
+      setHighlight(null);
+    }, 1500);
     return () => window.clearTimeout(timer);
   }, [highlight, view]);
+
+  // 从提醒确认页的深链（?focus=<entryId>）进来：切列表、滚到那条、闪一下，然后清掉参数。
+  useEffect(() => {
+    if (items.length === 0) {
+      return;
+    }
+    const focus = new URLSearchParams(window.location.search).get('focus');
+    if (focus === null) {
+      return;
+    }
+    setView('list');
+    setHighlight(focus);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('focus');
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }, [items]);
 
   // 小结卡片留一会儿就自己收起来，不挡后续操作。
   useEffect(() => {

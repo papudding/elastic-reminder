@@ -49,7 +49,7 @@ const app = createApp(container, {
   externalToken: config.externalToken,
   notifications: { store: reminderStore, sender: bark },
   webDist: config.webDist,
-  ack: { store: container.acks, secret: ackSecret },
+  ack: { store: container.acks, secret: ackSecret, publicUrl: config.publicUrl },
 });
 
 app.listen(config.port, config.host, () => {

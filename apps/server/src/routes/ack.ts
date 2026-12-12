@@ -59,7 +59,12 @@ function hhmmOfIso(iso: string): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-export function renderAckPage(title: string, lines: string[]): string {
+export interface AckPageLink {
+  href: string;
+  label: string;
+}
+
+export function renderAckPage(title: string, lines: string[], toApp?: AckPageLink): string {
   const body = lines.map((line) => `<p class="line">${escapeHtml(line)}</p>`).join('');
   return `<!doctype html>
 <html lang="zh-CN">
@@ -87,12 +92,18 @@ export function renderAckPage(title: string, lines: string[]): string {
   }
   .line { margin: 6px 0; font-size: 14.5px; line-height: 1.7; color: #5a5248; }
   .hint { margin-top: 20px; font-size: 12.5px; color: #8b8272; }
+  .to-app { margin: 22px 0 0; }
+  .to-app a {
+    display: inline-block; padding: 10px 18px; border-radius: 8px;
+    background: #211d17; color: #f7f2e8; text-decoration: none; font-size: 14px;
+  }
 </style>
 </head>
 <body>
 <main>
   <h1>${escapeHtml(title)}</h1>
   ${body}
+  ${toApp === undefined ? '' : `<p class="to-app"><a href="${escapeHtml(toApp.href)}">${escapeHtml(toApp.label)}</a></p>`}
   <p class="hint">弹性任务清单 · 可以关掉这一页</p>
 </main>
 </body>
@@ -103,6 +114,16 @@ export interface AckPageDeps {
   store: AckStore;
   secret: string;
   clock?: { now(): Date };
+  /** 站点的对外地址，用来给「去今日清单」拼深链。 */
+  publicUrl?: string | null;
+}
+
+function appLink(deps: AckPageDeps, entryId: string): AckPageLink | undefined {
+  if (deps.publicUrl === null || deps.publicUrl === undefined || deps.publicUrl === '') {
+    return undefined;
+  }
+  const base = deps.publicUrl.replace(/\/$/, '');
+  return { href: `${base}/?focus=${encodeURIComponent(entryId)}`, label: '去今日清单看这条' };
 }
 
 /** 提醒通知点进来的入口：验证签名后直接确认「已开始」，顺手回一页结果。 */
@@ -126,7 +147,7 @@ export function createAckPageHandler(deps: AckPageDeps) {
         status: 200,
         html: renderAckPage('已经确认过了', [
           `确认时间是 ${hhmmOfIso(record.confirmedAt ?? '')}，去把这件事做完就行。`,
-        ]),
+        ], appLink(deps, entryId)),
       };
     }
     if (record.status === 'abandoned') {
@@ -144,7 +165,7 @@ export function createAckPageHandler(deps: AckPageDeps) {
       html: renderAckPage('已确认开始', [
         `${hhmmOfIso(now.toISOString())} 记下了，这条不会再提醒。`,
         `这是第 ${(updated?.attempts ?? record.attempts) + 1} 次提醒，去把这件事做完就行。`,
-      ]),
+      ], appLink(deps, entryId)),
     };
   };
 }
