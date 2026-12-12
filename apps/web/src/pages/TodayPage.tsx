@@ -9,6 +9,7 @@ import { pickReplacement } from '../app/quickSwap';
 import type { AckInfo } from '../data/ackClient';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
+import { conflictIds, nextFreeStart } from '../app/conflicts';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { packPointEntries } from '../app/timeline';
 import { DayTimeline } from '../components/DayTimeline';
@@ -326,6 +327,32 @@ export function TodayPage() {
     </button>
   );
 
+  // 冲突：与忙碌时段或其它条目（含另一个约期）重叠就算。
+  const busyBlocks = context?.busyBlocks ?? [];
+  const conflictSet = conflictIds(
+    items.map((item) => ({ id: item.entry.id, slot: item.entry.recommendedSlot })),
+    busyBlocks,
+  );
+
+  async function moveToFree(item: TodayItem): Promise<void> {
+    const duration = item.task.estimatedMinutes ?? 30;
+    const avoid = [
+      ...busyBlocks.map((block) => ({ start: block.start, end: block.end })),
+      ...items
+        .filter((other) => other.entry.id !== item.entry.id && other.entry.recommendedSlot !== null)
+        .map((other) => other.entry.recommendedSlot as { start: string; end: string }),
+    ];
+    const start = nextFreeStart(duration, avoid);
+    if (start === null) {
+      setError('今天排不下了：所有空档都放不下这条');
+      return;
+    }
+    const [hh = '0', mm = '0'] = start.split(':');
+    const endMin = Number(hh) * 60 + Number(mm) + duration;
+    const end = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
+    await run(() => container.today.setEntrySlot(date, item.entry.id, { start, end }));
+  }
+
   return (
     <section className="page">
       <div className="page-head">
@@ -486,6 +513,23 @@ export function TodayPage() {
             知道了
           </button>
         </p>
+      )}
+      {conflictSet.size > 0 && (
+        <div className="notice notice-warn">
+          有 {conflictSet.size} 条时间冲突：
+          {items
+            .filter((item) => conflictSet.has(item.entry.id))
+            .map((item) => (
+              <button
+                key={item.entry.id}
+                type="button"
+                className="btn-link"
+                onClick={() => void moveToFree(item)}
+              >
+                {item.task.title} 挪到空闲
+              </button>
+            ))}
+        </div>
       )}
       {error !== null && <p className="notice notice-error">{error}</p>}
 
