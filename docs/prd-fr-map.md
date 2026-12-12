@@ -118,3 +118,10 @@
 | NFR-05 通知克制 | `settings.notificationsEnabled`、节点勾选 | 已实现 |
 | NFR-06 数据可携 | `domain/src/services/exportService.ts`、`domain/src/services/importService.ts`、`GET /api/export`、`POST /api/import`、设置页「导出数据 / 数据导入」 | 已实现（导出含任务、计划、设置与日上下文；导入为同 id 覆盖、本地其余数据保留） |
 | NFR-07 隐私 | 纯本地数据，无账号、无上云；设置页开启 AI 时写明候选字段会发给服务端 | 已实现 |
+
+## 增补（2026-12-12，用户提出的两项）
+
+| 项 | 落点 | 状态 |
+| --- | --- | --- |
+| 今日时间线视图 | `apps/web/src/app/timeline.ts`（纯函数：窗口、分道、时刻线）、`apps/web/src/components/DayTimeline.tsx`、今日页「列表 / 时间线」切换（`elastic-reminder.today-view`） | 已实现，10 项单测；点块回列表并定位卡片；固定项按周期着色 |
+| 语音输入的可用性提示 | `apps/web/src/app/voice.ts`（`voiceAvailability` / `voiceHint`）、`SaySheet` | 已实现，4 项单测；http 打开提示换 https，无接口的浏览器提示改打字；语音只在 https 或 localhost 生效（Web Speech 的硬限制） |

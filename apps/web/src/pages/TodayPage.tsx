@@ -8,7 +8,9 @@ import { pickReplacement } from '../app/quickSwap';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { DayTimeline } from '../components/DayTimeline';
 import { TodayCard } from '../components/TodayCard';
+import type { TimelineEntry } from '../app/timeline';
 
 const CYCLE_OPTIONS: { value: Cycle | null; label: string }[] = [
   { value: null, label: '跟随自然' },
@@ -18,6 +20,30 @@ const CYCLE_OPTIONS: { value: Cycle | null; label: string }[] = [
 ];
 
 const DAY_TYPE_LABEL: Record<DayType, string> = { workday: '上班日', weekend: '周末' };
+
+const VIEW_KEY = 'elastic-reminder.today-view';
+type TodayView = 'list' | 'timeline';
+
+function readView(): TodayView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'timeline' ? 'timeline' : 'list';
+  } catch {
+    // 隐私模式禁用存储时按列表走。
+    return 'list';
+  }
+}
+
+function saveView(view: TodayView): void {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // 存不下来不影响使用。
+  }
+}
+
+function currentTime(): string {
+  return new Date().toTimeString().slice(0, 5);
+}
 
 export function TodayPage() {
   const container = useContainer();
@@ -41,6 +67,9 @@ export function TodayPage() {
   );
   const [slotSelection, setSlotSelection] = useState<Set<string> | null>(null);
   const [doneToday, setDoneToday] = useState(0);
+  const [view, setView] = useState<TodayView>(readView);
+  const [now, setNow] = useState(currentTime);
+  const [highlight, setHighlight] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     await container.schedule.recommendSlots(date);
@@ -117,6 +146,21 @@ export function TodayPage() {
     setCandidates(await container.draw.listCandidates());
   }
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(currentTime()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // 时间线上点一块，切回列表并滚到那张卡。
+  useEffect(() => {
+    if (highlight === null) {
+      return;
+    }
+    document.getElementById(`entry-${highlight}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const timer = window.setTimeout(() => setHighlight(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [highlight, view]);
+
   // 小结卡片留一会儿就自己收起来，不挡后续操作。
   useEffect(() => {
     if (summary === null) {
@@ -136,6 +180,13 @@ export function TodayPage() {
     context === null
       ? ''
       : (CYCLE_OPTIONS.find((option) => option.value === context.cycleOverride)?.label ?? '跟随自然');
+
+  const timelineEntries: TimelineEntry[] = items.map((item) => ({
+    id: item.entry.id,
+    title: item.task.title,
+    slot: item.entry.recommendedSlot,
+    tone: item.entry.source === 'routine' ? 'routine' : 'task',
+  }));
 
   const drawButton = (
     <button
@@ -170,6 +221,23 @@ export function TodayPage() {
       <p className="page-meta">
         待办 {items.length} 条 · 今日完成 {doneToday} 条
       </p>
+
+      <div className="view-switch" role="group" aria-label="今日视图">
+        {(['list', 'timeline'] as TodayView[]).map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={view === option ? 'chip chip-on' : 'chip'}
+            aria-pressed={view === option}
+            onClick={() => {
+              setView(option);
+              saveView(option);
+            }}
+          >
+            {option === 'list' ? '列表' : '时间线'}
+          </button>
+        ))}
+      </div>
 
       {context !== null && (
         <details className="day-context">
@@ -298,23 +366,43 @@ export function TodayPage() {
         </div>
       )}
 
-      {items.map((item) => (
-        <TodayCard
-          key={item.entry.id}
-          item={item}
-          subtasks={children[item.task.id] ?? []}
-          onComplete={() => void run(() => container.today.completeEntry(date, item.entry.id))}
-          onReturn={() => void run(() => container.today.returnToPool(date, item.entry.id))}
-          onReplace={() => void openReplacePicker(item.entry.id)}
-          onQuickSwap={() => void quickSwap(item.entry.id)}
-          onProgress={(value) => void run(() => container.taskPool.setProgress(item.task.id, value))}
-          onToggleSubtask={(subtaskId, done) =>
-            void run(() => container.taskPool.toggleSubtask(subtaskId, done))
-          }
-          onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
-          onSetSlot={(slot) => void run(() => container.today.setEntrySlot(date, item.entry.id, slot))}
+      {items.length > 0 && view === 'timeline' && (
+        <DayTimeline
+          entries={timelineEntries}
+          busy={context?.busyBlocks ?? []}
+          now={now}
+          onSelect={(entryId) => {
+            setView('list');
+            saveView('list');
+            setHighlight(entryId);
+          }}
         />
-      ))}
+      )}
+
+      {items.length > 0 &&
+        view === 'list' &&
+        items.map((item) => (
+          <div
+            key={item.entry.id}
+            id={`entry-${item.entry.id}`}
+            className={highlight === item.entry.id ? 'card-slot card-highlight' : 'card-slot'}
+          >
+            <TodayCard
+              item={item}
+              subtasks={children[item.task.id] ?? []}
+              onComplete={() => void run(() => container.today.completeEntry(date, item.entry.id))}
+              onReturn={() => void run(() => container.today.returnToPool(date, item.entry.id))}
+              onReplace={() => void openReplacePicker(item.entry.id)}
+              onQuickSwap={() => void quickSwap(item.entry.id)}
+              onProgress={(value) => void run(() => container.taskPool.setProgress(item.task.id, value))}
+              onToggleSubtask={(subtaskId, done) =>
+                void run(() => container.taskPool.toggleSubtask(subtaskId, done))
+              }
+              onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
+              onSetSlot={(slot) => void run(() => container.today.setEntrySlot(date, item.entry.id, slot))}
+            />
+          </div>
+        ))}
 
       {items.length > 0 && <div className="row">{drawButton}</div>}
       {drawNotice !== null && <p className="notice">{drawNotice}</p>}

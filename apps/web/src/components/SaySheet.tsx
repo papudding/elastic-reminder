@@ -3,6 +3,7 @@ import type { TaskIntent } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
+import { voiceAvailability, voiceHint } from '../app/voice';
 
 interface SaySheetProps {
   open: boolean;
@@ -79,7 +80,8 @@ export function SaySheet({ open, onClose }: SaySheetProps) {
     return null;
   }
 
-  const speechSupported = createRecognizer() !== null;
+  const availability = voiceAvailability();
+  const hint = voiceHint(availability);
 
   function startVoice(): void {
     const recognizer = createRecognizer();
@@ -170,12 +172,12 @@ export function SaySheet({ open, onClose }: SaySheetProps) {
           onChange={(event) => setText(event.target.value)}
         />
 
-        {speechSupported ? (
+        {availability === 'ready' ? (
           <button type="button" className="btn" onClick={startVoice}>
             {listening ? '正在听…' : '语音输入'}
           </button>
         ) : (
-          <p className="muted">当前浏览器不支持语音输入，可直接打字</p>
+          <p className="muted">{hint}</p>
         )}
 
         {error !== null && <p className="notice notice-error">{error}</p>}

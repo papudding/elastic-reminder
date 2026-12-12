@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import type { BusyBlock } from '@elastic-reminder/domain';
+import { buildTimeline, type TimelineEntry } from '../src/app/timeline';
+
+function entry(id: string, start: string | null, end: string | null, tone: 'routine' | 'task' = 'task'): TimelineEntry {
+  return {
+    id,
+    title: `任务 ${id}`,
+    slot: start === null || end === null ? null : { start, end },
+    tone,
+  };
+}
+
+function busy(id: string, start: string, end: string): BusyBlock {
+  return { id, start, end, label: '会议' };
+}
+
+describe('buildTimeline', () => {
+  it('没有条目时用 07:00–18:00 的默认窗口', () => {
+    const layout = buildTimeline([], []);
+
+    expect(layout.startMinute).toBe(7 * 60);
+    expect(layout.endMinute).toBe(18 * 60);
+    expect(layout.hours).toHaveLength(12);
+    expect(layout.totalHeight).toBe(11 * 56);
+  });
+
+  it('任务排到 18 点之后时窗口跟着延长', () => {
+    const layout = buildTimeline([entry('a', '19:30', '20:10')], []);
+
+    expect(layout.endMinute).toBe(21 * 60);
+  });
+
+  it('时刻线在 18 点之后时窗口也要盖住它', () => {
+    const layout = buildTimeline([], [], { now: '22:40' });
+
+    expect(layout.startMinute).toBe(7 * 60);
+    expect(layout.endMinute).toBe(23 * 60);
+    expect(layout.nowTop).toBeDefined();
+  });
+
+  it('条目早于窗口时向下扩展，并整点对齐', () => {
+    const layout = buildTimeline([entry('a', '06:10', '06:40')], []);
+
+    expect(layout.startMinute).toBe(6 * 60);
+    // 06:10 距 06:00 十分钟：10 / 60 × 56
+    expect(layout.blocks[0]?.top).toBeCloseTo(9.33, 2);
+  });
+
+  it('条目晚于窗口时向上扩展', () => {
+    const layout = buildTimeline([entry('a', '23:20', '23:50')], []);
+
+    expect(layout.endMinute).toBe(24 * 60);
+  });
+
+  it('重叠的两条并排分道', () => {
+    const layout = buildTimeline([entry('a', '09:00', '10:00'), entry('b', '09:30', '10:30')], []);
+
+    expect(layout.blocks.map((block) => [block.id, block.lane, block.lanes])).toEqual([
+      ['a', 0, 2],
+      ['b', 1, 2],
+    ]);
+  });
+
+  it('不重叠的两条各占满宽', () => {
+    const layout = buildTimeline([entry('a', '09:00', '10:00'), entry('b', '10:00', '11:00')], []);
+
+    expect(layout.blocks.map((block) => block.lanes)).toEqual([1, 1]);
+  });
+
+  it('没时段的条目不排布，只进 unscheduled', () => {
+    const layout = buildTimeline([entry('a', null, null), entry('b', '09:00', '09:30')], []);
+
+    expect(layout.blocks.map((block) => block.id)).toEqual(['b']);
+    expect(layout.unscheduled.map((item) => item.id)).toEqual(['a']);
+  });
+
+  it('忙碌时段铺在底层，宽度不分道', () => {
+    const layout = buildTimeline([entry('a', '09:00', '10:00')], [busy('m', '08:00', '12:00')]);
+
+    expect(layout.blocks[0]).toMatchObject({ id: 'm', kind: 'busy', tone: 'busy', lane: 0, lanes: 1 });
+    expect(layout.blocks[1]).toMatchObject({ id: 'a', kind: 'entry', lanes: 1 });
+  });
+
+  it('当前时刻给定后窗口会盖住它', () => {
+    expect(buildTimeline([], [], { now: '09:30' }).nowTop).toBe(140);
+    const early = buildTimeline([], [], { now: '03:00' });
+    expect(early.startMinute).toBe(3 * 60);
+    expect(early.nowTop).toBe(0);
+  });
+
+  it('不给时刻就不画线', () => {
+    expect(buildTimeline([], []).nowTop).toBeNull();
+  });
+
+  it('时段本身不合法时按 15 分钟兜底', () => {
+    const layout = buildTimeline([entry('a', '10:00', '10:00')], []);
+
+    expect(layout.blocks[0]).toMatchObject({ start: '10:00', end: '10:15' });
+    expect(layout.blocks[0]?.height).toBeGreaterThanOrEqual(26);
+  });
+
+  it('极短任务也留够点击高度', () => {
+    const layout = buildTimeline([entry('a', '09:00', '09:05')], []);
+
+    expect(layout.blocks[0]?.height).toBe(26);
+  });
+});
