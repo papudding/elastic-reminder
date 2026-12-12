@@ -7,7 +7,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-01 | P0 | `domain/src/services/taskPoolService.ts`、`server/src/routes/tasks.ts`、`web/src/components/PoolTaskCard.tsx` | 已实现 |
-| FR-02 | P0 | `taskPoolService.addSubtask / toggleSubtask` | 已实现 |
+| FR-02 | P0 | `taskPoolService.addSubtask / toggleSubtask / removeSubtask` | 已实现（拆错了可在子任务行上「撤销」；动过的子任务不给删，提示走归档） |
 | FR-03 | P0 | `taskPoolService.setProgress`、`domain/src/rules/progress.ts` | 已实现 |
 | FR-04 | P0 | `model/task.ts`（`tags` / `weight`）、快速加任务与编辑表单 | 已实现 |
 | FR-05 | P1 | `model/task.ts`（`estimatedMinutes`）、快速加任务与编辑表单录入、卡片展示 | 已实现 |

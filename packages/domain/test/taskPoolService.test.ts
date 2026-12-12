@@ -24,6 +24,36 @@ describe('createTask', () => {
     expect(second.order).toBe(1);
   });
 
+  it('撤销拆分：没动过的子任务可以从父任务下摘掉', async () => {
+    const harness = createHarness();
+    const parent = await harness.taskPool.createTask({ title: '读厚书', kind: 'flexible' });
+    const kept = await harness.taskPool.addSubtask(parent.id, { title: '第一章', kind: 'flexible' });
+    const removed = await harness.taskPool.addSubtask(parent.id, { title: '第二章', kind: 'flexible' });
+
+    await harness.taskPool.removeSubtask(removed.id);
+
+    const siblings = await harness.tasks.list({ parentId: parent.id });
+    expect(siblings.map((task) => task.id)).toEqual([kept.id]);
+    expect(await harness.tasks.get(removed.id)).toBeNull();
+  });
+
+  it('撤销拆分：进度已动的子任务不给删，提示走归档', async () => {
+    const harness = createHarness();
+    const parent = await harness.taskPool.createTask({ title: '读厚书', kind: 'flexible' });
+    const subtask = await harness.taskPool.addSubtask(parent.id, { title: '第一章', kind: 'flexible' });
+    await harness.taskPool.toggleSubtask(subtask.id, true);
+
+    await expect(harness.taskPool.removeSubtask(subtask.id)).rejects.toThrow(/归档/);
+    expect(await harness.tasks.get(subtask.id)).not.toBeNull();
+  });
+
+  it('撤销拆分：主任务不能走这个入口', async () => {
+    const harness = createHarness();
+    const parent = await harness.taskPool.createTask({ title: '读厚书', kind: 'flexible' });
+
+    await expect(harness.taskPool.removeSubtask(parent.id)).rejects.toThrow(ConflictError);
+  });
+
   it('子任务不能再拆子任务', async () => {
     const harness = createHarness();
     const parent = await harness.taskPool.createTask({ title: '读厚书', kind: 'flexible' });

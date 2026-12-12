@@ -136,21 +136,35 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
 
       {subtasks.length > 0 && (
         <ul className="subtasks">
-          {subtasks.map((subtask) => (
-            <li key={subtask.id}>
-              <label>
-                <input
-                  type="checkbox"
-                  disabled={readOnly}
-                  checked={subtask.status === 'done' || subtask.status === 'archived'}
-                  onChange={(event) =>
-                    void run(() => container.taskPool.toggleSubtask(subtask.id, event.target.checked))
-                  }
-                />
-                <span className={subtask.status === 'done' ? 'done' : undefined}>{subtask.title}</span>
-              </label>
-            </li>
-          ))}
+          {subtasks.map((subtask) => {
+            // 只给「还没动过」的子任务留撤销口子：动过的删掉会丢进度。
+            const canUndo =
+              !readOnly && subtask.status === 'pool' && subtask.progress === 0;
+            return (
+              <li key={subtask.id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    disabled={readOnly}
+                    checked={subtask.status === 'done' || subtask.status === 'archived'}
+                    onChange={(event) =>
+                      void run(() => container.taskPool.toggleSubtask(subtask.id, event.target.checked))
+                    }
+                  />
+                  <span className={subtask.status === 'done' ? 'done' : undefined}>{subtask.title}</span>
+                </label>
+                {canUndo && (
+                  <button
+                    type="button"
+                    className="btn btn-sm subtask-undo"
+                    onClick={() => void run(() => container.taskPool.removeSubtask(subtask.id))}
+                  >
+                    撤销
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 

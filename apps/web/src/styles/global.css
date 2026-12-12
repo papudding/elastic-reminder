@@ -660,7 +660,21 @@ select.input {
 }
 
 .subtasks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 5px 0;
+}
+
+.subtasks label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 撤销拆分：只在子任务还没动过时出现，别太抢视线。 */
+.subtask-undo {
+  flex: none;
+  color: var(--muted);
 }
 
 .subtasks label {

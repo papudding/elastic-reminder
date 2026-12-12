@@ -135,6 +135,21 @@ export class TaskPoolService {
     return this.createTask({ ...createTaskInputSchema.parse(input), parentId: parent.id, kind: parent.kind });
   }
 
+  /**
+   * 撤销一次「拆子任务」：只开放给还没动过的子任务（进度 0、还在库里）。
+   * 动过的子任务删掉会丢进度，不如让用户先归档父任务。
+   */
+  async removeSubtask(id: string): Promise<void> {
+    const subtask = await this.getTask(id);
+    if (subtask.parentId === null) {
+      throw new ConflictError('这不是子任务，删主任务请用删除');
+    }
+    if (subtask.progress !== 0 || subtask.status !== 'pool') {
+      throw new ConflictError('这条子任务已经动过，撤销会丢进度；可以归档父任务');
+    }
+    await this.deps.tasks.remove(subtask.id);
+  }
+
   async toggleSubtask(id: string, done: boolean): Promise<Task> {
     const subtask = await this.getTask(id);
     if (subtask.parentId === null) {
