@@ -72,6 +72,12 @@ export function reposRouter(container: ServerContainer): Router {
   };
 
   router.get('/tasks', async (req, res) => {
+    // 带了 ids 就按批取；空列表也直接回空，别退化成「列出全部」。
+    if (typeof req.query.ids === 'string') {
+      const ids = req.query.ids.split(',').filter((id) => id !== '');
+      res.json(await tasks.listByIds(ids));
+      return;
+    }
     res.json(await tasks.list(parseTaskFilter(req.query)));
   });
 

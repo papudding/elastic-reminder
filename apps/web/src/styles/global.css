@@ -125,6 +125,10 @@ select {
   padding: 20px 20px 8px;
 }
 
+.page-slot[hidden] {
+  display: none;
+}
+
 /* ---------- 悬浮快加（FR-92） ---------- */
 
 .fab {

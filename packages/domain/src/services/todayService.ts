@@ -37,16 +37,33 @@ export class TodayService {
   /** FR-20 / FR-32：固定项置顶，已勾完的条目不再展示（记录留在仓储里供统计）。 */
   async getToday(date: string): Promise<TodayItem[]> {
     const plan = await this.deps.dayPlans.get(date);
+    const active = plan.entries.filter(
+      (entry) => entry.completedAt === null && entry.skippedAt === null,
+    );
+    if (active.length === 0) {
+      return [];
+    }
+
+    // 一次取齐当天的任务，再补一次父任务，避免逐条查带来的往返。
+    const tasks = await this.deps.tasks.listByIds(active.map((entry) => entry.taskId));
+    const taskById = new Map(tasks.map((task) => [task.id, task]));
+    const parentIds = [
+      ...new Set(
+        tasks
+          .map((task) => task.parentId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+    const parents = parentIds.length === 0 ? [] : await this.deps.tasks.listByIds(parentIds);
+    const parentById = new Map(parents.map((task) => [task.id, task]));
+
     const items: TodayItem[] = [];
-    for (const entry of plan.entries) {
-      if (entry.completedAt !== null || entry.skippedAt !== null) {
+    for (const entry of active) {
+      const task = taskById.get(entry.taskId);
+      if (task === undefined) {
         continue;
       }
-      const task = await this.deps.tasks.get(entry.taskId);
-      if (task === null) {
-        continue;
-      }
-      const parent = task.parentId === null ? null : await this.deps.tasks.get(task.parentId);
+      const parent = task.parentId === null ? null : parentById.get(task.parentId) ?? null;
       items.push({ entry, task, parent, stepIndex: task.parentId === null ? null : task.order + 1 });
     }
     return items.sort(

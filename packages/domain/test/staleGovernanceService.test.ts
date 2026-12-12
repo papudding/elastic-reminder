@@ -37,6 +37,24 @@ describe('scanStale（FR-60）', () => {
   });
 });
 
+describe('inspect（任务库一次读齐）', () => {
+  it('一次返回提醒和冷冻两批，与分开扫结果一致', async () => {
+    const harness = createHarness();
+    await harness.tasks.insert(staleTask('over-year', OVER_YEAR));
+    await harness.tasks.insert(staleTask('twenty', TWENTY_DAYS));
+    await harness.tasks.insert(staleTask('ten', TEN_DAYS));
+
+    const settings = await harness.settings.get();
+    const report = await harness.stale.inspect();
+    const remind = await harness.stale.listRemindCandidates();
+    const freeze = await harness.stale.scanStale(settings.staleFreezeDays);
+
+    expect(report.remind.map((task) => task.id)).toEqual(remind.map((task) => task.id));
+    expect(report.freeze.map((task) => task.id)).toEqual(freeze.map((task) => task.id));
+    expect(report.remind.map((task) => task.id)).toEqual(['over-year']);
+  });
+});
+
 describe('listRemindCandidates（FR-61）', () => {
   it('默认按设置里的 365 天阈值', async () => {
     const harness = createHarness();

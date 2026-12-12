@@ -29,6 +29,13 @@ export class HttpTaskRepository implements TaskRepository {
     }
   }
 
+  async listByIds(ids: string[]): Promise<Task[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.request<Task[]>(`/tasks?ids=${encodeURIComponent(ids.join(','))}`);
+  }
+
   async list(filter: TaskFilter = {}): Promise<Task[]> {
     const params = new URLSearchParams();
     if (filter.status !== undefined) {

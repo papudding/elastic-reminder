@@ -233,6 +233,7 @@ describe('导入的设置不合法', () => {
     const inserted: string[] = [];
     const tasks: TaskRepository = {
       get: (id) => harness.tasks.get(id),
+      listByIds: (ids) => harness.tasks.listByIds(ids),
       list: (filter) => harness.tasks.list(filter),
       update: (task) => harness.tasks.update(task),
       remove: (id) => harness.tasks.remove(id),

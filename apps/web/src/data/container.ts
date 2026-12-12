@@ -40,22 +40,40 @@ const systemRandom: RandomSource = { next: () => Math.random() };
  * 本地数据的多步写入不是原子的；界面操作与回顾节点定时器并发时，
  * 先后读到的旧计划会互相覆盖。容器出口统一排队串行执行，内部依赖保持原对象避免死锁。
  */
+/** 只读方法：它们不改数据，彼此可以并发，排队只会白等往返。 */
+const READ_METHODS: Record<string, readonly string[]> = {
+  taskPool: ['listPool', 'getTask'],
+  today: ['getToday'],
+  settings: ['getSettings'],
+  dayContext: ['getContext'],
+  stats: ['weeklyCompletion', 'poolHealth'],
+  schedule: ['biasFor'],
+  stale: ['listRemindCandidates', 'inspect'],
+  routines: ['listRoutines', 'skipCounts'],
+  draw: ['listCandidates', 'prepareAiInput'],
+  exportService: ['exportAll'],
+  naturalLanguage: ['interpret'],
+};
+
 function createSerializer() {
-  let tail: Promise<unknown> = Promise.resolve();
+  let writeTail: Promise<unknown> = Promise.resolve();
   const enqueue = <R>(run: () => Promise<R>): Promise<R> => {
-    const result = tail.then(run);
-    tail = result.catch(() => undefined);
+    const result = writeTail.then(run);
+    writeTail = result.catch(() => undefined);
     return result;
   };
-  const serialize = <T extends object>(service: T): T =>
+  // 读等一下正在进行的写就够了；读和读之间不再互相排队。
+  const read = <R>(run: () => Promise<R>): Promise<R> => writeTail.then(run);
+  const serialize = <T extends object>(service: T, readMethods: readonly string[] = []): T =>
     new Proxy(service, {
       get(target, prop, receiver) {
         const value: unknown = Reflect.get(target, prop, receiver);
         if (typeof value !== 'function') {
           return value;
         }
-        return (...args: unknown[]) =>
-          enqueue(() => (value as (...params: unknown[]) => Promise<unknown>).apply(target, args));
+        const call = (...args: unknown[]) =>
+          (value as (...params: unknown[]) => Promise<unknown>).apply(target, args);
+        return readMethods.includes(String(prop)) ? (...args: unknown[]) => read(() => call(...args)) : (...args: unknown[]) => enqueue(() => call(...args));
       },
     });
   return { serialize, enqueue };
@@ -178,20 +196,20 @@ export async function createContainer(options: ContainerOptions = {}): Promise<A
 
   const { serialize, enqueue } = createSerializer();
   return {
-    taskPool: serialize(taskPool),
-    today: serialize(today),
-    draw: createDrawFacade(draw, serialize(draw), advisor, enqueue),
-    routines: serialize(routines),
-    dayContext: serialize(dayContext),
-    settings: serialize(settingsService),
+    taskPool: serialize(taskPool, READ_METHODS.taskPool!),
+    today: serialize(today, READ_METHODS.today!),
+    draw: createDrawFacade(draw, serialize(draw, READ_METHODS.draw!), advisor, enqueue),
+    routines: serialize(routines, READ_METHODS.routines!),
+    dayContext: serialize(dayContext, READ_METHODS.dayContext!),
+    settings: serialize(settingsService, READ_METHODS.settings!),
     dailyFlow: serialize(dailyFlow),
     reviewNode: serialize(reviewNode),
-    stale: serialize(stale),
-    stats: serialize(stats),
-    exportService: serialize(exportService),
+    stale: serialize(stale, READ_METHODS.stale!),
+    stats: serialize(stats, READ_METHODS.stats!),
+    exportService: serialize(exportService, READ_METHODS.exportService!),
     importService: serialize(importService),
-    schedule: serialize(schedule),
-    naturalLanguage: serialize(naturalLanguage),
+    schedule: serialize(schedule, READ_METHODS.schedule!),
+    naturalLanguage: serialize(naturalLanguage, READ_METHODS.naturalLanguage!),
     ack: createAckClient(),
   };
 }

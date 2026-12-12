@@ -33,6 +33,11 @@ export class IndexedDbTaskRepository implements TaskRepository {
     return (await this.db.get('tasks', id)) ?? null;
   }
 
+  async listByIds(ids: string[]): Promise<Task[]> {
+    const found = await Promise.all(ids.map((id) => this.db.get('tasks', id)));
+    return found.filter((task): task is Task => task !== undefined && task !== null);
+  }
+
   async list(filter?: TaskFilter): Promise<Task[]> {
     let result = await this.db.getAll('tasks');
     if (filter?.status !== undefined) {

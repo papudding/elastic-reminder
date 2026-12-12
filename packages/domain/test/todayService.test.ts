@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConflictError } from '../src/index.js';
+import { ConflictError, TodayService } from '../src/index.js';
 import { createHarness } from './harness.js';
 
 const DATE = '2026-12-11';
@@ -26,6 +26,47 @@ describe('getToday', () => {
     expect(after[0]?.task.id).toBe(flexible.id);
     expect(drawn.entries).toHaveLength(1);
     expect(routine.status).toBe('pool');
+  });
+
+  it('只按批取任务，不再逐条查（避免 N+1）', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({
+      title: '背单词',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });
+    await harness.routines.materializeForDate(DATE);
+    await harness.draw.draw(DATE);
+
+    let gets = 0;
+    let batches = 0;
+    const service = new TodayService({
+      dayPlans: harness.dayPlans,
+      clock: harness.clock,
+      ids: harness.ids,
+      tasks: {
+        get: async (id: string) => {
+          gets += 1;
+          return harness.tasks.get(id);
+        },
+        listByIds: async (ids: string[]) => {
+          batches += 1;
+          return harness.tasks.listByIds(ids);
+        },
+        list: (filter) => harness.tasks.list(filter),
+        insert: (task) => harness.tasks.insert(task),
+        update: (task) => harness.tasks.update(task),
+        remove: (id) => harness.tasks.remove(id),
+      },
+    });
+
+    const items = await service.getToday(DATE);
+
+    expect(items.length).toBeGreaterThan(0);
+    expect(routine.id).toBe(items[0]?.task.id);
+    expect(gets).toBe(0);
+    expect(batches).toBeLessThanOrEqual(2);
   });
 });
 

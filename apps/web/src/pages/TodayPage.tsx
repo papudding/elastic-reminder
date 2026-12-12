@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cycle, DayContext, DayType, DrawCandidate, Task, TodayItem } from '@elastic-reminder/domain';
 import { isRoutineActive, toUserMessage } from '@elastic-reminder/domain';
 import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
@@ -101,6 +101,17 @@ export function TodayPage() {
     setReady(true);
   }, [container, date]);
 
+  // 别的地方写了数据（快速记一条等）会 bump version；只在它变化时补一次读，首次挂载不重复读。
+  const versionRef = useRef(version);
+  useEffect(() => {
+    if (versionRef.current === version) {
+      return;
+    }
+    versionRef.current = version;
+    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
+  }, [version, load]);
+
+  // 每天第一次进来先 openDay（补抽/回收），再读一次数据；别再单独触发第二次读。
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -112,6 +123,7 @@ export function TodayPage() {
       } catch (reason: unknown) {
         if (!cancelled) {
           setError(toUserMessage(reason));
+          setReady(true);
         }
       }
     })();
@@ -120,12 +132,17 @@ export function TodayPage() {
     };
   }, [container, date, load]);
 
+  // 页签切回今日时后台补一次读，界面先用旧数据顶着。
   useEffect(() => {
-    void load().catch((reason: unknown) => {
-      setError(toUserMessage(reason));
-      setReady(true);
-    });
-  }, [load, version]);
+    function onShown(event: Event): void {
+      if ((event as CustomEvent<string>).detail !== 'today') {
+        return;
+      }
+      void load().catch(() => undefined);
+    }
+    window.addEventListener('app:tab-shown', onShown);
+    return () => window.removeEventListener('app:tab-shown', onShown);
+  }, [load]);
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {

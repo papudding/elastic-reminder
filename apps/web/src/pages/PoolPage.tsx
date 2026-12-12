@@ -155,10 +155,9 @@ export function PoolPage() {
   }
 
   const load = useCallback(async () => {
-    const [all, remind, settings] = await Promise.all([
+    const [all, report] = await Promise.all([
       container.taskPool.listPool(),
-      container.stale.listRemindCandidates(),
-      container.settings.getSettings(),
+      container.stale.inspect(),
     ]);
     setTasks(
       all.filter(
@@ -172,14 +171,25 @@ export function PoolPage() {
       ),
     );
     setChildren(groupChildren(all));
-    setStaleIds(new Set(remind.map((task) => task.id)));
-    const freezable = await container.stale.scanStale(settings.staleFreezeDays);
-    setFreezeIds(new Set(freezable.map((task) => task.id)));
+    setStaleIds(new Set(report.remind.map((task) => task.id)));
+    setFreezeIds(new Set(report.freeze.map((task) => task.id)));
   }, [container]);
 
   useEffect(() => {
     void load().catch((reason: unknown) => setError(toUserMessage(reason)));
   }, [load, version]);
+
+  // 页签切回任务库时后台补一次读。
+  useEffect(() => {
+    function onShown(event: Event): void {
+      if ((event as CustomEvent<string>).detail !== 'pool') {
+        return;
+      }
+      void load().catch(() => undefined);
+    }
+    window.addEventListener('app:tab-shown', onShown);
+    return () => window.removeEventListener('app:tab-shown', onShown);
+  }, [load]);
 
   async function addTask(): Promise<void> {
     try {

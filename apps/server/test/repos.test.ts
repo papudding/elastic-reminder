@@ -89,6 +89,20 @@ describe('存储直通接口', () => {
     expect((await send('GET', '/api/repos/tasks/task-1')).status).toBe(404);
   });
 
+  it('按 id 批量取任务，缺的跳过', async () => {
+    await send('POST', '/api/repos/tasks', makeTask({ id: 'batch-1', title: '甲' }));
+    await send('POST', '/api/repos/tasks', makeTask({ id: 'batch-2', title: '乙' }));
+
+    const res = await send('GET', '/api/repos/tasks?ids=batch-1,batch-2,missing');
+    const tasks = (await res.json()) as { id: string; title: string }[];
+
+    expect(tasks.map((task) => task.id).sort()).toEqual(['batch-1', 'batch-2']);
+    expect(await (await send('GET', '/api/repos/tasks?ids=')).json()).toHaveLength(0);
+
+    await send('DELETE', '/api/repos/tasks/batch-1');
+    await send('DELETE', '/api/repos/tasks/batch-2');
+  });
+
   it('删主任务时子任务与今日项一起清掉', async () => {
     await send('POST', '/api/repos/tasks', makeTask({ id: 'parent' }));
     await send('POST', '/api/repos/tasks', makeTask({ id: 'child', parentId: 'parent' }));

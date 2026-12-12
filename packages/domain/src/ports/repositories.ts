@@ -10,6 +10,8 @@ export interface TaskFilter {
 
 export interface TaskRepository {
   get(id: string): Promise<Task | null>;
+  /** 一次取多个任务，省掉逐条查的往返。 */
+  listByIds(ids: string[]): Promise<Task[]>;
   list(filter?: TaskFilter): Promise<Task[]>;
   insert(task: Task): Promise<void>;
   update(task: Task): Promise<void>;

@@ -28,6 +28,21 @@ export class StaleGovernanceService {
       .sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt));
   }
 
+  /** 任务库页要同时看提醒和冷冻两批，共用一次库读取，别再各扫一遍。 */
+  async inspect(freezeDays?: number): Promise<{ remind: Task[]; freeze: Task[] }> {
+    const [settings, tasks] = await Promise.all([
+      this.deps.settings.get(),
+      this.deps.tasks.list({ kind: 'flexible', status: ['pool'] }),
+    ]);
+    const now = this.deps.clock.now().getTime();
+    const hit = (days: number, task: Task): boolean => Date.parse(task.lastTouchedAt) <= now - days * DAY_MS;
+    const byAge = (a: Task, b: Task): number => a.lastTouchedAt.localeCompare(b.lastTouchedAt);
+    return {
+      remind: tasks.filter((task) => hit(settings.staleRemindDays, task)).sort(byAge),
+      freeze: tasks.filter((task) => hit(freezeDays ?? settings.staleFreezeDays, task)).sort(byAge),
+    };
+  }
+
   /** FR-61：约一年未触动，提示「这事儿还想去吗」。 */
   async listRemindCandidates(): Promise<Task[]> {
     const settings = await this.deps.settings.get();

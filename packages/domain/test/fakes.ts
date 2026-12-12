@@ -32,6 +32,12 @@ export class FakeTaskRepository implements TaskRepository {
     return this.items.get(id) ?? null;
   }
 
+  async listByIds(ids: string[]): Promise<Task[]> {
+    return ids
+      .map((id) => this.items.get(id))
+      .filter((task): task is Task => task !== undefined);
+  }
+
   async list(filter?: TaskFilter): Promise<Task[]> {
     let result = [...this.items.values()];
     if (filter?.status !== undefined) {

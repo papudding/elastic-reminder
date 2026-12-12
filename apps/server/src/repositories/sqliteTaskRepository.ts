@@ -91,6 +91,17 @@ export class SqliteTaskRepository implements TaskRepository {
     return row === undefined ? null : toTask(row);
   }
 
+  async listByIds(ids: string[]): Promise<Task[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const marks = ids.map(() => '?').join(', ');
+    const rows = this.db
+      .prepare(`SELECT ${COLUMNS} FROM tasks WHERE id IN (${marks})`)
+      .all(...ids) as unknown as TaskRow[];
+    return rows.map(toTask);
+  }
+
   async list(filter?: TaskFilter): Promise<Task[]> {
     const conditions: string[] = [];
     const params: (string | number | null)[] = [];
