@@ -31,11 +31,24 @@ export interface AdminClient {
 
 const ADVANCED_KEYS = new Set(['ELASTIC_REMINDER_ADMIN_TOKEN']);
 
+const TOKEN_KEY = 'elastic-reminder.admin-token';
+
+export class AdminUnauthorized extends Error {}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = window.localStorage.getItem(TOKEN_KEY) ?? '';
   const res = await fetch(path, {
     ...init,
-    headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
+    headers: {
+      'content-type': 'application/json',
+      ...(token === '' ? {} : { 'x-admin-token': token }),
+      ...(init?.headers ?? {}),
+    },
   });
+  if (res.status === 401) {
+    window.localStorage.removeItem(TOKEN_KEY);
+    throw new AdminUnauthorized('需要面板口令');
+  }
   const text = await res.text();
   const body = text === '' ? null : (JSON.parse(text) as unknown);
   if (!res.ok) {

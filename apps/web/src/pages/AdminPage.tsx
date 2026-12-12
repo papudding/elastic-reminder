@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createAdminClient, ADMIN_KEYS, type AdminLogs, type AdminOverview } from '../data/adminClient';
+import { AdminUnauthorized, createAdminClient, ADMIN_KEYS, type AdminLogs, type AdminOverview } from '../data/adminClient';
 
 const LABELS: Record<string, string> = {
   BARK_KEY: 'Bark 设备 key',
@@ -41,7 +41,7 @@ export function AdminPage() {
       setOverview(await client.overview());
       setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : '读不到运行状态');
+      setError(err instanceof AdminUnauthorized ? '需要面板口令' : err instanceof Error ? err.message : '读不到运行状态');
     }
   }, []);
 
@@ -99,6 +99,35 @@ export function AdminPage() {
     }
   };
 
+  const [tokenDraft, setTokenDraft] = useState('');
+  if (error === '需要面板口令') {
+    return (
+      <section className="page">
+        <h2 className="page-title">运维</h2>
+        <p className="muted">这台服务器设了面板口令（ELASTIC_REMINDER_ADMIN_TOKEN），填一次会记在这个浏览器里。</p>
+        <label className="field">
+          <span className="field-label">面板口令</span>
+          <input
+            className="input"
+            type="password"
+            value={tokenDraft}
+            onChange={(event) => setTokenDraft(event.currentTarget.value)}
+            placeholder="x-admin-token"
+          />
+        </label>
+        <button
+          className="btn btn-primary"
+          onClick={() => {
+            window.localStorage.setItem('elastic-reminder.admin-token', tokenDraft.trim());
+            setError('');
+            void load();
+          }}
+        >
+          进入
+        </button>
+      </section>
+    );
+  }
   if (error !== '' && overview === null) {
     return (
       <section className="page">
