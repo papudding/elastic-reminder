@@ -1760,3 +1760,22 @@ select.input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- 重复日程 ---------- */
+
+.repeat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.input-repeat {
+  width: 128px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

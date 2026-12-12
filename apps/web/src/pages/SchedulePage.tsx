@@ -5,6 +5,7 @@ import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
+import { WEEKDAY_LABELS, weekdayOf, weeklyOccurrences } from '../app/recurrence';
 import { DayTimeline } from '../components/DayTimeline';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
@@ -38,9 +39,20 @@ interface Draft {
   end: string;
   allDay: boolean;
   remind: string;
+  weekly: boolean;
+  weekdays: number[];
 }
 
-const EMPTY_DRAFT: Draft = { label: '', note: '', start: '09:00', end: '10:00', allDay: false, remind: '10' };
+const EMPTY_DRAFT: Draft = {
+  label: '',
+  note: '',
+  start: '09:00',
+  end: '10:00',
+  allDay: false,
+  remind: '10',
+  weekly: false,
+  weekdays: [],
+};
 
 /** 需求 P3：按日期维护忙碌时段（日程），带备注、全天、提醒提前量。 */
 export function SchedulePage() {
@@ -90,12 +102,42 @@ export function SchedulePage() {
       end: block.end,
       allDay: block.allDay,
       remind: block.remindMinutes === null ? '' : String(block.remindMinutes),
+      weekly: false,
+      weekdays: [],
     });
   }
 
   function resetDraft(): void {
     setEditingId(null);
     setDraft(EMPTY_DRAFT);
+  }
+
+  function toggleWeekday(day: number): void {
+    // 连点多个周几时用函数式更新，避免拿到过期的 draft。
+    setDraft((current) => ({
+      ...current,
+      weekdays: current.weekdays.includes(day)
+        ? current.weekdays.filter((item) => item !== day)
+        : [...current.weekdays, day].sort((a, b) => a - b),
+    }));
+  }
+
+  /** 重复日程只是「同一天加一份」，所以一次提交就是多次 add。 */
+  function occurrencesForDraft(): string[] {
+    if (!draft.weekly) {
+      return [date];
+    }
+    const picks = draft.weekdays.length > 0 ? draft.weekdays : [weekdayOf(date)];
+    return weeklyOccurrences(date, picks, 8);
+  }
+
+  function alreadyThere(day: string, payload: { label: string; start: string; end: string }): boolean {
+    const context = contexts.find((item) => item.date === day);
+    return (
+      context?.busyBlocks.some(
+        (block) => block.label === payload.label && block.start === payload.start && block.end === payload.end,
+      ) ?? false
+    );
   }
 
   return (
@@ -178,6 +220,42 @@ export function SchedulePage() {
           aria-label="日程备注"
           onChange={(event) => setDraft({ ...draft, note: event.target.value })}
         />
+        {editingId === null && (
+          <div className="repeat-row">
+            <select
+              className="input input-repeat"
+              value={draft.weekly ? 'weekly' : 'none'}
+              aria-label="重复"
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  weekly: event.target.value === 'weekly',
+                  weekdays: draft.weekdays,
+                })
+              }
+            >
+              <option value="none">不重复</option>
+              <option value="weekly">每周</option>
+            </select>
+            {draft.weekly && (
+              <div className="chip-row">
+                {WEEKDAY_LABELS.map((label, day) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={draft.weekdays.includes(day) ? 'chip chip-on' : 'chip'}
+                    onClick={() => toggleWeekday(day)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {draft.weekly && editingId === null && (
+          <p className="muted">会把未来 8 周里选中的周几都加上，每天单独存：改某一天不影响其他天。</p>
+        )}
         <div className="card-actions">
           <button
             type="button"
@@ -194,7 +272,18 @@ export function SchedulePage() {
                   remindMinutes: remindValue,
                 };
                 if (editingId === null) {
-                  await container.dayContext.addBusyBlock(date, payload);
+                  const days = occurrencesForDraft();
+                  let added = 0;
+                  for (const day of days) {
+                    if (alreadyThere(day, payload)) {
+                      continue;
+                    }
+                    await container.dayContext.addBusyBlock(day, payload);
+                    added += 1;
+                  }
+                  if (days.length > 1) {
+                    setError(`已加到 ${added} 天${added === 0 ? '（这些天已经有一样的日程）' : ''}`);
+                  }
                 } else {
                   await container.dayContext.updateBusyBlock(date, editingId, payload);
                 }
