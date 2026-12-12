@@ -82,4 +82,44 @@ CREATE TABLE today_entries (
     expect(row).toEqual({ suggested_start: null, suggested_end: null });
     db.close();
   });
+
+  it('固定时间：v6 老库补 fixed_time 列，老数据留空', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'elastic-migrate-'));
+    const path = join(dir, 'db.sqlite');
+    const old = new DatabaseSync(path);
+    old.exec(`
+CREATE TABLE tasks (
+  id TEXT PRIMARY KEY,
+  parent_id TEXT REFERENCES tasks(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL CHECK (kind IN ('flexible', 'routine')),
+  tags TEXT NOT NULL DEFAULT '[]',
+  weight TEXT NOT NULL DEFAULT 'medium' CHECK (weight IN ('light', 'medium', 'heavy')),
+  progress INTEGER NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
+  status TEXT NOT NULL DEFAULT 'pool' CHECK (status IN ('pool', 'today', 'done', 'archived', 'frozen')),
+  cycle TEXT CHECK (cycle IN ('daily', 'weekday', 'weekend', 'weekly')),
+  cycle_weekday INTEGER CHECK (cycle_weekday IS NULL OR cycle_weekday BETWEEN 0 AND 6),
+  estimated_minutes INTEGER,
+  "order" INTEGER NOT NULL DEFAULT 0,
+  last_touched_at TEXT NOT NULL,
+  rejected_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  archived_at TEXT
+);`);
+    old.exec(
+      `INSERT INTO tasks (id, parent_id, title, note, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at)
+       VALUES ('r1', NULL, '每天喝水', '', 'routine', '[]', 'light', 0, 'pool', 'daily', NULL, NULL, 0, '2026-01-01T00:00:00.000Z', NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', NULL)`,
+    );
+    old.close();
+
+    const db = openDatabase(path);
+    const columns = (db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).map((c) => c.name);
+    expect(columns).toContain('fixed_time');
+    expect(db.prepare("SELECT fixed_time FROM tasks WHERE id = 'r1'").get()).toEqual({ fixed_time: null });
+    db.prepare("UPDATE tasks SET fixed_time = '09:00' WHERE id = 'r1'").run();
+    expect(db.prepare("SELECT fixed_time FROM tasks WHERE id = 'r1'").get()).toEqual({ fixed_time: '09:00' });
+    db.close();
+  });
 });

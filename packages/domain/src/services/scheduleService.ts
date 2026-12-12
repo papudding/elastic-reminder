@@ -8,6 +8,7 @@ import {
   historyWindow,
   learnedBias,
   suggestSlots,
+  toMinutes,
   type SchedulableItem,
 } from '../rules/index.js';
 
@@ -57,6 +58,8 @@ export class ScheduleService {
         source: entry.source,
         weight: task.weight,
         estimatedMinutes: task.estimatedMinutes,
+        // 固定项自己带时间点，排布时钉住不动。
+        fixedStart: task.kind === 'routine' && task.fixedTime !== null ? toMinutes(task.fixedTime) : null,
       });
     }
     if (pending.length === 0) {

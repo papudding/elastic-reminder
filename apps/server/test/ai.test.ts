@@ -149,6 +149,7 @@ describe('DeepSeekAdvisor 真实调用', () => {
       cycle: null,
       cycleWeekday: null,
       estimatedMinutes: null,
+      fixedTime: null,
       order: 0,
       lastTouchedAt: '2026-12-11T00:00:00.000Z',
       lastRejectedAt: null,

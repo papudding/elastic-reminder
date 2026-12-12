@@ -125,3 +125,4 @@
 | --- | --- | --- |
 | 今日时间线视图 | `apps/web/src/app/timeline.ts`（纯函数：窗口、分道、时刻线）、`apps/web/src/components/DayTimeline.tsx`、今日页「列表 / 时间线」切换（`elastic-reminder.today-view`） | 已实现，10 项单测；点块回列表并定位卡片；固定项按周期着色 |
 | 语音输入的可用性提示 | `apps/web/src/app/voice.ts`（`voiceAvailability` / `voiceHint`）、`SaySheet` | 已实现，4 项单测；http 打开提示换 https，无接口的浏览器提示改打字；语音只在 https 或 localhost 生效（Web Speech 的硬限制） |
+| 固定项的固定时间 | `task.fixedTime`（`HH:mm`）、`suggestSlots` 的 `fixedStart`、`RoutineService.setFixedTime`、固定项页的时间输入 | 已实现；SQLite 加 `fixed_time` 列（SCHEMA_VERSION 7），排布钉点、当天立即挪位，8 项单测（规则 3、服务 3、迁移 2） |

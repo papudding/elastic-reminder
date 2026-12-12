@@ -24,6 +24,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     cycle: null,
     cycleWeekday: null,
     estimatedMinutes: 60,
+    fixedTime: null,
     order: 0,
     lastTouchedAt: '2026-12-11T00:00:00.000Z',
     lastRejectedAt: null,

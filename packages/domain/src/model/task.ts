@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoTimestampSchema } from './common.js';
+import { hhmmSchema, isoTimestampSchema } from './common.js';
 
 export const taskKindSchema = z.enum(['flexible', 'routine']);
 export type TaskKind = z.infer<typeof taskKindSchema>;
@@ -43,6 +43,8 @@ export const taskSchema = z.object({
   cycle: cycleSchema.nullable().default(null),
   cycleWeekday: cycleWeekdaySchema.nullable().default(null),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().default(null),
+  /** 固定项的固定时间（HH:mm），排布时钉在这个点上，不被空档算法挪动。 */
+  fixedTime: hhmmSchema.nullable().default(null),
   order: z.number().int().min(0).default(0),
   lastTouchedAt: isoTimestampSchema,
   /** FR-70：最近一次被「换一条 / 放回库里」换掉的时间，给 AI 提示词当负反馈。 */
@@ -53,6 +55,9 @@ export const taskSchema = z.object({
 }).refine((value) => isCycleWeekdayValid(value.cycle, value.cycleWeekday), {
   message: '每周固定项需要指定周几，其余周期不能带周几',
   path: ['cycleWeekday'],
+}).refine((value) => value.fixedTime === null || value.kind === 'routine', {
+  message: '只有每日固定项可以设固定时间',
+  path: ['fixedTime'],
 });
 export type Task = z.infer<typeof taskSchema>;
 
@@ -66,6 +71,7 @@ export const createTaskInputSchema = z.object({
   cycle: cycleSchema.nullable().default(null),
   cycleWeekday: cycleWeekdaySchema.nullable().default(null),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().default(null),
+  fixedTime: hhmmSchema.nullable().default(null),
 });
 export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
 
@@ -77,6 +83,7 @@ export const updateTaskInputSchema = z.object({
   cycle: cycleSchema.nullable().optional(),
   cycleWeekday: cycleWeekdaySchema.nullable().optional(),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().optional(),
+  fixedTime: hhmmSchema.nullable().optional(),
 });
 export type UpdateTaskInput = z.input<typeof updateTaskInputSchema>;
 

@@ -7,6 +7,8 @@ export interface SchedulableItem {
   source: TodayEntrySource;
   weight: TaskWeight;
   estimatedMinutes: number | null;
+  /** 固定项的固定时间（分钟），给了就钉在这个点上，其余条目绕开。 */
+  fixedStart?: number | null;
 }
 
 export interface SlotSuggestion {
@@ -31,19 +33,45 @@ export function suggestSlots(
   options: { bias?: number } = {},
 ): SlotSuggestion[] {
   const bias = options.bias ?? 1;
+  const durationOf = (item: SchedulableItem): number =>
+    // FR-73：只有没填预估的才吃习惯校准，用户自己写的分钟数不动。
+    item.estimatedMinutes ?? applyBias(SLOT_DEFAULT_MINUTES[item.weight], bias);
+
+  const suggestions: SlotSuggestion[] = [];
+
+  // 固定时间先钉住：跟着用户给的点走，既不看空档也不被挪动。
+  const fixedItems = items
+    .filter((item) => item.fixedStart !== null && item.fixedStart !== undefined)
+    .sort((a, b) => (a.fixedStart ?? 0) - (b.fixedStart ?? 0));
+  for (const item of fixedItems) {
+    const start = item.fixedStart ?? 0;
+    suggestions.push({
+      taskId: item.taskId,
+      slot: { start: formatMinutes(start), end: formatMinutes(start + durationOf(item)) },
+    });
+  }
+
   const blocked: BusyBlock[] = [
     ...busyBlocks,
     ...occupied.map((slot, index) => ({ id: `occupied-${index}`, start: slot.start, end: slot.end, label: '' })),
+    ...suggestions.map((suggestion, index) => ({
+      id: `fixed-${index}`,
+      start: suggestion.slot.start,
+      end: suggestion.slot.end,
+      label: '',
+    })),
   ];
   const windows = freeWindows(range, blocked).map((slot) => ({
     start: toMinutes(slot.start),
     end: toMinutes(slot.end),
   }));
-  if (windows.length === 0) {
-    return [];
+
+  const floating = items.filter((item) => item.fixedStart === null || item.fixedStart === undefined);
+  if (windows.length === 0 || floating.length === 0) {
+    return suggestions;
   }
 
-  const ordered = [...items].sort((a, b) => {
+  const ordered = [...floating].sort((a, b) => {
     if (a.source === 'routine' && b.source !== 'routine') {
       return -1;
     }
@@ -53,13 +81,11 @@ export function suggestSlots(
     return WEIGHT_RANK[a.weight] - WEIGHT_RANK[b.weight];
   });
 
-  const suggestions: SlotSuggestion[] = [];
   let windowIndex = 0;
   let cursor = windows[0]?.start ?? 0;
 
   for (const item of ordered) {
-    // FR-73：只有没填预估的才吃习惯校准，用户自己写的分钟数不动。
-    const duration = item.estimatedMinutes ?? applyBias(SLOT_DEFAULT_MINUTES[item.weight], bias);
+    const duration = durationOf(item);
     let index = windowIndex;
     let start = index === windowIndex ? cursor : (windows[index]?.start ?? 0);
     while (index < windows.length && (windows[index]?.end ?? 0) - start < duration) {

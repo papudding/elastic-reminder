@@ -40,6 +40,7 @@ export function RoutinesPage() {
   const [title, setTitle] = useState('');
   const [cycle, setCycle] = useState<Cycle>('daily');
   const [cycleWeekday, setCycleWeekday] = useState(() => weekdayOf(localDate()));
+  const [fixedTime, setFixedTime] = useState('');
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
   const [pendingDemote, setPendingDemote] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,14 +101,28 @@ export function RoutinesPage() {
                 kind: 'routine',
                 cycle,
                 cycleWeekday: cycle === 'weekly' ? cycleWeekday : null,
+                fixedTime: fixedTime === '' ? null : fixedTime,
               });
               setTitle('');
+              setFixedTime('');
             })
           }
         >
           添加
         </button>
       </div>
+
+      <label className="routine-time">
+        <span className="muted">固定时间</span>
+        <input
+          type="time"
+          className="input input-time"
+          value={fixedTime}
+          aria-label="新增固定项的固定时间"
+          onChange={(event) => setFixedTime(event.target.value)}
+        />
+        <span className="muted">不填就交给自动排布</span>
+      </label>
 
       {cycle === 'weekly' && (
         <div className="chips" role="group" aria-label="每周几">
@@ -133,6 +148,7 @@ export function RoutinesPage() {
         <article key={routine.id} className="card">
           <div className="card-head">
             <span className="badge">{cycleText(routine)}</span>
+            {routine.fixedTime !== null && <span className="badge badge-time">{routine.fixedTime}</span>}
             {routine.status === 'archived' && <span className="muted">已归档</span>}
           </div>
           <h3 className="card-title">{routine.title}</h3>
@@ -146,6 +162,21 @@ export function RoutinesPage() {
               这段时间经常隐藏它，要不要降级进弹性库，或者干脆删掉？
             </p>
           )}
+          <label className="routine-time">
+            <span className="muted">固定时间</span>
+            <input
+              type="time"
+              className="input input-time"
+              value={routine.fixedTime ?? ''}
+              aria-label={`${routine.title} 的固定时间`}
+              onChange={(event) => {
+                const value = event.target.value;
+                void run(() =>
+                  container.routines.setFixedTime(routine.id, value === '' ? null : value, localDate()),
+                );
+              }}
+            />
+          </label>
           <div className="card-actions">
             <button type="button" className="btn" onClick={() => setPendingDemote(routine)}>
               降级进弹性库

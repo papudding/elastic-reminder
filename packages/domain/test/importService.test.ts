@@ -260,6 +260,7 @@ describe('导入的设置不合法', () => {
       cycle: null,
       cycleWeekday: null,
       estimatedMinutes: null,
+      fixedTime: null,
       order: 0,
       lastTouchedAt: '2026-12-01T00:00:00.000Z',
       lastRejectedAt: null,

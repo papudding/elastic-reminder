@@ -22,6 +22,7 @@ function legacyTask(id: string): Task {
     cycle: null,
     cycleWeekday: null,
     estimatedMinutes: null,
+    fixedTime: null,
     order: 0,
     lastTouchedAt: '2026-01-01T00:00:00.000Z',
     lastRejectedAt: null,

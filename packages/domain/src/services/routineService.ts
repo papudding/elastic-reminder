@@ -10,7 +10,7 @@ import {
   type UpdateTaskInput,
 } from '../model/index.js';
 import type { Clock, DayContextRepository, DayPlanRepository, IdGenerator, TaskRepository } from '../ports/index.js';
-import { isRoutineActive } from '../rules/index.js';
+import { formatMinutes, isRoutineActive, SLOT_DEFAULT_MINUTES, toMinutes } from '../rules/index.js';
 import type { TaskPoolService } from './taskPoolService.js';
 
 export interface RoutineServiceDeps {
@@ -46,6 +46,41 @@ export class RoutineService {
     return this.deps.taskPool.updateTask(id, input);
   }
 
+  /**
+   * 固定项的时间点：今天还没做的固定项当场挪过去，明天起由排布直接钉住。
+   * 传 null 表示取消固定时间。
+   */
+  async setFixedTime(id: string, fixedTime: string | null, date: string): Promise<Task> {
+    const task = await this.deps.tasks.get(id);
+    if (task === null) {
+      throw new NotFoundError(`任务 ${id}`);
+    }
+    if (task.kind !== 'routine') {
+      throw new ConflictError('只有每日固定项可以设固定时间');
+    }
+    const updated = await this.deps.taskPool.updateTask(id, { fixedTime });
+    if (fixedTime === null) {
+      return updated;
+    }
+    const plan = await this.deps.dayPlans.get(date);
+    const entry = plan.entries.find(
+      (item) => item.taskId === id && item.completedAt === null && item.skippedAt === null,
+    );
+    if (entry === undefined) {
+      return updated;
+    }
+    const start = toMinutes(fixedTime);
+    const duration = task.estimatedMinutes ?? SLOT_DEFAULT_MINUTES[task.weight];
+    const slot = { start: formatMinutes(start), end: formatMinutes(start + duration) };
+    const entries = plan.entries.map((item) =>
+      item.id === entry.id
+        ? todayEntrySchema.parse({ ...item, recommendedSlot: slot, suggestedSlot: slot, slotIgnored: false })
+        : item,
+    );
+    await this.deps.dayPlans.save({ date, entries });
+    return updated;
+  }
+
   async deleteRoutine(id: string): Promise<void> {
     await this.deps.taskPool.deleteTask(id);
   }
@@ -65,6 +100,7 @@ export class RoutineService {
       kind: 'flexible',
       cycle: null,
       cycleWeekday: null,
+      fixedTime: null,
       status: 'pool',
       updatedAt: now,
       lastTouchedAt: now,

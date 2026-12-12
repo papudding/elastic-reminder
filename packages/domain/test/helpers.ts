@@ -16,6 +16,7 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
     cycle: null,
     cycleWeekday: null,
     estimatedMinutes: null,
+    fixedTime: null,
     order: 0,
     lastTouchedAt: BASE_TIME,
     lastRejectedAt: null,

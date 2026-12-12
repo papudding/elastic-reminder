@@ -173,3 +173,36 @@ describe('skipCounts（FR-34 跳过次数）', () => {
     expect(await harness.today.getToday('2026-12-05')).toHaveLength(0);
   });
 });
+
+describe('固定时间', () => {
+  it('弹性任务不能设固定时间', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '回邮件', kind: 'flexible' });
+
+    await expect(harness.routines.setFixedTime(task.id, '09:00', '2026-12-12')).rejects.toThrow(ConflictError);
+  });
+
+  it('设了时间就把今天的固定项挪到那个点', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '每天喝水', kind: 'routine', cycle: 'daily' });
+    await harness.routines.materializeForDate('2026-12-12');
+    const before = await harness.dayPlans.get('2026-12-12');
+    expect(before.entries[0]?.recommendedSlot).toBeNull();
+
+    await harness.routines.setFixedTime(routine.id, '15:00', '2026-12-12');
+
+    const plan = await harness.dayPlans.get('2026-12-12');
+    expect(plan.entries[0]?.recommendedSlot).toEqual({ start: '15:00', end: '15:30' });
+    expect(plan.entries[0]?.suggestedSlot).toEqual({ start: '15:00', end: '15:30' });
+  });
+
+  it('清除固定时间后明天回到自动排布', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '每天喝水', kind: 'routine', cycle: 'daily' });
+    await harness.routines.setFixedTime(routine.id, '15:00', '2026-12-12');
+    await harness.routines.setFixedTime(routine.id, null, '2026-12-12');
+
+    const stored = await harness.tasks.get(routine.id);
+    expect(stored?.fixedTime).toBeNull();
+  });
+});

@@ -2,10 +2,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import { NotFoundError, taskSchema, type Task, type TaskFilter, type TaskRepository } from '@elastic-reminder/domain';
 
 const COLUMNS =
-  'id, parent_id, title, note, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
-const PLACEHOLDERS = Array.from({ length: 18 }, () => '?').join(', ');
+  'id, parent_id, title, note, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, fixed_time, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
+const PLACEHOLDERS = Array.from({ length: 19 }, () => '?').join(', ');
 const UPDATE_SET =
-  'parent_id = ?, title = ?, note = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, estimated_minutes = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
+  'parent_id = ?, title = ?, note = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, estimated_minutes = ?, fixed_time = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
 
 interface TaskRow {
   id: string;
@@ -20,6 +20,7 @@ interface TaskRow {
   cycle: string | null;
   cycle_weekday: number | null;
   estimated_minutes: number | null;
+  fixed_time: string | null;
   order: number;
   last_touched_at: string;
   rejected_at: string | null;
@@ -42,6 +43,7 @@ function toTask(row: TaskRow): Task {
     cycle: row.cycle,
     cycleWeekday: row.cycle_weekday,
     estimatedMinutes: row.estimated_minutes,
+    fixedTime: row.fixed_time,
     order: row.order,
     lastTouchedAt: row.last_touched_at,
     lastRejectedAt: row.rejected_at,
@@ -65,6 +67,7 @@ function toValues(task: Task): (string | number | null)[] {
     task.cycle,
     task.cycleWeekday,
     task.estimatedMinutes,
+    task.fixedTime,
     task.order,
     task.lastTouchedAt,
     task.lastRejectedAt,

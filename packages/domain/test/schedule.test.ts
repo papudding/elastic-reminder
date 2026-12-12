@@ -70,3 +70,49 @@ describe('suggestSlots（FR-73）', () => {
     expect(slots).toEqual([]);
   });
 });
+
+describe('固定时间（固定项）', () => {
+  it('给了固定时间的条目钉在点上，不看空档', () => {
+    const busy = [{ id: 'b1', start: '09:00', end: '12:00', label: '开会' }];
+    const slots = suggestSlots(
+      [{ taskId: 'routine', source: 'routine', weight: 'light', estimatedMinutes: 20, fixedStart: 10 * 60 }],
+      [],
+      busy,
+      RANGE,
+    );
+
+    expect(slots).toEqual([{ taskId: 'routine', slot: { start: '10:00', end: '10:20' } }]);
+  });
+
+  it('其它条目绕开固定时间', () => {
+    const slots = suggestSlots(
+      [
+        { taskId: 'routine', source: 'routine', weight: 'light', estimatedMinutes: 30, fixedStart: 9 * 60 },
+        item('heavy', 'heavy'),
+      ],
+      [],
+      [],
+      RANGE,
+    );
+
+    expect(slots).toEqual([
+      { taskId: 'routine', slot: { start: '09:00', end: '09:30' } },
+      { taskId: 'heavy', slot: { start: '09:30', end: '10:30' } },
+    ]);
+  });
+
+  it('两个固定时间各就各位', () => {
+    const slots = suggestSlots(
+      [
+        { taskId: 'b', source: 'routine', weight: 'light', estimatedMinutes: 15, fixedStart: 8 * 60 },
+        { taskId: 'a', source: 'routine', weight: 'light', estimatedMinutes: 15, fixedStart: 7 * 60 },
+      ],
+      [],
+      [],
+      RANGE,
+    );
+
+    expect(slots.map((slot) => slot.taskId)).toEqual(['a', 'b']);
+    expect(slots.map((slot) => slot.slot.start)).toEqual(['07:00', '08:00']);
+  });
+});

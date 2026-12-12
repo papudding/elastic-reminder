@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS tasks (
@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   cycle TEXT CHECK (cycle IN ('daily', 'weekday', 'weekend', 'weekly')),
   cycle_weekday INTEGER CHECK (cycle_weekday IS NULL OR cycle_weekday BETWEEN 0 AND 6),
   estimated_minutes INTEGER,
+  fixed_time TEXT,
   "order" INTEGER NOT NULL DEFAULT 0,
   last_touched_at TEXT NOT NULL,
   rejected_at TEXT,

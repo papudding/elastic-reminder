@@ -20,6 +20,7 @@ const TASK_COLUMN_LIST = [
   'cycle',
   'cycle_weekday',
   'estimated_minutes',
+  'fixed_time',
   '"order"',
   'last_touched_at',
   'rejected_at',
@@ -45,6 +46,7 @@ CREATE TABLE tasks_next (
   cycle TEXT CHECK (cycle IN ('daily', 'weekday', 'weekend', 'weekly')),
   cycle_weekday INTEGER CHECK (cycle_weekday IS NULL OR cycle_weekday BETWEEN 0 AND 6),
   estimated_minutes INTEGER,
+  fixed_time TEXT,
   "order" INTEGER NOT NULL DEFAULT 0,
   last_touched_at TEXT NOT NULL,
   rejected_at TEXT,
@@ -107,6 +109,10 @@ function migrateTasksForWeekly(db: DatabaseSync): void {
   if (!taskColumns(db).includes('rejected_at')) {
     // FR-70：负反馈时间，老库补一列即可，没有 CHECK 约束。
     db.exec('ALTER TABLE tasks ADD COLUMN rejected_at TEXT');
+  }
+  if (!taskColumns(db).includes('fixed_time')) {
+    // 固定项的固定时间（HH:mm），老库补一列，没有 CHECK 约束。
+    db.exec('ALTER TABLE tasks ADD COLUMN fixed_time TEXT');
   }
 }
 
