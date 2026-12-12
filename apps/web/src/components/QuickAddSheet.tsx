@@ -22,6 +22,8 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
   const [weight, setWeight] = useState<TaskWeight>('medium');
   const [tags, setTags] = useState<string[]>([]);
   const [estimate, setEstimate] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [dueTime, setDueTime] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   if (!open) {
@@ -41,11 +43,15 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
         weight,
         tags,
         estimatedMinutes: estimate.trim() === '' ? null : Number(estimate),
+        dueDate: dueDate === '' ? null : dueDate,
+        dueTime: dueDate !== '' && dueTime !== '' ? dueTime : null,
       });
       setTitle('');
       setTags([]);
       setWeight('medium');
       setEstimate('');
+      setDueDate('');
+      setDueTime('');
       setError(null);
       bump();
       onClose();
@@ -102,6 +108,27 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
             placeholder="例如 30"
             onChange={(event) => setEstimate(event.target.value)}
           />
+        </label>
+
+        <label className="field">
+          <span>约期（可不填：那天才进清单，之前不抽）</span>
+          <div className="row">
+            <input
+              className="input"
+              type="date"
+              aria-label="约期日期"
+              value={dueDate}
+              onChange={(event) => setDueDate(event.target.value)}
+            />
+            <input
+              className="input input-time"
+              type="time"
+              aria-label="约期时间"
+              value={dueTime}
+              disabled={dueDate === ''}
+              onChange={(event) => setDueTime(event.target.value)}
+            />
+          </div>
         </label>
 
         {error !== null && <p className="notice notice-error">{error}</p>}

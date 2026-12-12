@@ -27,6 +27,14 @@ export interface TodayServiceDeps {
 
 const SOURCE_PRIORITY: Record<TodayEntrySource, number> = { routine: 0, draw: 1, manual: 2 };
 
+/** HH:mm 加分钟，跨天按 24h 取模（约期只在本日内用）。 */
+function addMinutes(hhmm: string, minutes: number): string {
+  const total = (toMinutes(hhmm) + minutes) % (24 * 60);
+  const hh = String(Math.floor(total / 60)).padStart(2, '0');
+  const mm = String(total % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 export class TodayService {
   private readonly deps: TodayServiceDeps;
 
@@ -52,6 +60,53 @@ export class TodayService {
       }
     }
     return items;
+  }
+
+  /**
+   * 约期就在今天的任务直接放进清单（不占抽取名额）。
+   * 带 dueTime 的钉在那一刻，没带的留给排布算法。
+   */
+  async includeDueTasks(date: string): Promise<number> {
+    const tasks = await this.deps.tasks.list({ status: ['pool'] });
+    const due = tasks.filter(
+      (task) =>
+        task.dueDate === date &&
+        task.parentId === null &&
+        task.kind !== 'routine' &&
+        isDrawable(task),
+    );
+    if (due.length === 0) {
+      return 0;
+    }
+    const plan = await this.deps.dayPlans.get(date);
+    const present = new Set(plan.entries.map((entry) => entry.taskId));
+    const now = this.deps.clock.now().toISOString();
+    const added: TodayEntry[] = [];
+    for (const task of due) {
+      if (present.has(task.id)) {
+        continue;
+      }
+      const minutes = task.estimatedMinutes ?? 30;
+      const slot =
+        task.dueTime === null || task.dueTime === undefined
+          ? null
+          : { start: task.dueTime, end: addMinutes(task.dueTime, minutes) };
+      added.push(
+        todayEntrySchema.parse({
+          id: this.deps.ids.next(),
+          date,
+          taskId: task.id,
+          source: 'manual',
+          recommendedSlot: slot,
+          createdAt: now,
+        }),
+      );
+    }
+    if (added.length === 0) {
+      return 0;
+    }
+    await this.deps.dayPlans.save({ ...plan, entries: [...plan.entries, ...added] });
+    return added.length;
   }
 
   async getToday(date: string): Promise<TodayItem[]> {

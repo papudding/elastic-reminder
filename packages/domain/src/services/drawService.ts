@@ -114,7 +114,12 @@ export class DrawService {
 
     const alreadyToday = new Set(plan.entries.map((entry) => entry.taskId));
     const candidates = (await this.listCandidates()).filter(
-      (candidate) => !alreadyToday.has(candidate.task.id),
+      (candidate) =>
+        !alreadyToday.has(candidate.task.id) &&
+        // 约期在未来的任务不提前抽；到期当天由 includeDueTasks 直接放进清单。
+        (candidate.task.dueDate === null ||
+          candidate.task.dueDate === undefined ||
+          candidate.task.dueDate <= date),
     );
 
     // FR-42：填了预估耗时的任务要能放进至少一条空闲缝隙；缝隙都很短时优先轻量。

@@ -54,6 +54,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
     setDraftTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]));
   }
 
+  const today = localDate();
+
   return (
     <article className="card">
       <div className="card-head">
@@ -68,6 +70,13 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
         </span>
         <span className="muted">{WEIGHT_LABEL[task.weight]}</span>
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
+        {task.dueDate ? (
+          <span className={task.dueDate < today ? 'muted due-overdue' : 'muted'} title="约期当天才进清单">
+            约期 {task.dueDate.slice(5)}
+            {task.dueTime ? ` ${task.dueTime}` : ''}
+            {task.dueDate < today ? '（已过）' : ''}
+          </span>
+        ) : null}
         {task.tags.map((tag) => (
           <span key={tag} className="muted">
             #{tag === 'work' ? '工作' : tag === 'personal' ? '个人' : tag}

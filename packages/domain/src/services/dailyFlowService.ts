@@ -22,6 +22,8 @@ export class DailyFlowService {
     // 先扫一遍以前几天没回收的条目，服务端漏跑收官节点也不会把任务卡住。
     await this.deps.today.recycleBefore(date);
     await this.deps.routines.materializeForDate(date);
+    // 约期就在今天的任务先占位，再按剩余名额抽取。
+    await this.deps.today.includeDueTasks(date);
     const items = await this.deps.today.getToday(date);
     if (!items.some((item) => item.entry.source !== 'routine')) {
       await this.deps.draw.draw(date);

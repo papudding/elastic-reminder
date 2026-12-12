@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   cycle_weekday INTEGER CHECK (cycle_weekday IS NULL OR cycle_weekday BETWEEN 0 AND 6),
   estimated_minutes INTEGER,
   fixed_time TEXT,
+  due_date TEXT,
+  due_time TEXT,
   "order" INTEGER NOT NULL DEFAULT 0,
   last_touched_at TEXT NOT NULL,
   rejected_at TEXT,

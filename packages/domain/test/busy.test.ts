@@ -3,7 +3,7 @@ import type { BusyBlock } from '../src/model/index.js';
 import { freeWindows, isSlotFree, toMinutes } from '../src/rules/busy.js';
 
 function block(start: string, end: string): BusyBlock {
-  return { id: `${start}-${end}`, start, end, label: '' };
+  return { id: `${start}-${end}`, start, end, label: '', note: '', remindMinutes: null, allDay: false, remindPaused: false, source: 'manual' as const };
 }
 
 describe('toMinutes', () => {

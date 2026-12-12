@@ -2,10 +2,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import { NotFoundError, taskSchema, type Task, type TaskFilter, type TaskRepository } from '@elastic-reminder/domain';
 
 const COLUMNS =
-  'id, parent_id, title, note, url, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, fixed_time, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
-const PLACEHOLDERS = Array.from({ length: 20 }, () => '?').join(', ');
+  'id, parent_id, title, note, url, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, fixed_time, due_date, due_time, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
+const PLACEHOLDERS = Array.from({ length: 22 }, () => '?').join(', ');
 const UPDATE_SET =
-  'parent_id = ?, title = ?, note = ?, url = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, estimated_minutes = ?, fixed_time = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
+  'parent_id = ?, title = ?, note = ?, url = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, estimated_minutes = ?, fixed_time = ?, due_date = ?, due_time = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
 
 interface TaskRow {
   id: string;
@@ -22,6 +22,8 @@ interface TaskRow {
   cycle_weekday: number | null;
   estimated_minutes: number | null;
   fixed_time: string | null;
+  due_date: string | null;
+  due_time: string | null;
   order: number;
   last_touched_at: string;
   rejected_at: string | null;
@@ -46,6 +48,8 @@ function toTask(row: TaskRow): Task {
     cycleWeekday: row.cycle_weekday,
     estimatedMinutes: row.estimated_minutes,
     fixedTime: row.fixed_time,
+    dueDate: row.due_date,
+    dueTime: row.due_time,
     order: row.order,
     lastTouchedAt: row.last_touched_at,
     lastRejectedAt: row.rejected_at,
@@ -71,6 +75,8 @@ function toValues(task: Task): (string | number | null)[] {
     task.cycleWeekday,
     task.estimatedMinutes,
     task.fixedTime,
+    task.dueDate ?? null,
+    task.dueTime ?? null,
     task.order,
     task.lastTouchedAt,
     task.lastRejectedAt,

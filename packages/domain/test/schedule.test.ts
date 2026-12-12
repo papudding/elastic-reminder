@@ -36,7 +36,7 @@ describe('suggestSlots（FR-73）', () => {
   });
 
   it('跳过忙碌时段', () => {
-    const busy = [{ id: 'b1', start: '09:00', end: '10:00', label: '开会' }];
+    const busy = [{ id: 'b1', start: '09:00', end: '10:00', label: '开会', note: '', remindMinutes: null, allDay: false, remindPaused: false, source: 'manual' as const }];
     const slots = suggestSlots([item('heavy', 'heavy')], [], busy, RANGE);
 
     expect(slots[0]?.slot).toEqual({ start: '10:00', end: '11:00' });
@@ -57,14 +57,14 @@ describe('suggestSlots（FR-73）', () => {
   });
 
   it('放不下的任务不给时段，后面的小任务仍可排入', () => {
-    const busy = [{ id: 'b1', start: '09:45', end: '22:00', label: '外出' }];
+    const busy = [{ id: 'b1', start: '09:45', end: '22:00', label: '外出', note: '', remindMinutes: null, allDay: false, remindPaused: false, source: 'manual' as const }];
     const slots = suggestSlots([item('heavy', 'heavy'), item('light', 'light')], [], busy, RANGE);
 
     expect(slots).toEqual([{ taskId: 'light', slot: { start: '09:00', end: '09:15' } }]);
   });
 
   it('窗口被占满时全部不给时段', () => {
-    const busy = [{ id: 'b1', start: '09:00', end: '22:00', label: '全天' }];
+    const busy = [{ id: 'b1', start: '09:00', end: '22:00', label: '全天', note: '', remindMinutes: null, allDay: false, remindPaused: false, source: 'manual' as const }];
     const slots = suggestSlots([item('light', 'light')], [], busy, RANGE);
 
     expect(slots).toEqual([]);
@@ -73,7 +73,7 @@ describe('suggestSlots（FR-73）', () => {
 
 describe('固定时间（固定项）', () => {
   it('给了固定时间的条目钉在点上，不看空档', () => {
-    const busy = [{ id: 'b1', start: '09:00', end: '12:00', label: '开会' }];
+    const busy = [{ id: 'b1', start: '09:00', end: '12:00', label: '开会', note: '', remindMinutes: null, allDay: false, remindPaused: false, source: 'manual' as const }];
     const slots = suggestSlots(
       [{ taskId: 'routine', source: 'routine', weight: 'light', estimatedMinutes: 20, fixedStart: 10 * 60 }],
       [],
