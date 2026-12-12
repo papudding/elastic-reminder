@@ -9,7 +9,7 @@ export function scheduleRouter(container: ServerContainer): Router {
 
   router.post('/:date', async (req, res) => {
     const date = localDateSchema.parse(pathParam(req, 'date'));
-    res.json(await schedule.recommendSlots(date));
+    res.json(await schedule.recommendSlots(date, { replan: req.body?.replan === true }));
   });
 
   return router;

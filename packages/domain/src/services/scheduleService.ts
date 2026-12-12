@@ -27,14 +27,41 @@ export class ScheduleService {
   }
 
   /** FR-73：近两周「预估 vs 实际」的整体偏差，设置页拿来显示，排布拿来做校准。 */
+  /** 日程变了以后重排：只撤没开始、没手改过的建议时段。 */
+  private async clearUntouchedSlots(date: string, plan: DayPlan): Promise<DayPlan> {
+    const entries = [];
+    let changed = false;
+    for (const entry of plan.entries) {
+      if (entry.recommendedSlot === null || entry.slotIgnored || entry.completedAt !== null || entry.skippedAt !== null) {
+        entries.push(entry);
+        continue;
+      }
+      const task = await this.deps.tasks.get(entry.taskId);
+      if (task !== null && task.progress > 0) {
+        entries.push(entry);
+        continue;
+      }
+      entries.push({ ...entry, recommendedSlot: null });
+      changed = true;
+    }
+    const next: DayPlan = { date, entries };
+    if (changed) {
+      await this.deps.dayPlans.save(next);
+    }
+    return next;
+  }
+
   async biasFor(date: string): Promise<{ ratio: number; samples: number }> {
     const { from } = historyWindow(date, BIAS_WINDOW_DAYS);
     const recentPlans = await this.deps.dayPlans.listRange(from, date);
     return learnedBias(durationSamples(recentPlans));
   }
 
-  async recommendSlots(date: string): Promise<DayPlan> {
-    const plan = await this.deps.dayPlans.get(date);
+  async recommendSlots(date: string, options: { replan?: boolean } = {}): Promise<DayPlan> {
+    let plan = await this.deps.dayPlans.get(date);
+    if (options.replan === true) {
+      plan = await this.clearUntouchedSlots(date, plan);
+    }
     const context = (await this.deps.dayContexts.get(date)) ?? defaultDayContext(date);
 
     const pending: SchedulableItem[] = [];

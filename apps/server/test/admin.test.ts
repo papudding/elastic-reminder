@@ -36,10 +36,10 @@ describe('.env 读写', () => {
   });
 
   it('新键追加到末尾，空字符串表示清空', () => {
-    patchEnv(envFile, { PUBLIC_URL: 'http://x:8790' });
+    patchEnv(envFile, { ELASTIC_REMINDER_PUBLIC_URL: 'http://x:8790' });
     patchEnv(envFile, { BARK_KEY: '' });
     const map = parseEnv(readFileSync(envFile, 'utf8'));
-    expect(map.get('PUBLIC_URL')).toBe('http://x:8790');
+    expect(map.get('ELASTIC_REMINDER_PUBLIC_URL')).toBe('http://x:8790');
     expect(map.get('BARK_KEY')).toBe('');
   });
 
