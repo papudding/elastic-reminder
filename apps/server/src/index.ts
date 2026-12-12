@@ -7,6 +7,8 @@ import { createBarkNotifier } from './reminders/notifier.js';
 import { createFileReminderStore } from './reminders/reminderStore.js';
 import { createFileReviewRunStore } from './review/reviewRunStore.js';
 import { createNodeScheduler } from './review/nodeScheduler.js';
+import { createAckScheduler } from './ack/scheduler.js';
+import { resolveAckSecret } from './ack/secret.js';
 
 assertSafeExposure(config.host, config.token, config.allowPublic);
 if (config.allowPublic && config.token === null) {
@@ -22,11 +24,24 @@ const nodeScheduler = createNodeScheduler({
   store: createFileReviewRunStore(join(config.dataDir, 'review-runs.json')),
   clock: { now: () => new Date() },
 });
+// 固定项到点提醒：到点推一条带「确认开始」链接的 Bark，5 次没确认算这轮没开始。
+const ackSecret = resolveAckSecret(config.dataDir, config.ackSecret);
+const ackScheduler = createAckScheduler({
+  store: container.acks,
+  routines: container.services.routines,
+  tasks: container.repositories.tasks,
+  sender: bark,
+  clock: { now: () => new Date() },
+  secret: ackSecret,
+  publicUrl: config.publicUrl,
+});
+
 const app = createApp(container, {
   token: config.token,
   externalToken: config.externalToken,
   notifications: { store: reminderStore, sender: bark },
   webDist: config.webDist,
+  ack: { store: container.acks, secret: ackSecret },
 });
 
 app.listen(config.port, config.host, () => {
@@ -34,4 +49,5 @@ app.listen(config.port, config.host, () => {
   console.log(`数据库：${config.dbPath}`);
   console.log(bark.configured ? 'Bark 提醒：已接通' : 'Bark 提醒：未配置（BARK_KEY），只记日志');
   nodeScheduler.start();
+  ackScheduler.start();
 });

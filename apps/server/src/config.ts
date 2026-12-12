@@ -23,6 +23,11 @@ export const config = {
   dbPath: process.env.ELASTIC_REMINDER_DB ?? join(dataDir, 'elastic-reminder.db'),
   /** 容器/内网部署：显式放弃「只监听回环」的保护，靠 Tailscale 或前置代理挡外网。 */
   allowPublic: process.env.ELASTIC_REMINDER_ALLOW_PUBLIC === '1',
+  /** 固定项到点提醒里的确认链接用这个前缀；默认按监听地址拼。 */
+  publicUrl:
+    process.env.ELASTIC_REMINDER_PUBLIC_URL ?? `http://${process.env.HOST ?? '127.0.0.1'}:${Number(process.env.PORT ?? 8787)}`,
+  /** 确认链接签名密钥；留空用数据目录里的 ack-secret 文件。 */
+  ackSecret: process.env.ELASTIC_REMINDER_ACK_SECRET ?? null,
   /** 静态前端目录；Docker 镜像里由服务端直接托管 apps/web/dist。 */
   webDist:
     process.env.ELASTIC_REMINDER_WEB_DIST ??

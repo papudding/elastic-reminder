@@ -24,6 +24,7 @@ import {
   type TaskRepository,
 } from '@elastic-reminder/domain';
 import { openDatabase } from './db/database.js';
+import { createSqliteAckStore, type AckStore } from './ack/store.js';
 import { config } from './config.js';
 import { DeepSeekAdvisor } from './ai/deepSeekAdvisor.js';
 import type { AdvisorResolver, DrawAdvisor } from './advisor.js';
@@ -46,6 +47,8 @@ const consoleNotifier: Notifier = {
 
 export interface ServerContainer {
   db: DatabaseSync;
+  /** 固定项到点提醒的确认账本。 */
+  acks: AckStore;
   /** FR-100：抽成今日项时往系统提醒事项推一条；默认关闭。 */
   reminders: AppleScriptReminderService;
   /** 页面可带 DeepSeek key：按 key 取顾问，服务端不落盘。 */
@@ -86,6 +89,7 @@ export function createContainer(
   } = {},
 ): ServerContainer {
   const db = openDatabase(dbPath);
+  const acks = createSqliteAckStore(db);
   const repositories = {
     tasks: new SqliteTaskRepository(db),
     dayPlans: new SqliteDayPlanRepository(db),
@@ -161,6 +165,7 @@ export function createContainer(
 
   return {
     db,
+    acks,
     reminders,
     resolveAdvisor,
     advisor,

@@ -16,7 +16,9 @@ services:
       ELASTIC_REMINDER_ALLOW_PUBLIC: "1"
       # 机器上配了 Bark 就填进来，缺省只记日志。
       BARK_KEY: ${BARK_KEY:-}
-      BARK_URL: ${BARK_URL:-}
+      BARK_SERVER: ${BARK_SERVER:-}
+      # 固定项到点提醒里的确认链接按这个地址拼；换成你访问服务器的地址。
+      ELASTIC_REMINDER_PUBLIC_URL: ${PUBLIC_URL:-}
       # 服务端 AI 抽取用；不填就退回规则抽取。
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     volumes:

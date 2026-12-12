@@ -11,6 +11,8 @@ import { exportRouter } from './routes/export.js';
 import { externalRouter } from './routes/external.js';
 import { importRouter } from './routes/import.js';
 import { healthRouter } from './routes/health.js';
+import { ackRouter, createAckPageHandler } from './routes/ack.js';
+import type { AckStore } from './ack/store.js';
 import { reviewRouter } from './routes/review.js';
 import { remindersRouter } from './routes/reminders.js';
 import { reposRouter } from './routes/repos.js';
@@ -38,6 +40,8 @@ export function createApp(
     notifications?: NotificationDeps;
     /** 有前端构建产物时由服务端托管，省掉单独的静态服务器。 */
     webDist?: string;
+    /** 固定项到点提醒：确认账本 + 链接签名密钥。 */
+    ack?: { store: AckStore; secret: string };
   } = {},
 ): Express {
   const app = express();
@@ -50,6 +54,7 @@ export function createApp(
   );
 
   app.use('/api/health', healthRouter());
+  app.use('/api/ack', ackRouter(container));
   app.use('/api/tasks', tasksRouter(container));
   app.use('/api/routines', routinesRouter(container));
   app.use('/api/today', todayRouter(container));
@@ -73,6 +78,15 @@ export function createApp(
         })
       : remindersRouter({ ...options.notifications, clock: { now: () => new Date() } }),
   );
+
+  if (options.ack !== undefined) {
+    const confirm = createAckPageHandler({ store: options.ack.store, secret: options.ack.secret });
+    // 通知里点进来的链接：签名本身就是凭证，不能再要求 token。
+    app.get('/ack/:date/:entryId', (req, res) => {
+      const result = confirm(req.params.date ?? '', req.params.entryId ?? '', String(req.query.t ?? ''));
+      res.status(result.status).type('html').send(result.html);
+    });
+  }
 
   const webIndex = options.webDist === undefined ? null : join(options.webDist, 'index.html');
   if (options.webDist !== undefined && webIndex !== null && existsSync(webIndex)) {

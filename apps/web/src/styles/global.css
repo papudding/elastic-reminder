@@ -1053,6 +1053,38 @@ select.input {
   margin: 0;
 }
 
+/* 固定项到点提醒的确认状态 */
+
+.ack-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ack-state {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.ack-confirmed {
+  color: var(--ok);
+}
+
+.ack-abandoned {
+  color: var(--accent);
+}
+
+.ack-pending {
+  color: var(--ink-2);
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
 /* ---------- 底部导航 ---------- */
 
 .app-tabs {

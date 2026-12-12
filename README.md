@@ -41,6 +41,8 @@ npm run build
 
 节点由服务端调度（FR-50～FR-53）：服务端每 30 秒检查一次到期节点，启动时补跑最近一个过期节点；开清单、回收、补抽、收官都在服务端执行，**页面关着也照常做**。跑过的节点记在 `~/.elastic-reminder/review-runs.json`，重启不重跑。通知走 Bark（`BARK_SERVER` 默认 `https://api.day.app`，`BARK_KEY`），没配就只记日志。
 
+**固定项到点提醒（FR-52 增补）**：固定项设了固定时间，到点服务端推一条 Bark，正文里带「确认开始」链接——点开就等于确认已经开始。没确认的话每 3 分钟再推一次，最多 5 次；第 5 次后还没确认，这条记成「本次没开始」，不再响。确认状态存在 `routine_acks` 表里，清单页会显示「已开始 10:12 / 已提醒 2/5 / 本次没开始」。链接签名密钥默认放 `~/.elastic-reminder/ack-secret`（可用 `ELASTIC_REMINDER_ACK_SECRET` 覆盖），链接里的确认地址用 `ELASTIC_REMINDER_PUBLIC_URL` 拼。
+
 `ELASTIC_REMINDER_SYSTEM_REMINDERS=1` 开启系统提醒联动（FR-100）：仅当任务被抽成今日项时，用 AppleScript 往 Mac「提醒事项」推一条（默认关闭，只推送不读不改；手动放进今日不推）。
 
 ## 部署（Docker）

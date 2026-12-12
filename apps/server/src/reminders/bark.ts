@@ -39,6 +39,7 @@ export function barkRequest(
         title: notification.title,
         body: notification.body,
         group: '弹性任务清单',
+        ...(notification.url ? { url: notification.url } : {}),
       }),
     },
   };

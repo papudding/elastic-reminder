@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS tasks (
@@ -26,6 +26,19 @@ CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_tasks_kind ON tasks(kind);
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);
 CREATE INDEX IF NOT EXISTS idx_tasks_last_touched ON tasks(last_touched_at);
+
+-- 固定项的到点提醒账本：一次提醒一轮，确认后不再响，5 次没确认记作这轮没开始。
+CREATE TABLE IF NOT EXISTS routine_acks (
+  entry_id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_sent_at TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'abandoned')),
+  confirmed_at TEXT,
+  abandoned_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_routine_acks_date ON routine_acks(date);
 
 CREATE TABLE IF NOT EXISTS today_entries (
   id TEXT PRIMARY KEY,

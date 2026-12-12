@@ -30,6 +30,7 @@ import {
 } from './httpRepositories';
 import { migrateLegacyData } from './migrateLegacy';
 import { HttpAdvisor } from './httpAdvisor';
+import { createAckClient, type AckClient } from './ackClient';
 import { createSilentNotifier } from './notifier';
 
 const systemClock: Clock = { now: () => new Date() };
@@ -116,6 +117,8 @@ export interface AppContainer {
   importService: ImportService;
   schedule: ScheduleService;
   naturalLanguage: NaturalLanguageService;
+  /** 固定项到点提醒的确认账本（服务端）。 */
+  ack: AckClient;
 }
 
 /**
@@ -189,5 +192,6 @@ export async function createContainer(options: ContainerOptions = {}): Promise<A
     importService: serialize(importService),
     schedule: serialize(schedule),
     naturalLanguage: serialize(naturalLanguage),
+    ack: createAckClient(),
   };
 }

@@ -5,6 +5,7 @@ import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
 import { useContainer } from '../app/ContainerContext';
 import { localDate } from '../app/format';
 import { pickReplacement } from '../app/quickSwap';
+import type { AckInfo } from '../data/ackClient';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -70,16 +71,21 @@ export function TodayPage() {
   const [view, setView] = useState<TodayView>(readView);
   const [now, setNow] = useState(currentTime);
   const [highlight, setHighlight] = useState<string | null>(null);
+  /** 固定项到点提醒的确认状态：只有服务端推过提醒的条目才有记录。 */
+  const [acks, setAcks] = useState<Map<string, AckInfo>>(new Map());
 
   const load = useCallback(async () => {
     await container.schedule.recommendSlots(date);
-    const [todayItems, dayContext, allTasks, todayStats] = await Promise.all([
+    const [todayItems, dayContext, allTasks, todayStats, ackList] = await Promise.all([
       container.today.getToday(date),
       container.dayContext.getContext(date),
       container.taskPool.listPool(),
       // 已完成的条目不在今日列表里，完成数只能从当天的计划取。
       container.stats.weeklyCompletion(date, date),
+      // 确认账本是服务端的附加信息，取不到就当没有，不影响今日列表。
+      container.ack.list(date).catch(() => [] as AckInfo[]),
     ]);
+    setAcks(new Map(ackList.map((record) => [record.entryId, record])));
     setDoneToday(todayStats[0]?.completedCount ?? 0);
     setItems(
       todayItems.filter(
@@ -121,6 +127,16 @@ export function TodayPage() {
       setError(null);
       await load();
       bump();
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+    }
+  }
+
+  /** 固定项到点提醒：在页面上补一次「确认开始」。 */
+  async function confirmStart(entryId: string): Promise<void> {
+    try {
+      await container.ack.confirm(date, entryId);
+      await load();
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
     }
@@ -400,6 +416,8 @@ export function TodayPage() {
               }
               onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
               onSetSlot={(slot) => void run(() => container.today.setEntrySlot(date, item.entry.id, slot))}
+              ack={acks.get(item.entry.id) ?? null}
+              onConfirmStart={() => void confirmStart(item.entry.id)}
             />
           </div>
         ))}

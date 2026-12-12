@@ -1,12 +1,24 @@
 import { useRef, useState } from 'react';
 import type { Task, TimeSlot, TodayItem } from '@elastic-reminder/domain';
 import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
+import type { AckInfo } from '../data/ackClient';
 
 const SOURCE_LABEL: Record<TodayItem['entry']['source'], string> = {
   routine: '固定项',
   draw: '今日抽取',
   manual: '手动加入',
 };
+
+function hhmmOf(iso: string | null): string {
+  if (iso === null) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
 
 interface TodayCardProps {
   item: TodayItem;
@@ -20,6 +32,9 @@ interface TodayCardProps {
   onSetSlot: (slot: TimeSlot | null) => void;
   /** FR-91：下拉到底换一条。 */
   onQuickSwap: () => void;
+  /** 固定项到点提醒的确认状态；没推过提醒时为空。 */
+  ack?: AckInfo | null;
+  onConfirmStart?: () => void;
 }
 
 /** FR-90 / FR-91：打开即可操作的单列卡片。 */
@@ -34,6 +49,8 @@ export function TodayCard({
   onSkip,
   onSetSlot,
   onQuickSwap,
+  ack = null,
+  onConfirmStart,
 }: TodayCardProps) {
   const { task, parent, stepIndex, entry } = item;
   const isRoutine = entry.source === 'routine';
@@ -125,6 +142,23 @@ export function TodayCard({
       <h3 className="card-title">{task.title}</h3>
 
       {entry.aiReason !== '' && <p className="muted">AI：{entry.aiReason}</p>}
+
+      {isRoutine && ack !== null && (
+        <div className="ack-line">
+          <span className={`ack-state ack-${ack.status}`}>
+            {ack.status === 'confirmed'
+              ? `已开始 ${hhmmOf(ack.confirmedAt)}`
+              : ack.status === 'abandoned'
+                ? '本次没开始（提醒 5 次没确认）'
+                : `已提醒 ${ack.attempts}/5`}
+          </span>
+          {ack.status === 'pending' && onConfirmStart !== undefined && (
+            <button type="button" className="btn btn-sm" onClick={onConfirmStart}>
+              确认开始
+            </button>
+          )}
+        </div>
+      )}
 
       {!isRoutine && (
         <div className="progress">
