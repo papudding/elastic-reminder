@@ -57,6 +57,7 @@ export function TodayPage() {
   const [context, setContext] = useState<DayContext | null>(null);
   const [children, setChildren] = useState<Record<string, Task[]>>({});
   const [error, setError] = useState<string | null>(null);
+  const [overdue, setOverdue] = useState<{ date: string; countedToday: number } | null>(null);
   const [replaceTarget, setReplaceTarget] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<DrawCandidate[]>([]);
   const [busyStart, setBusyStart] = useState('09:00');
@@ -108,6 +109,26 @@ export function TodayPage() {
   // 别的地方写了数据（快速记一条等）会 bump version；只在它变化时补一次读，首次挂载不重复读。
   const versionRef = useRef(version);
   useRefreshOnChat(() => { void load(); });
+
+  // 逾期提示：服务端 24:00 结算过今天是哪些条；同一天点过「知道了」就不再弹。
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/overdue?date=${date}`);
+        if (!res.ok) return;
+        const body = (await res.json()) as { date: string; countedToday: number };
+        if (cancelled) return;
+        if (localStorage.getItem('elastic-reminder.overdue-dismissed') === date) return;
+        setOverdue(body);
+      } catch {
+        // 离线就忽略，首页其他部分照常。
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [date]);
 
   useEffect(() => {
     if (versionRef.current === version) {
@@ -451,6 +472,21 @@ export function TodayPage() {
         </article>
       )}
 
+      {overdue !== null && overdue.countedToday > 0 && (
+        <p className="notice notice-done">
+          有 {overdue.countedToday} 条过了约期，已记一次逾期、留在库里；想清掉就改约期或归档。
+          <button
+            type="button"
+            className="btn-link"
+            onClick={() => {
+              localStorage.setItem('elastic-reminder.overdue-dismissed', date);
+              setOverdue(null);
+            }}
+          >
+            知道了
+          </button>
+        </p>
+      )}
       {error !== null && <p className="notice notice-error">{error}</p>}
 
       {!ready && items.length === 0 && <p className="muted">正在排今天的清单…</p>}

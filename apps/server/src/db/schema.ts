@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   category TEXT,
   due_date TEXT,
   due_time TEXT,
+  overdue_count INTEGER NOT NULL DEFAULT 0,
+  overdue_counted_on TEXT,
   "order" INTEGER NOT NULL DEFAULT 0,
   last_touched_at TEXT NOT NULL,
   rejected_at TEXT,

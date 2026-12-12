@@ -59,6 +59,10 @@ export const taskSchema = z.object({
   /** 约期：这一天之前不进抽取，当天强制进清单；带时间就钉在那一刻。 */
   dueDate: localDateSchema.nullable().optional(),
   dueTime: hhmmSchema.nullable().optional(),
+  /** 逾期次数：过了约期还没做，每过一天 +1（按 24:00 结算）。 */
+  overdueCount: z.number().int().min(0).optional(),
+  /** 最近一次被计逾期的那天，保证同一天只加一次。 */
+  overdueCountedOn: localDateSchema.nullable().optional(),
   order: z.number().int().min(0).default(0),
   lastTouchedAt: isoTimestampSchema,
   /** FR-70：最近一次被「换一条 / 放回库里」换掉的时间，给 AI 提示词当负反馈。 */

@@ -9,6 +9,7 @@ import { createFileReviewRunStore } from './review/reviewRunStore.js';
 import { createNodeScheduler } from './review/nodeScheduler.js';
 import { createAckScheduler } from './ack/scheduler.js';
 import { createBusyScheduler } from './reminders/busyScheduler.js';
+import { createOverdueScheduler } from './overdue/overdueScheduler.js';
 import { resolveAckSecret } from './ack/secret.js';
 
 assertSafeExposure(config.host, config.token, config.allowPublic);
@@ -38,6 +39,12 @@ const ackScheduler = createAckScheduler({
 });
 
 // 日程提醒：忙碌时段按自身提前量推一条，不确认、不重试。
+// 逾期结算：按约定在 24:00 给过了约期的任务计一次数（幂等）。
+const overdueScheduler = createOverdueScheduler({
+  container,
+  clock: { now: () => new Date() },
+});
+
 const busyScheduler = createBusyScheduler({
   dayContexts: container.repositories.dayContexts,
   sender: bark,
@@ -57,6 +64,7 @@ app.listen(config.port, config.host, () => {
   console.log(`数据库：${config.dbPath}`);
   console.log(bark.configured ? 'Bark 提醒：已接通' : 'Bark 提醒：未配置（BARK_KEY），只记日志');
   nodeScheduler.start();
+overdueScheduler.start();
   ackScheduler.start();
   busyScheduler.start();
 });

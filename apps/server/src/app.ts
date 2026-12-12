@@ -15,6 +15,7 @@ import { importRouter } from './routes/import.js';
 import { healthRouter } from './routes/health.js';
 import { ackRouter, createAckPageHandler } from './routes/ack.js';
 import { remindersViewRouter } from './routes/remindersView.js';
+import { overdueRouter } from './routes/overdue.js';
 import type { AckStore } from './ack/store.js';
 import { reviewRouter } from './routes/review.js';
 import { remindersRouter } from './routes/reminders.js';
@@ -70,6 +71,7 @@ export function createApp(
   }
 
   app.use('/api/health', healthRouter());
+  app.use('/api/overdue', overdueRouter(container));
   app.use('/api/ack', ackRouter(container));
   app.use('/api/tasks', tasksRouter(container));
   app.use('/api/routines', routinesRouter(container));

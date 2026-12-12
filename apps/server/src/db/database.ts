@@ -24,6 +24,8 @@ const TASK_COLUMN_LIST = [
   'category',
   'due_date',
   'due_time',
+  'overdue_count',
+  'overdue_counted_on',
   '"order"',
   'last_touched_at',
   'rejected_at',
@@ -53,6 +55,8 @@ CREATE TABLE tasks_next (
   category TEXT,
   due_date TEXT,
   due_time TEXT,
+  overdue_count INTEGER NOT NULL DEFAULT 0,
+  overdue_counted_on TEXT,
   "order" INTEGER NOT NULL DEFAULT 0,
   last_touched_at TEXT NOT NULL,
   rejected_at TEXT,
@@ -95,7 +99,9 @@ function migrateTasksForWeekly(db: DatabaseSync): void {
     const present = new Set(taskColumns(db));
     const source = TASK_COLUMN_LIST.map((column) => {
       const bare = column.replaceAll('"', '');
-      return present.has(bare) ? column : `NULL AS ${column}`;
+      if (present.has(bare)) return column;
+      // 重建表时新加的非空列要填默认值，否则 INSERT 会撞 NOT NULL。
+      return bare === 'overdue_count' ? `0 AS ${column}` : `NULL AS ${column}`;
     }).join(', ');
 
     db.exec('PRAGMA foreign_keys = OFF;');
@@ -147,6 +153,12 @@ function migrateTasksForWeekly(db: DatabaseSync): void {
   }
   if (!taskColumns(db).includes('due_time')) {
     db.exec('ALTER TABLE tasks ADD COLUMN due_time TEXT');
+  }
+  if (!taskColumns(db).includes('overdue_count')) {
+    db.exec('ALTER TABLE tasks ADD COLUMN overdue_count INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!taskColumns(db).includes('overdue_counted_on')) {
+    db.exec('ALTER TABLE tasks ADD COLUMN overdue_counted_on TEXT');
   }
 }
 
