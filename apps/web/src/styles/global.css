@@ -1808,3 +1808,66 @@ select.input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 今日固定项：分组 + 折叠 */
+.routine-fold {
+  margin: 6px 0 14px;
+}
+
+.routine-fold > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 2px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+}
+
+.routine-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.routine-fold > summary::before {
+  content: '›';
+  display: inline-block;
+  transition: transform 0.15s ease;
+  transform: rotate(90deg);
+}
+
+.routine-fold:not([open]) > summary::before {
+  transform: rotate(0deg);
+}
+
+.routine-group + .routine-group {
+  margin-top: 10px;
+}
+
+.routine-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 2px 2px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+
+.routine-setup {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 4px 0 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 2px;
+  background: var(--paper-deep);
+}
+
+/* 固定项卡片里的设置按钮贴右 */
+.card-head .btn-sm {
+  margin-left: auto;
+}

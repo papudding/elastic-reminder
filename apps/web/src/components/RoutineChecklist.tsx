@@ -3,6 +3,8 @@ import type { AckInfo } from '../data/ackClient';
 
 interface RoutineChecklistProps {
   items: TodayItem[];
+  /** 有分类时按分类分段显示，未分类排最后。 */
+  group?: boolean;
   acks: Map<string, AckInfo>;
   onCheck: (item: TodayItem) => void;
   onSkip: (item: TodayItem) => void;
@@ -16,15 +18,26 @@ function clockOf(iso: string | null): string {
 }
 
 /** 固定项多了以后，一条卡片一个太占地；这里收成一张打卡清单。 */
-export function RoutineChecklist({ items, acks, onCheck, onSkip, onConfirmStart }: RoutineChecklistProps) {
+export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, onConfirmStart }: RoutineChecklistProps) {
   if (items.length === 0) return null;
-  return (
-    <section className="routine-check">
-      <header className="routine-check-head">
-        <span className="badge">固定项</span>
-        <span className="muted">{items.length} 项待打卡</span>
-      </header>
-      {items.map((item) => {
+
+  const groups: { name: string; list: TodayItem[] }[] = [];
+  if (group) {
+    const byName = new Map<string, TodayItem[]>();
+    for (const item of items) {
+      const name = item.task.category ?? '';
+      const list = byName.get(name) ?? [];
+      list.push(item);
+      byName.set(name, list);
+    }
+    for (const [name, list] of [...byName.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'zh')))) {
+      groups.push({ name: name === '' ? '未分类' : name, list });
+    }
+  } else {
+    groups.push({ name: '', list: items });
+  }
+
+  function row(item: TodayItem) {
         const ack = acks.get(item.entry.id) ?? null;
         const time = item.task.fixedTime ?? (item.entry.recommendedSlot ? '今天之内' : '今天之内');
         const meta =
@@ -62,7 +75,21 @@ export function RoutineChecklist({ items, acks, onCheck, onSkip, onConfirmStart 
             </div>
           </div>
         );
-      })}
-    </section>
+  }
+
+  return (
+    <div className="routine-check">
+      {groups.map((entry) => (
+        <section key={entry.name} className="routine-group">
+          {entry.name !== '' && (
+            <header className="routine-group-head">
+              <span>{entry.name}</span>
+              <span className="muted">{entry.list.length}</span>
+            </header>
+          )}
+          {entry.list.map(row)}
+        </section>
+      ))}
+    </div>
   );
 }

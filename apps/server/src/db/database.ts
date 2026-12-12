@@ -21,6 +21,7 @@ const TASK_COLUMN_LIST = [
   'cycle_weekday',
   'estimated_minutes',
   'fixed_time',
+  'category',
   'due_date',
   'due_time',
   '"order"',
@@ -49,6 +50,7 @@ CREATE TABLE tasks_next (
   cycle_weekday INTEGER CHECK (cycle_weekday IS NULL OR cycle_weekday BETWEEN 0 AND 6),
   estimated_minutes INTEGER,
   fixed_time TEXT,
+  category TEXT,
   due_date TEXT,
   due_time TEXT,
   "order" INTEGER NOT NULL DEFAULT 0,
@@ -134,6 +136,10 @@ function migrateTasksForWeekly(db: DatabaseSync): void {
   if (!taskColumns(db).includes('fixed_time')) {
     // 固定项的固定时间（HH:mm），老库补一列，没有 CHECK 约束。
     db.exec('ALTER TABLE tasks ADD COLUMN fixed_time TEXT');
+  }
+  if (!taskColumns(db).includes('category')) {
+    // 固定项的分类，老库补一列。
+    db.exec('ALTER TABLE tasks ADD COLUMN category TEXT');
   }
   if (!taskColumns(db).includes('due_date')) {
     // 约期：到期那天强制进清单，之前不参与抽取。

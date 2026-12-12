@@ -42,6 +42,9 @@ export function RoutinesPage() {
   const [cycle, setCycle] = useState<Cycle>('daily');
   const [cycleWeekday, setCycleWeekday] = useState(() => weekdayOf(localDate()));
   const [fixedTime, setFixedTime] = useState('');
+  const [category, setCategory] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [openCards, setOpenCards] = useState<Record<string, boolean>>({});
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
   const [pendingDemote, setPendingDemote] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,12 +91,9 @@ export function RoutinesPage() {
           placeholder="新增固定项"
           onChange={(event) => setTitle(event.target.value)}
         />
-        <select className="input" value={cycle} onChange={(event) => setCycle(event.target.value as Cycle)}>
-          <option value="daily">每天</option>
-          <option value="weekday">周一至周五</option>
-          <option value="weekend">周六周日</option>
-          <option value="weekly">每周某天</option>
-        </select>
+        <button type="button" className="btn" onClick={() => setCreateOpen((open) => !open)}>
+          {createOpen ? '收起' : '设置'}
+        </button>
         <button
           type="button"
           className="btn btn-primary"
@@ -105,9 +105,11 @@ export function RoutinesPage() {
                 cycle,
                 cycleWeekday: cycle === 'weekly' ? cycleWeekday : null,
                 fixedTime: fixedTime === '' ? null : fixedTime,
+                category: category.trim() === '' ? null : category.trim(),
               });
               setTitle('');
               setFixedTime('');
+              setCategory('');
             })
           }
         >
@@ -115,6 +117,26 @@ export function RoutinesPage() {
         </button>
       </div>
 
+      {createOpen && (
+      <div className="routine-setup">
+      <label className="routine-time">
+        <span className="muted">周期</span>
+        <select className="input input-cycle" value={cycle} onChange={(event) => setCycle(event.target.value as Cycle)}>
+          <option value="daily">每天</option>
+          <option value="weekday">周一至周五</option>
+          <option value="weekend">周六周日</option>
+          <option value="weekly">每周某天</option>
+        </select>
+        <span className="muted">分类</span>
+        <input
+          className="input"
+          value={category}
+          placeholder="例如 健康"
+          aria-label="新增固定项的分类"
+          maxLength={20}
+          onChange={(event) => setCategory(event.target.value)}
+        />
+      </label>
       <label className="routine-time">
         <span className="muted">固定时间</span>
         <input
@@ -142,6 +164,8 @@ export function RoutinesPage() {
           ))}
         </div>
       )}
+      </div>
+      )}
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
@@ -150,9 +174,18 @@ export function RoutinesPage() {
       {routines.map((routine) => (
         <article key={routine.id} className="card">
           <div className="card-head">
+            <span className="badge">{routine.category ?? '未分类'}</span>
             <span className="badge">{cycleText(routine)}</span>
             {routine.fixedTime !== null && <span className="badge badge-time">{routine.fixedTime}</span>}
             {routine.status === 'archived' && <span className="muted">已归档</span>}
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-expanded={openCards[routine.id] === true}
+              onClick={() => setOpenCards((current) => ({ ...current, [routine.id]: current[routine.id] !== true }))}
+            >
+              {openCards[routine.id] === true ? '收起' : '设置'}
+            </button>
           </div>
           <h3 className="card-title">{routine.title}</h3>
           {skips[routine.id] !== undefined && (
@@ -165,6 +198,24 @@ export function RoutinesPage() {
               这段时间经常隐藏它，要不要降级进弹性库，或者干脆删掉？
             </p>
           )}
+          {openCards[routine.id] === true && (
+          <>
+          <label className="routine-note">
+            <span className="muted">分类</span>
+            <input
+              className="input"
+              defaultValue={routine.category ?? ''}
+              placeholder="例如 健康"
+              maxLength={20}
+              aria-label={`${routine.title} 的分类`}
+              onBlur={(event) => {
+                const value = event.target.value.trim();
+                if (value !== (routine.category ?? '')) {
+                  void run(() => container.routines.updateRoutine(routine.id, { category: value === '' ? null : value }));
+                }
+              }}
+            />
+          </label>
           <div className="routine-line">
             <select
               className="input input-cycle"
@@ -250,6 +301,8 @@ export function RoutinesPage() {
               }}
             />
           </label>
+          </>
+          )}
           <div className="card-actions">
             <button type="button" className="btn" onClick={() => setPendingDemote(routine)}>
               降级进弹性库

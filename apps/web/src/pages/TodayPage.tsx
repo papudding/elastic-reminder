@@ -476,14 +476,20 @@ export function TodayPage() {
         />
       )}
 
-      {view === 'list' && (
-        <RoutineChecklist
+      {view === 'list' && routineItems.length > 0 && (
+        <details className="routine-fold" open>
+          <summary>
+            固定项 · {routineItems.length} 项待打卡
+          </summary>
+          <RoutineChecklist
+          group
           items={routineItems}
           acks={acks}
           onCheck={checkIn}
           onSkip={(item) => void run(() => container.today.skipEntry(date, item.entry.id))}
           onConfirmStart={(entryId) => void confirmStart(entryId)}
-        />
+          />
+        </details>
       )}
 
       {items.length > 0 &&
