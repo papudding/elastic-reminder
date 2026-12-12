@@ -46,6 +46,14 @@ CREATE TABLE IF NOT EXISTS routine_acks (
 );
 CREATE INDEX IF NOT EXISTS idx_routine_acks_date ON routine_acks(date);
 
+-- 约期提前提醒的账本：按 (日期, 任务) 去重，重启补跑也只推一次。
+CREATE TABLE IF NOT EXISTS due_notices (
+  date TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  sent_at TEXT NOT NULL,
+  PRIMARY KEY (date, task_id)
+);
+
 CREATE TABLE IF NOT EXISTS today_entries (
   id TEXT PRIMARY KEY,
   date TEXT NOT NULL,

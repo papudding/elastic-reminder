@@ -10,6 +10,7 @@ import { createNodeScheduler } from './review/nodeScheduler.js';
 import { createAckScheduler } from './ack/scheduler.js';
 import { createBusyScheduler } from './reminders/busyScheduler.js';
 import { createOverdueScheduler } from './overdue/overdueScheduler.js';
+import { createDueNoticeScheduler } from './due/dueNoticeScheduler.js';
 import { resolveAckSecret } from './ack/secret.js';
 
 assertSafeExposure(config.host, config.token, config.allowPublic);
@@ -65,6 +66,13 @@ app.listen(config.port, config.host, () => {
   console.log(bark.configured ? 'Bark 提醒：已接通' : 'Bark 提醒：未配置（BARK_KEY），只记日志');
   nodeScheduler.start();
 overdueScheduler.start();
+  // 约期提前 2 天提醒，晚上 20:00 推。
+  createDueNoticeScheduler({
+    tasks: container.services.taskPool,
+    db: container.db,
+    sender: bark,
+    clock: { now: () => new Date() },
+  }).start();
   ackScheduler.start();
   busyScheduler.start();
 });
