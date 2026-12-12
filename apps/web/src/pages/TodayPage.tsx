@@ -11,6 +11,7 @@ import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DayTimeline } from '../components/DayTimeline';
+import { RoutineChecklist } from '../components/RoutineChecklist';
 import { TodayCard } from '../components/TodayCard';
 import type { TimelineEntry } from '../app/timeline';
 
@@ -223,6 +224,9 @@ export function TodayPage() {
       ? ''
       : (CYCLE_OPTIONS.find((option) => option.value === context.cycleOverride)?.label ?? '跟随自然');
 
+  const routineItems = items.filter((item) => item.entry.source === 'routine');
+  const otherItems = items.filter((item) => item.entry.source !== 'routine');
+
   const timelineEntries: TimelineEntry[] = items.map((item) => ({
     id: item.entry.id,
     title: item.task.title,
@@ -423,9 +427,19 @@ export function TodayPage() {
         />
       )}
 
+      {view === 'list' && (
+        <RoutineChecklist
+          items={routineItems}
+          acks={acks}
+          onCheck={(item) => void run(() => container.today.completeEntry(date, item.entry.id))}
+          onSkip={(item) => void run(() => container.today.skipEntry(date, item.entry.id))}
+          onConfirmStart={(entryId) => void confirmStart(entryId)}
+        />
+      )}
+
       {items.length > 0 &&
         view === 'list' &&
-        items.map((item) => (
+        otherItems.map((item) => (
           <div
             key={item.entry.id}
             id={`entry-${item.entry.id}`}
