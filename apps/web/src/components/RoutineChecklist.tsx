@@ -28,7 +28,7 @@ export function RoutineChecklist({ items, acks, onCheck, onSkip, onConfirmStart 
         const ack = acks.get(item.entry.id) ?? null;
         const time = item.entry.recommendedSlot
           ? `${item.entry.recommendedSlot.start}–${item.entry.recommendedSlot.end}`
-          : '今天任一时段';
+          : '今天之内';
         const meta =
           ack?.status === 'confirmed'
             ? `已开始 ${clockOf(ack.confirmedAt)}`

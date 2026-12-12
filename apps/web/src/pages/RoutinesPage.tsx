@@ -165,8 +165,7 @@ export function RoutinesPage() {
               这段时间经常隐藏它，要不要降级进弹性库，或者干脆删掉？
             </p>
           )}
-          <div className="routine-cycle">
-            <span className="muted">重复</span>
+          <div className="routine-line">
             <select
               className="input input-cycle"
               value={routine.cycle ?? 'daily'}
@@ -188,6 +187,18 @@ export function RoutinesPage() {
               <option value="weekend">周六周日</option>
               <option value="weekly">每周某天</option>
             </select>
+            <input
+              type="time"
+              className="input input-time"
+              value={routine.fixedTime ?? ''}
+              aria-label={`${routine.title} 的固定时间`}
+              onChange={(event) => {
+                const value = event.target.value;
+                void run(() =>
+                  container.routines.setFixedTime(routine.id, value === '' ? null : value, localDate()),
+                );
+              }}
+            />
             {routine.cycle === 'weekly' && (
               <div className="chips chips-inline" role="group" aria-label={`${routine.title} 每周几`}>
                 {WEEKDAY_LABEL.map((label, weekday) => (
@@ -206,17 +217,35 @@ export function RoutinesPage() {
               </div>
             )}
           </div>
-          <label className="routine-time">
-            <span className="muted">固定时间</span>
+          <label className="routine-note">
+            <span className="muted">备注</span>
             <input
-              type="time"
-              className="input input-time"
-              value={routine.fixedTime ?? ''}
-              aria-label={`${routine.title} 的固定时间`}
-              onChange={(event) => {
-                const value = event.target.value;
+              className="input"
+              defaultValue={routine.note}
+              placeholder="可选"
+              aria-label={`${routine.title} 的备注`}
+              onBlur={(event) => {
+                const value = event.target.value.trim();
+                if (value !== routine.note) {
+                  void run(() => container.routines.updateRoutine(routine.id, { note: value }));
+                }
+              }}
+            />
+          </label>
+          <label className="routine-note">
+            <span className="muted">链接</span>
+            <input
+              className="input"
+              defaultValue={routine.url ?? ''}
+              placeholder="https://"
+              aria-label={`${routine.title} 的链接`}
+              onBlur={(event) => {
+                const value = event.target.value.trim();
+                if (value === (routine.url ?? '')) {
+                  return;
+                }
                 void run(() =>
-                  container.routines.setFixedTime(routine.id, value === '' ? null : value, localDate()),
+                  container.routines.updateRoutine(routine.id, { url: value === '' ? null : value }),
                 );
               }}
             />

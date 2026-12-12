@@ -2,16 +2,17 @@ import type { DatabaseSync } from 'node:sqlite';
 import { NotFoundError, taskSchema, type Task, type TaskFilter, type TaskRepository } from '@elastic-reminder/domain';
 
 const COLUMNS =
-  'id, parent_id, title, note, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, fixed_time, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
-const PLACEHOLDERS = Array.from({ length: 19 }, () => '?').join(', ');
+  'id, parent_id, title, note, url, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, fixed_time, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
+const PLACEHOLDERS = Array.from({ length: 20 }, () => '?').join(', ');
 const UPDATE_SET =
-  'parent_id = ?, title = ?, note = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, estimated_minutes = ?, fixed_time = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
+  'parent_id = ?, title = ?, note = ?, url = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, estimated_minutes = ?, fixed_time = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
 
 interface TaskRow {
   id: string;
   parent_id: string | null;
   title: string;
   note: string;
+  url: string | null;
   kind: string;
   tags: string;
   weight: string;
@@ -35,6 +36,7 @@ function toTask(row: TaskRow): Task {
     parentId: row.parent_id,
     title: row.title,
     note: row.note,
+    url: row.url,
     kind: row.kind,
     tags: JSON.parse(row.tags) as unknown,
     weight: row.weight,
@@ -59,6 +61,7 @@ function toValues(task: Task): (string | number | null)[] {
     task.parentId,
     task.title,
     task.note,
+    task.url ?? null,
     task.kind,
     JSON.stringify(task.tags),
     task.weight,

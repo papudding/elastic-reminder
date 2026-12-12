@@ -202,3 +202,24 @@ describe('restoreTask（归档放回库里）', () => {
     expect(entry.taskId).toBe(task.id);
   });
 });
+
+describe('url 字段', () => {
+  it('存得了 http 链接，读写都带着', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({
+      title: '打卡页',
+      kind: 'flexible',
+      url: 'https://example.com/checkin',
+    });
+
+    expect(task.url).toBe('https://example.com/checkin');
+    expect((await harness.tasks.get(task.id))?.url).toBe('https://example.com/checkin');
+  });
+
+  it('拒绝非 http 协议的链接', async () => {
+    const harness = createHarness();
+    await expect(
+      harness.taskPool.createTask({ title: '坏链接', kind: 'flexible', url: 'javascript:alert(1)' }),
+    ).rejects.toThrow();
+  });
+});

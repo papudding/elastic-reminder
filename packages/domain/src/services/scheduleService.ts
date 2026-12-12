@@ -37,7 +37,13 @@ export class ScheduleService {
         continue;
       }
       const task = await this.deps.tasks.get(entry.taskId);
-      if (task !== null && task.progress > 0) {
+      if (task !== null && (task.progress > 0 || (task.kind === 'routine' && task.fixedTime === null))) {
+        // 固定项没设固定时间就不再占时段，下次重排把它清掉。
+        if (task.kind === 'routine' && task.fixedTime === null) {
+          entries.push({ ...entry, recommendedSlot: null });
+          changed = true;
+          continue;
+        }
         entries.push(entry);
         continue;
       }
@@ -78,6 +84,10 @@ export class ScheduleService {
       }
       const task = await this.deps.tasks.get(entry.taskId);
       if (task === null) {
+        continue;
+      }
+      // 固定项只有写了固定时间才占位；没写的归到「今天之内」，不排时间。
+      if (task.kind === 'routine' && task.fixedTime === null) {
         continue;
       }
       pending.push({

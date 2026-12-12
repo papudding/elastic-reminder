@@ -35,9 +35,14 @@ describe('recommendSlots（FR-73）', () => {
     expect(slotOf(light)).toEqual({ start: '10:00', end: '10:15' });
   });
 
-  it('固定项优先排入', async () => {
+  it('设了固定时间的固定项优先排入', async () => {
     const harness = createHarness();
-    await harness.routines.createRoutine({ title: '拉伸', kind: 'routine', cycle: 'daily' });
+    await harness.routines.createRoutine({
+      title: '拉伸',
+      kind: 'routine',
+      cycle: 'daily',
+      fixedTime: '09:00',
+    });
     await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'heavy' });
     await harness.routines.materializeForDate(DATE);
     await harness.draw.draw(DATE);
@@ -50,6 +55,24 @@ describe('recommendSlots（FR-73）', () => {
     const heavySlot = plan.entries.find((entry) => entry.id === heavy)?.recommendedSlot;
     expect(routineSlot).toEqual({ start: '09:00', end: '09:30' });
     expect(heavySlot).toEqual({ start: '09:30', end: '10:30' });
+  });
+
+  it('没设固定时间的固定项不排时段', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '喝水', kind: 'routine', cycle: 'daily' });
+    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'heavy' });
+    await harness.routines.materializeForDate(DATE);
+    await harness.draw.draw(DATE);
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    const routine = await entryIdOf(harness, '喝水');
+    const heavy = await entryIdOf(harness, '写报告');
+    expect(plan.entries.find((entry) => entry.id === routine)?.recommendedSlot).toBeNull();
+    expect(plan.entries.find((entry) => entry.id === heavy)?.recommendedSlot).toEqual({
+      start: '09:00',
+      end: '10:00',
+    });
   });
 
   it('避开忙碌时段', async () => {

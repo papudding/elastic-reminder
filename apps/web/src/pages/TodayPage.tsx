@@ -224,7 +224,14 @@ export function TodayPage() {
       ? ''
       : (CYCLE_OPTIONS.find((option) => option.value === context.cycleOverride)?.label ?? '跟随自然');
 
-  const routineItems = items.filter((item) => item.entry.source === 'routine');
+  const routineItems = items
+    .filter((item) => item.entry.source === 'routine')
+    .sort((a, b) => {
+      // 有固定时段的排前面，没设时间的「今天之内」沉到底。
+      const left = a.entry.recommendedSlot?.start ?? '99:99';
+      const right = b.entry.recommendedSlot?.start ?? '99:99';
+      return left.localeCompare(right);
+    });
   const otherItems = items.filter((item) => item.entry.source !== 'routine');
 
   const timelineEntries: TimelineEntry[] = items.map((item) => ({

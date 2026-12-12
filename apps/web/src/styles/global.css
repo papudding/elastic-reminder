@@ -1641,3 +1641,26 @@ select.input {
   padding: 2px 9px;
   font-size: 12px;
 }
+
+.routine-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.routine-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.routine-note .input {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+}

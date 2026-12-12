@@ -30,11 +30,20 @@ export function isCycleWeekdayValid(cycle: Cycle | null, cycleWeekday: number | 
   return cycle === 'weekly' ? cycleWeekday !== null : cycleWeekday === null;
 }
 
+/** 只收 http/https 链接，避免 javascript: 之类的协议混进备注。 */
+export const httpUrlSchema = z
+  .string()
+  .trim()
+  .max(2000, '链接最多 2000 字')
+  .refine((value) => /^https?:\/\/[^\s]+$/i.test(value), '链接要以 http:// 或 https:// 开头');
+
 export const taskSchema = z.object({
   id: z.string().min(1),
   parentId: z.string().min(1).nullable(),
   title: z.string().min(1).max(200),
   note: z.string().default(''),
+  /** 固定项的参考链接（仪表盘、打卡页）。 */
+  url: httpUrlSchema.nullable().optional(),
   kind: taskKindSchema,
   tags: z.array(z.string().min(1)).default([]),
   weight: taskWeightSchema.default('medium'),
@@ -65,6 +74,7 @@ export const createTaskInputSchema = z.object({
   parentId: z.string().min(1).nullable().default(null),
   title: z.string().min(1, '标题不能为空').max(200, '标题最多 200 字'),
   note: z.string().default(''),
+  url: httpUrlSchema.nullable().optional(),
   kind: taskKindSchema,
   tags: z.array(z.string().min(1)).default([]),
   weight: taskWeightSchema.default('medium'),
@@ -78,6 +88,7 @@ export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
 export const updateTaskInputSchema = z.object({
   title: z.string().min(1, '标题不能为空').max(200, '标题最多 200 字').optional(),
   note: z.string().optional(),
+  url: httpUrlSchema.nullable().optional(),
   tags: z.array(z.string().min(1)).optional(),
   weight: taskWeightSchema.optional(),
   cycle: cycleSchema.nullable().optional(),

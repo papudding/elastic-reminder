@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   parent_id TEXT REFERENCES tasks(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   note TEXT NOT NULL DEFAULT '',
+  url TEXT,
   kind TEXT NOT NULL CHECK (kind IN ('flexible', 'routine')),
   tags TEXT NOT NULL DEFAULT '[]',
   weight TEXT NOT NULL DEFAULT 'medium' CHECK (weight IN ('light', 'medium', 'heavy')),

@@ -110,6 +110,10 @@ function migrateTasksForWeekly(db: DatabaseSync): void {
     // FR-70：负反馈时间，老库补一列即可，没有 CHECK 约束。
     db.exec('ALTER TABLE tasks ADD COLUMN rejected_at TEXT');
   }
+  if (!taskColumns(db).includes('url')) {
+    // 固定项的参考链接，老库补一列。
+    db.exec('ALTER TABLE tasks ADD COLUMN url TEXT');
+  }
   if (!taskColumns(db).includes('fixed_time')) {
     // 固定项的固定时间（HH:mm），老库补一列，没有 CHECK 约束。
     db.exec('ALTER TABLE tasks ADD COLUMN fixed_time TEXT');
