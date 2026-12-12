@@ -34,10 +34,11 @@ describe('Bark 推送', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('业务失败返回 false，不抛错', async () => {
-    const { fetch } = fakeFetch(Response.json({ code: 400, message: 'bad key' }));
+  it('业务失败返回 false，不抛错，并留下原因', async () => {
+    const { fetch } = fakeFetch(Response.json({ code: 400, message: 'bad key' }, { status: 400 }));
     const sender = createBarkSender({ server: 'https://api.day.app', key: 'k1' }, { fetchImpl: fetch });
     await expect(sender.send(NOTE)).resolves.toBe(false);
+    expect(sender.lastError).toBe('Bark 返回 HTTP 400：bad key');
   });
 
   it('网络异常返回 false，不抛错', async () => {

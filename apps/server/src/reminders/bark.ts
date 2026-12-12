@@ -67,12 +67,15 @@ export function createBarkSender(config: BarkConfig, deps: BarkDeps = {}): BarkS
       const { url, init } = barkRequest(config.server, config.key, notification);
       try {
         const response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+        const payload = (await response.json().catch(() => null)) as { code?: number; message?: string } | null;
         if (!response.ok) {
-          lastError = `Bark 返回 HTTP ${String(response.status)}`;
-          logger(`Bark 推送失败：${String(response.status)}`);
+          lastError =
+            payload?.message === undefined
+              ? `Bark 返回 HTTP ${String(response.status)}`
+              : `Bark 返回 HTTP ${String(response.status)}：${payload.message}`;
+          logger(`Bark 推送失败：${String(response.status)} ${payload?.message ?? ''}`);
           return false;
         }
-        const payload = (await response.json().catch(() => null)) as { code?: number; message?: string } | null;
         if (payload !== null && typeof payload.code === 'number' && payload.code !== 200) {
           lastError = `Bark 拒绝：${payload.message ?? `code ${String(payload.code)}`}`;
           logger(`Bark 推送失败：${JSON.stringify(payload)}`);
