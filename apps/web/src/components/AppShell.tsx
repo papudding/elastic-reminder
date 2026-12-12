@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useReminderSync } from '../app/useReminderSync';
+import { DraggableFab } from './DraggableFab';
 import { ChatSheet } from './ChatSheet';
 import { QuickAddSheet } from './QuickAddSheet';
 import { SaySheet } from './SaySheet';
@@ -45,14 +46,7 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
 
       {/* FR-92：只在今天和任务库显示，别盖住设置页的输入框。 */}
       {(activeTab === 'today' || activeTab === 'pool') && (
-        <button
-          type="button"
-          className="fab"
-          aria-label="快速记录任务"
-          onClick={() => setQuickAddOpen(true)}
-        >
-          <span aria-hidden="true">+</span>
-        </button>
+        <DraggableFab onClick={() => setQuickAddOpen(true)} />
       )}
 
       <ChatSheet

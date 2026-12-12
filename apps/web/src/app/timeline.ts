@@ -219,3 +219,28 @@ export function buildTimeline(
     nowTop,
   };
 }
+
+/**
+ * 固定项是时间点：同一分钟开始的多条（比如两个 10:00 的打卡）合成一行，
+ * 标题用「、」连起来，避免两个点画在同一个位置互相压字。
+ */
+export function packPointEntries(entries: TimelineEntry[]): TimelineEntry[] {
+  const merged = new Map<string, TimelineEntry>();
+  const packed: TimelineEntry[] = [];
+  for (const entry of entries) {
+    if (entry.point !== true || entry.slot === null) {
+      packed.push(entry);
+      continue;
+    }
+    const key = `${entry.slot.start}|${entry.slot.end}`;
+    const hit = merged.get(key);
+    if (hit === undefined) {
+      const copy = { ...entry };
+      merged.set(key, copy);
+      packed.push(copy);
+      continue;
+    }
+    hit.title = `${hit.title}、${entry.title}`;
+  }
+  return packed;
+}

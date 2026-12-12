@@ -1779,3 +1779,14 @@ select.input {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* 拖动后的加号用绝对定位，并保留右下角默认位置 */
+.fab-moved {
+  right: auto;
+  bottom: auto;
+  touch-action: none;
+}
+
+.fab {
+  touch-action: none;
+}

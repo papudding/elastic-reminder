@@ -10,6 +10,7 @@ import type { AckInfo } from '../data/ackClient';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { packPointEntries } from '../app/timeline';
 import { DayTimeline } from '../components/DayTimeline';
 import { RoutineChecklist } from '../components/RoutineChecklist';
 import { TodayCard } from '../components/TodayCard';
@@ -252,13 +253,13 @@ export function TodayPage() {
     });
   const otherItems = items.filter((item) => item.entry.source !== 'routine');
 
-  const timelineEntries: TimelineEntry[] = items.map((item) => ({
+  const timelineEntries: TimelineEntry[] = packPointEntries(items.map((item) => ({
     point: item.entry.source === 'routine',
     id: item.entry.id,
     title: item.task.title,
     slot: item.entry.recommendedSlot,
     tone: item.entry.source === 'routine' ? 'routine' : 'task',
-  }));
+  })));
 
   const drawButton = (
     <button

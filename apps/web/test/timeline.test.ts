@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BusyBlock } from '@elastic-reminder/domain';
-import { buildTimeline, type TimelineEntry } from '../src/app/timeline';
+import { buildTimeline, packPointEntries, type TimelineEntry } from '../src/app/timeline';
 
 function entry(id: string, start: string | null, end: string | null, tone: 'routine' | 'task' = 'task'): TimelineEntry {
   return {
@@ -122,5 +122,31 @@ describe('buildTimeline', () => {
     const layout = buildTimeline([entry('a', '09:00', '09:05')], []);
 
     expect(layout.blocks[0]?.height).toBe(26);
+  });
+});
+
+describe('packPointEntries', () => {
+  const point = (id: string, title: string, start: string): TimelineEntry => ({
+    id,
+    title,
+    slot: { start, end: start },
+    tone: 'routine',
+    point: true,
+  });
+
+  it('同一分钟的点合成一项', () => {
+    const packed = packPointEntries([point('a', 'Touch-10', '10:00'), point('b', 'EMWF', '10:00')]);
+    expect(packed).toHaveLength(1);
+    expect(packed[0]?.title).toBe('Touch-10、EMWF');
+    expect(packed[0]?.id).toBe('a');
+  });
+
+  it('时间不同的点各占一行', () => {
+    expect(packPointEntries([point('a', '甲', '10:00'), point('b', '乙', '10:30')])).toHaveLength(2);
+  });
+
+  it('时间段任务不受影响', () => {
+    const block: TimelineEntry = { id: 'c', title: '写稿', slot: { start: '10:00', end: '10:30' }, tone: 'task' };
+    expect(packPointEntries([block])).toEqual([block]);
   });
 });
