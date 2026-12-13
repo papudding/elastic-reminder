@@ -19,6 +19,7 @@ const TASK_COLUMN_LIST = [
   'status',
   'cycle',
   'cycle_weekday',
+  'cycle_weekdays',
   'estimated_minutes',
   'fixed_time',
   'category',
@@ -50,6 +51,7 @@ CREATE TABLE tasks_next (
   status TEXT NOT NULL DEFAULT 'pool' CHECK (status IN ('pool', 'today', 'done', 'archived', 'frozen')),
   cycle TEXT CHECK (cycle IN ('daily', 'weekday', 'weekend', 'weekly')),
   cycle_weekday INTEGER CHECK (cycle_weekday IS NULL OR cycle_weekday BETWEEN 0 AND 6),
+  cycle_weekdays TEXT,
   estimated_minutes INTEGER,
   fixed_time TEXT,
   category TEXT,
@@ -146,6 +148,10 @@ function migrateTasksForWeekly(db: DatabaseSync): void {
   if (!taskColumns(db).includes('category')) {
     // 固定项的分类，老库补一列。
     db.exec('ALTER TABLE tasks ADD COLUMN category TEXT');
+  }
+  if (!taskColumns(db).includes('cycle_weekdays')) {
+    // 每周多选周几，老库补一列（JSON 数组）。
+    db.exec('ALTER TABLE tasks ADD COLUMN cycle_weekdays TEXT');
   }
   if (!taskColumns(db).includes('due_date')) {
     // 约期：到期那天强制进清单，之前不参与抽取。

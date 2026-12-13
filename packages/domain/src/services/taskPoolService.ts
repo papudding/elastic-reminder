@@ -71,11 +71,16 @@ export class TaskPoolService {
       nextCycle === 'weekly'
         ? (patch.cycleWeekday === undefined ? task.cycleWeekday : patch.cycleWeekday)
         : null;
+    const nextWeekdays =
+      nextCycle === 'weekly'
+        ? (patch.cycleWeekdays === undefined ? (task.cycleWeekdays ?? []) : patch.cycleWeekdays)
+        : [];
     const updated = taskSchema.parse({
       ...task,
       ...patch,
       cycle: nextCycle,
       cycleWeekday: nextWeekday,
+      cycleWeekdays: nextWeekdays,
       updatedAt: now,
       lastTouchedAt: now,
     });

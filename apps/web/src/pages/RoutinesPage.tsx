@@ -25,9 +25,12 @@ function cycleText(task: Task): string {
     return '每天';
   }
   if (task.cycle === 'weekly') {
-    return task.cycleWeekday === null || task.cycleWeekday === undefined
-      ? '每周'
-      : `每${WEEKDAY_LABEL[task.cycleWeekday]}`;
+    const days = (task.cycleWeekdays ?? []).length > 0
+      ? task.cycleWeekdays ?? []
+      : task.cycleWeekday === null || task.cycleWeekday === undefined
+        ? []
+        : [task.cycleWeekday];
+    return days.length === 0 ? "每周" : `每周${days.map((day) => (WEEKDAY_LABEL[day] ?? "").slice(1)).join("")}`;
   }
   return CYCLE_LABEL[task.cycle];
 }
@@ -264,11 +267,22 @@ export function RoutinesPage() {
                   <button
                     key={label}
                     type="button"
-                    className={`chip chip-sm${routine.cycleWeekday === weekday ? ' chip-on' : ''}`}
-                    aria-pressed={routine.cycleWeekday === weekday}
-                    onClick={() =>
-                      void run(() => container.routines.setCycle(routine.id, 'weekly', weekday, localDate()))
-                    }
+                    className={`chip chip-sm${(routine.cycleWeekdays ?? []).includes(weekday) || ((routine.cycleWeekdays ?? []).length === 0 && routine.cycleWeekday === weekday) ? ' chip-on' : ''}`}
+                    aria-pressed={(routine.cycleWeekdays ?? []).includes(weekday)}
+                    onClick={() => {
+                      const current =
+                        (routine.cycleWeekdays ?? []).length > 0
+                          ? routine.cycleWeekdays ?? []
+                          : routine.cycleWeekday === null || routine.cycleWeekday === undefined
+                            ? []
+                            : [routine.cycleWeekday];
+                      const next = current.includes(weekday)
+                        ? current.filter((day) => day !== weekday)
+                        : [...current, weekday].sort((a, b) => a - b);
+                      void run(() =>
+                        container.routines.setCycle(routine.id, 'weekly', next[0] ?? null, localDate(), next),
+                      );
+                    }}
                   >
                     {label}
                   </button>

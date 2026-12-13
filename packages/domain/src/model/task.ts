@@ -51,6 +51,8 @@ export const taskSchema = z.object({
   status: taskStatusSchema.default('pool'),
   cycle: cycleSchema.nullable().default(null),
   cycleWeekday: cycleWeekdaySchema.nullable().default(null),
+  /** 每周可多选：非空时优先于 cycleWeekday（老数据仍是单值）。 */
+  cycleWeekdays: z.array(cycleWeekdaySchema).optional(),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().default(null),
   /** 固定项的固定时间（HH:mm），排布时钉在这个点上，不被空档算法挪动。 */
   fixedTime: hhmmSchema.nullable().default(null),
@@ -92,6 +94,7 @@ export const createTaskInputSchema = z.object({
   weight: taskWeightSchema.default('medium'),
   cycle: cycleSchema.nullable().default(null),
   cycleWeekday: cycleWeekdaySchema.nullable().default(null),
+  cycleWeekdays: z.array(cycleWeekdaySchema).default([]),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().default(null),
   fixedTime: hhmmSchema.nullable().default(null),
   category: z.string().trim().max(20, '分类最多 20 字').nullable().optional(),
@@ -108,6 +111,7 @@ export const updateTaskInputSchema = z.object({
   weight: taskWeightSchema.optional(),
   cycle: cycleSchema.nullable().optional(),
   cycleWeekday: cycleWeekdaySchema.nullable().optional(),
+  cycleWeekdays: z.array(cycleWeekdaySchema).optional(),
   estimatedMinutes: z.number({ error: '预估分钟需为正整数' }).int('预估分钟需为正整数').positive('预估分钟需为正整数').nullable().optional(),
   fixedTime: hhmmSchema.nullable().optional(),
   category: z.string().trim().max(20, '分类最多 20 字').nullable().optional(),

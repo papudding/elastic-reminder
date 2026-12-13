@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   status TEXT NOT NULL DEFAULT 'pool' CHECK (status IN ('pool', 'today', 'done', 'archived', 'frozen')),
   cycle TEXT CHECK (cycle IN ('daily', 'weekday', 'weekend', 'weekly')),
   cycle_weekday INTEGER CHECK (cycle_weekday IS NULL OR cycle_weekday BETWEEN 0 AND 6),
+  cycle_weekdays TEXT,
   estimated_minutes INTEGER,
   fixed_time TEXT,
   category TEXT,

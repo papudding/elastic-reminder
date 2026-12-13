@@ -33,9 +33,11 @@ export function isRoutineActive(
   date: string,
   context: DayContext | null,
   cycleWeekday: number | null = null,
+  cycleWeekdays: readonly number[] | undefined = [],
 ): boolean {
   if (cycle === 'weekly') {
-    return cycleWeekday !== null && weekdayOf(date) === cycleWeekday;
+    const days = (cycleWeekdays?.length ?? 0) > 0 ? (cycleWeekdays as number[]) : cycleWeekday === null ? [] : [cycleWeekday];
+    return days.includes(weekdayOf(date));
   }
   const override = context?.cycleOverride ?? null;
   if (cycle === 'daily' || override === 'daily') {

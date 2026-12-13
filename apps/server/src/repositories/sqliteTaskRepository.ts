@@ -2,10 +2,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import { NotFoundError, taskSchema, type Task, type TaskFilter, type TaskRepository } from '@elastic-reminder/domain';
 
 const COLUMNS =
-  'id, parent_id, title, note, url, kind, tags, weight, progress, status, cycle, cycle_weekday, estimated_minutes, fixed_time, category, due_date, due_time, overdue_count, overdue_counted_on, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
-const PLACEHOLDERS = Array.from({ length: 25 }, () => '?').join(', ');
+  'id, parent_id, title, note, url, kind, tags, weight, progress, status, cycle, cycle_weekday, cycle_weekdays, estimated_minutes, fixed_time, category, due_date, due_time, overdue_count, overdue_counted_on, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
+const PLACEHOLDERS = COLUMNS.split(', ').map(() => '?').join(', ');
 const UPDATE_SET =
-  'parent_id = ?, title = ?, note = ?, url = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, estimated_minutes = ?, fixed_time = ?, category = ?, due_date = ?, due_time = ?, overdue_count = ?, overdue_counted_on = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
+  'parent_id = ?, title = ?, note = ?, url = ?, kind = ?, tags = ?, weight = ?, progress = ?, status = ?, cycle = ?, cycle_weekday = ?, cycle_weekdays = ?, estimated_minutes = ?, fixed_time = ?, category = ?, due_date = ?, due_time = ?, overdue_count = ?, overdue_counted_on = ?, "order" = ?, last_touched_at = ?, rejected_at = ?, created_at = ?, updated_at = ?, archived_at = ?';
 
 interface TaskRow {
   id: string;
@@ -20,6 +20,7 @@ interface TaskRow {
   status: string;
   cycle: string | null;
   cycle_weekday: number | null;
+  cycle_weekdays: string | null;
   estimated_minutes: number | null;
   fixed_time: string | null;
   category: string | null;
@@ -49,6 +50,7 @@ function toTask(row: TaskRow): Task {
     status: row.status,
     cycle: row.cycle,
     cycleWeekday: row.cycle_weekday,
+    cycleWeekdays: row.cycle_weekdays === null ? [] : (JSON.parse(row.cycle_weekdays) as number[]),
     estimatedMinutes: row.estimated_minutes,
     fixedTime: row.fixed_time,
     category: row.category,
@@ -79,6 +81,7 @@ function toValues(task: Task): (string | number | null)[] {
     task.status,
     task.cycle,
     task.cycleWeekday,
+    JSON.stringify(task.cycleWeekdays ?? []),
     task.estimatedMinutes,
     task.fixedTime,
     task.category ?? null,

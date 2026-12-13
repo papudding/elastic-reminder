@@ -129,6 +129,7 @@ export class RoutineService {
     cycle: Cycle,
     cycleWeekday: number | null,
     date: string,
+    cycleWeekdays: number[] = [],
   ): Promise<Task> {
     const task = await this.deps.tasks.get(id);
     if (task === null) {
@@ -137,9 +138,11 @@ export class RoutineService {
     if (task.kind !== 'routine') {
       throw new ConflictError('只有每日固定项可以改周期');
     }
+    const days = cycle === 'weekly' ? [...new Set(cycleWeekdays)].sort((a, b) => a - b) : [];
     const updated = await this.deps.taskPool.updateTask(id, {
       cycle,
-      cycleWeekday: cycle === 'weekly' ? cycleWeekday : null,
+      cycleWeekday: cycle === 'weekly' ? (days[0] ?? cycleWeekday) : null,
+      cycleWeekdays: days,
     });
     await this.reconcileToday(updated, date);
     return updated;
@@ -147,7 +150,7 @@ export class RoutineService {
 
   private async reconcileToday(routine: Task, date: string): Promise<void> {
     const context = await this.deps.dayContexts.get(date);
-    const active = isRoutineActive(routine.cycle ?? 'daily', date, context, routine.cycleWeekday);
+    const active = isRoutineActive(routine.cycle ?? 'daily', date, context, routine.cycleWeekday, routine.cycleWeekdays);
     const plan = await this.deps.dayPlans.get(date);
     const entry = plan.entries.find((item) => item.taskId === routine.id);
     if (active) {
@@ -196,7 +199,7 @@ export class RoutineService {
       if (existing.has(routine.id) || routine.status === 'archived' || routine.status === 'frozen') {
         continue;
       }
-      if (!isRoutineActive(routine.cycle ?? 'daily', date, context, routine.cycleWeekday)) {
+      if (!isRoutineActive(routine.cycle ?? 'daily', date, context, routine.cycleWeekday, routine.cycleWeekdays)) {
         continue;
       }
       added.push(
