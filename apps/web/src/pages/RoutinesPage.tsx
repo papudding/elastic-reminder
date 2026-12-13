@@ -89,87 +89,108 @@ export function RoutinesPage() {
       <h2 className="page-title">每日固定项</h2>
       <p className="page-description">按天或按周重复的打卡，固定出现在今日列表最前，不占抽取名额。</p>
 
-      <div className="row">
-        <input
-          className="input"
-          value={title}
-          placeholder="新增固定项"
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <button type="button" className="btn" onClick={() => setCreateOpen((open) => !open)}>
-          {createOpen ? '收起' : '设置'}
+      {!createOpen ? (
+        <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
+          添加固定项
         </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() =>
-            void run(async () => {
-              await container.routines.createRoutine({
-                title,
-                kind: 'routine',
-                cycle,
-                cycleWeekday: cycle === 'weekly' ? cycleWeekday : null,
-                fixedTime: fixedTime === '' ? null : fixedTime,
-                category: category.trim() === '' ? null : category.trim(),
-              });
-              setTitle('');
-              setFixedTime('');
-              setCategory('');
-            })
-          }
-        >
-          添加
-        </button>
-      </div>
-
-      {createOpen && (
-      <div className="routine-setup">
-      <label className="routine-time">
-        <span className="muted">周期</span>
-        <select className="input input-cycle" value={cycle} onChange={(event) => setCycle(event.target.value as Cycle)}>
-          <option value="daily">每天</option>
-          <option value="weekday">周一至周五</option>
-          <option value="weekend">周六周日</option>
-          <option value="weekly">每周某天</option>
-        </select>
-        <span className="muted">分类</span>
-        <input
-          className="input"
-          value={category}
-          placeholder="例如 健康"
-          aria-label="新增固定项的分类"
-          maxLength={20}
-          onChange={(event) => setCategory(event.target.value)}
-        />
-      </label>
-      <label className="routine-time">
-        <span className="muted">固定时间</span>
-        <input
-          type="time"
-          className="input input-time"
-          value={fixedTime}
-          aria-label="新增固定项的固定时间"
-          onChange={(event) => setFixedTime(event.target.value)}
-        />
-        <span className="muted">不填就交给自动排布</span>
-      </label>
-
-      {cycle === 'weekly' && (
-        <div className="chips" role="group" aria-label="每周几">
-          {WEEKDAY_LABEL.map((label, weekday) => (
-            <button
-              key={label}
-              type="button"
-              className={`chip${weekday === cycleWeekday ? ' chip-on' : ''}`}
-              aria-pressed={weekday === cycleWeekday}
-              onClick={() => setCycleWeekday(weekday)}
-            >
-              {label}
-            </button>
-          ))}
+      ) : (
+        <div className="row">
+          <input
+            className="input"
+            value={title}
+            placeholder="固定项标题，比如 每天喝水"
+            aria-label="新增固定项标题"
+            autoFocus
+            onChange={(event) => setTitle(event.target.value)}
+          />
+          <button type="button" className="btn" onClick={() => setCreateOpen(false)}>
+            收起
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={title.trim() === ''}
+            onClick={() =>
+              void run(async () => {
+                await container.routines.createRoutine({
+                  title,
+                  kind: 'routine',
+                  cycle,
+                  cycleWeekday: cycle === 'weekly' ? cycleWeekday : null,
+                  fixedTime: fixedTime === '' ? null : fixedTime,
+                  category: category.trim() === '' ? null : category.trim(),
+                });
+                setTitle('');
+                setFixedTime('');
+                setCategory('');
+                setCreateOpen(false);
+              })
+            }
+          >
+            添加
+          </button>
         </div>
       )}
-      </div>
+
+      {createOpen && (
+        <div className="form routine-setup">
+          <div className="form-row">
+            <span className="form-label">周期</span>
+            <select
+              className="input input-cycle"
+              aria-label="新增固定项的周期"
+              value={cycle}
+              onChange={(event) => setCycle(event.target.value as Cycle)}
+            >
+              <option value="daily">每天</option>
+              <option value="weekday">周一至周五</option>
+              <option value="weekend">周六周日</option>
+              <option value="weekly">每周某天</option>
+            </select>
+          </div>
+          {cycle === 'weekly' && (
+            <div className="form-row">
+              <span className="form-label">周几</span>
+              <div className="chips" role="group" aria-label="每周几">
+                {WEEKDAY_LABEL.map((label, weekday) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={`chip${weekday === cycleWeekday ? ' chip-on' : ''}`}
+                    aria-pressed={weekday === cycleWeekday}
+                    onClick={() => setCycleWeekday(weekday)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="form-row">
+            <span className="form-label">分类</span>
+            <input
+              className="input"
+              value={category}
+              placeholder="例如 健康"
+              aria-label="新增固定项的分类"
+              maxLength={20}
+              onChange={(event) => setCategory(event.target.value)}
+            />
+          </div>
+          <div className="form-row">
+            <span className="form-label">固定时间</span>
+            <div>
+              <input
+                type="time"
+                className="input input-time"
+                value={fixedTime}
+                aria-label="新增固定项的固定时间"
+                onChange={(event) => setFixedTime(event.target.value)}
+              />
+              <p className="form-hint">不填就交给自动排布</p>
+            </div>
+          </div>
+        </div>
       )}
 
       {error !== null && <p className="notice notice-error">{error}</p>}

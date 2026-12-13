@@ -1715,6 +1715,12 @@ select.input {
   white-space: nowrap;
 }
 
+.form-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .form-row .input,
 .form-row select {
   width: 100%;
