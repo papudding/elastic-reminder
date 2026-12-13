@@ -1734,6 +1734,10 @@ select.input {
   width: 100%;
 }
 
+.item-tabs {
+  margin: 10px 0 4px;
+}
+
 .form-inline {
   display: flex;
   flex-wrap: wrap;

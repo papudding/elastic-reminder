@@ -29,6 +29,7 @@ const CYCLE_OPTIONS: { value: Cycle | null; label: string }[] = [
 const DAY_TYPE_LABEL: Record<DayType, string> = { workday: '上班日', weekend: '周末' };
 
 const VIEW_KEY = 'elastic-reminder.today-view';
+const ITEM_TAB_KEY = 'elastic-reminder.today-item-tab';
 type TodayView = 'list' | 'timeline';
 
 function readView(): TodayView {
@@ -78,6 +79,17 @@ export function TodayPage() {
   const [slotSelection, setSlotSelection] = useState<Set<string> | null>(null);
   const [doneToday, setDoneToday] = useState(0);
   const [view, setView] = useState<TodayView>(readView);
+  const [itemTab, setItemTab] = useState<'task' | 'routine'>(
+    () => (localStorage.getItem(ITEM_TAB_KEY) === 'routine' ? 'routine' : 'task'),
+  );
+  function switchItemTab(tab: 'task' | 'routine'): void {
+    setItemTab(tab);
+    try {
+      localStorage.setItem(ITEM_TAB_KEY, tab);
+    } catch {
+      // 存不了就只在本次会话生效。
+    }
+  }
   const [now, setNow] = useState(currentTime);
   // 首屏还在读数据时别先闪一下「今天还空着」。
   const [ready, setReady] = useState(false);
@@ -540,7 +552,30 @@ export function TodayPage() {
         />
       )}
 
-      {view === 'list' && routineItems.length > 0 && (
+      {view === 'list' && (
+        <div className="chips item-tabs" role="tablist" aria-label="今日分组">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={itemTab === 'task'}
+            className={itemTab === 'task' ? 'chip chip-on' : 'chip'}
+            onClick={() => switchItemTab('task')}
+          >
+            任务 {otherItems.length}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={itemTab === 'routine'}
+            className={itemTab === 'routine' ? 'chip chip-on' : 'chip'}
+            onClick={() => switchItemTab('routine')}
+          >
+            固定项 {routineItems.length}
+          </button>
+        </div>
+      )}
+
+      {view === 'list' && itemTab === 'routine' && routineItems.length > 0 && (
         <details className="routine-fold" open>
           <summary>
             固定项 · {routineItems.length} 项待打卡
@@ -558,6 +593,7 @@ export function TodayPage() {
 
       {items.length > 0 &&
         view === 'list' &&
+        itemTab === 'task' &&
         otherItems.map((item) => (
           <div
             key={item.entry.id}
@@ -584,7 +620,7 @@ export function TodayPage() {
           </div>
         ))}
 
-      {items.length > 0 && <div className="row">{drawButton}</div>}
+      {items.length > 0 && itemTab === 'task' && <div className="row">{drawButton}</div>}
       {doneNotice !== null && (
         <p className="notice">
           已打卡：{doneNotice.title}
