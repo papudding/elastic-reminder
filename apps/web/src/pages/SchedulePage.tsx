@@ -63,6 +63,7 @@ export function SchedulePage() {
   const [blocks, setBlocks] = useState<BusyBlock[]>([]);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<BusyBlock | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dueTasks, setDueTasks] = useState<Task[]>([]);
@@ -100,6 +101,7 @@ export function SchedulePage() {
 
   function beginEdit(block: BusyBlock): void {
     setEditingId(block.id);
+    setFormOpen(true);
     setDraft({
       label: block.label,
       note: block.note,
@@ -165,6 +167,11 @@ export function SchedulePage() {
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
+      {!formOpen && editingId === null ? (
+        <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
+          添加日程段
+        </button>
+      ) : (
       <div className="card">
         <div className="card-head">
           <span className="badge">{editingId === null ? '加一段' : '编辑中'}</span>
@@ -304,6 +311,9 @@ export function SchedulePage() {
                   await container.dayContext.updateBusyBlock(date, editingId, payload);
                 }
                 resetDraft();
+                if (editingId === null) {
+                  setFormOpen(false);
+                }
               })
             }
           >
@@ -316,6 +326,7 @@ export function SchedulePage() {
           )}
         </div>
       </div>
+      )}
 
       {blocks.length > 0 && (
         <>
