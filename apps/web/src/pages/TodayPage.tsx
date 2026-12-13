@@ -542,6 +542,9 @@ export function TodayPage() {
           entries={timelineEntries}
           busy={context?.busyBlocks ?? []}
           now={now}
+          onMoveEntry={(entryId, start, end) =>
+            void run(() => container.today.setEntrySlot(date, entryId, { start, end }))
+          }
           onSelect={(entryId) => {
             setView('list');
             saveView('list');

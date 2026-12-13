@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { BusyBlock } from '@elastic-reminder/domain';
 import { buildTimeline, type TimelineEntry } from '../app/timeline';
 
@@ -7,10 +8,81 @@ interface DayTimelineProps {
   /** 今天才画时刻线，HH:mm。 */
   now?: string;
   onSelect: (entryId: string) => void;
+  /** 拖动任务块改时间：传开始与结束，HH:mm。 */
+  onMoveEntry?: (entryId: string, start: string, end: string) => void;
 }
 
-export function DayTimeline({ entries, busy, now, onSelect }: DayTimelineProps) {
+const SNAP_MINUTES = 15;
+const DRAG_THRESHOLD = 8;
+
+function toMinutes(hhmm: string): number {
+  const [hour, minute] = hhmm.split(':').map(Number);
+  return (hour ?? 0) * 60 + (minute ?? 0);
+}
+
+function toHhmm(minutes: number): string {
+  const wrapped = ((minutes % 1440) + 1440) % 1440;
+  return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+}
+
+export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTimelineProps) {
   const layout = buildTimeline(entries, busy, { now });
+  const [drag, setDrag] = useState<{
+    id: string;
+    startY: number;
+    duration: number;
+    moved: boolean;
+    start: number;
+    conflict: boolean;
+  } | null>(null);
+
+  function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>, block: { id: string; start: string; end: string }): void {
+    if (onMoveEntry === undefined) {
+      return;
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag({
+      id: block.id,
+      startY: event.clientY,
+      duration: toMinutes(block.end) - toMinutes(block.start),
+      moved: false,
+      start: toMinutes(block.start),
+      conflict: false,
+    });
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLButtonElement>): void {
+    if (drag === null) {
+      return;
+    }
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.moved && Math.abs(deltaY) < DRAG_THRESHOLD) {
+      return;
+    }
+    const deltaMinutes = Math.round((deltaY / layout.hourHeight) * 60 / SNAP_MINUTES) * SNAP_MINUTES;
+    const start = Math.min(1440 - drag.duration, Math.max(0, drag.start + deltaMinutes));
+    const end = start + drag.duration;
+    const conflict = layout.blocks.some((other) => {
+      if (other.id === drag.id || other.point === true) {
+        return false;
+      }
+      const otherStart = toMinutes(other.start);
+      const otherEnd = toMinutes(other.end);
+      return start < otherEnd && end > otherStart;
+    });
+    setDrag({ ...drag, moved: true, start, conflict });
+  }
+
+  function handlePointerUp(): void {
+    if (drag === null) {
+      return;
+    }
+    if (drag.moved && !drag.conflict && onMoveEntry !== undefined) {
+      onMoveEntry(drag.id, toHhmm(drag.start), toHhmm(drag.start + drag.duration));
+    }
+    setDrag(null);
+  }
+
 
   return (
     <div className="timeline-wrap">
@@ -47,14 +119,26 @@ export function DayTimeline({ entries, busy, now, onSelect }: DayTimelineProps) 
             <button
               key={block.id}
               type="button"
-              className={`timeline-block timeline-${block.tone}`}
+              onClick={() => onSelect(block.id)}
+              onPointerDown={(event) => {
+                if (block.kind === 'entry') {
+                  handlePointerDown(event, block);
+                }
+              }}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={() => setDrag(null)}
               style={{
-                top: block.top,
+                top: drag?.id === block.id ? (drag.start - layout.startMinute) * (layout.hourHeight / 60) : block.top,
                 height: block.height,
                 left: `calc(${(block.lane / block.lanes) * 100}% + 2px)`,
                 width: `calc(${100 / block.lanes}% - 4px)`,
               }}
-              onClick={() => onSelect(block.id)}
+              className={
+                drag?.id === block.id && drag.moved
+                  ? `timeline-block timeline-${block.tone}${drag.conflict ? ' timeline-conflict' : ' timeline-dragging'}`
+                  : `timeline-block timeline-${block.tone}`
+              }
               title={`${block.start}–${block.end} ${block.title}`}
             >
               <span className="timeline-title">{block.title}</span>

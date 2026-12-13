@@ -1332,7 +1332,22 @@ select.input {
   background: var(--paper);
 }
 
+.timeline-dragging {
+  z-index: 3;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  cursor: grabbing;
+}
+
+.timeline-conflict {
+  z-index: 3;
+  outline: 2px solid var(--danger, #b3261e);
+  outline-offset: -2px;
+  cursor: no-drop;
+}
+
 .timeline-block {
+  touch-action: pan-y;
+
   position: absolute;
   z-index: 1;
   container-type: inline-size;
