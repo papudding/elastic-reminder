@@ -574,6 +574,7 @@ select.input {
 
 .progress-ring {
   position: relative;
+  order: 99;
   flex: none;
   margin-left: auto;
   display: inline-flex;
