@@ -12,7 +12,7 @@ const LoadingContext = createContext<LoadingValue>({
 });
 
 /** 快请求不弹遮罩：250ms 内的往返直接静默，避免一闪而过、连点闪两次。 */
-const SHOW_DELAY_MS = 80;
+const SHOW_DELAY_MS = 0;
 
 export function LoadingProvider({ children }: { children: ReactNode }) {
   const [count, setCount] = useState(0);
