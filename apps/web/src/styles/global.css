@@ -1727,14 +1727,16 @@ select.input {
 }
 
 .form-times {
+  /* 复选框和两个时间框放不进同一格，单独占一行满宽。 */
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
 .form-times .input-time {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 110px;
 }
 
 @media (max-width: 480px) {
