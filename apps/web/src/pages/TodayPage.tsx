@@ -165,7 +165,8 @@ export function TodayPage() {
       if ((event as CustomEvent<string>).detail !== 'today') {
         return;
       }
-      void withLoading(load).catch(() => undefined);
+      // 后台补数据不弹遮罩：遮罩只在用户主动操作时要，否则每次切换都闪一下。
+      void load().catch(() => undefined);
     }
     window.addEventListener('app:tab-shown', onShown);
     return () => window.removeEventListener('app:tab-shown', onShown);
