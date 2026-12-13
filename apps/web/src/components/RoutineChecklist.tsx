@@ -81,7 +81,7 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
                   确认开始
                 </button>
               )}
-              <button className="btn btn-sm btn-primary" onClick={() => onCheck(item)}>
+              <button className="btn btn-sm routine-hit" onClick={() => onCheck(item)}>
                 打卡
               </button>
               {pendingSkip === item.entry.id ? (

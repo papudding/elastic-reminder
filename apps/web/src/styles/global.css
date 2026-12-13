@@ -1696,6 +1696,11 @@ select.input {
   }
 }
 
+.routine-hit {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .routine-cycle {
   display: flex;
   align-items: center;
