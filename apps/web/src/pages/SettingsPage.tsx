@@ -32,6 +32,7 @@ export function SettingsPage() {
   const container = useContainer();
   const { version, bump } = useRefresh();
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [tab, setTab] = useState<'draw' | 'review' | 'ai' | 'data'>('draw');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [reminder, setReminder] = useState<ReminderStatus | null>(null);
@@ -131,7 +132,31 @@ export function SettingsPage() {
       <h2 className="page-title">设置</h2>
       <p className="page-description">抽取口径。数据存在本机浏览器里，不需要登录。</p>
 
-      <label className="field">
+            <div className="chips item-tabs" role="tablist" aria-label="设置分组">
+        {(
+          [
+            ['draw', '抽取'],
+            ['review', '回顾'],
+            ['ai', 'AI 与运维'],
+            ['data', '数据'],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? 'chip chip-on' : 'chip'}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'draw' && (
+      <>
+<label className="field">
         <span>抽取粒度</span>
         <select
           className="input"
@@ -222,6 +247,11 @@ export function SettingsPage() {
           : `按近 14 天的 ${bias.samples} 条时长改动校准：默认档位 ×${bias.ratio}。自己填过预估分钟数的任务不受影响。`}
       </p>
 
+      </>
+      )}
+
+      {tab === 'review' && (
+      <>
 <h3 className="section-title">回顾节点</h3>
       <p className="muted">
         到点自动执行：早间抽取，午间 / 下午回收未完成并补抽，收官全部留库。
@@ -282,7 +312,12 @@ export function SettingsPage() {
       </button>
       {reminderMessage !== null && <p className="muted">{reminderMessage}</p>}
 
-      <h3 className="section-title">AI 抽取（FR-17 / FR-70）</h3>
+            </>
+      )}
+
+      {tab === 'ai' && (
+      <>
+<h3 className="section-title">AI 抽取（FR-17 / FR-70）</h3>
       <p className="muted">
         开启后，服务端拿候选任务的标题、标签、预估耗时与进度去问 DeepSeek 给出推荐；
         AI 不可用或离线时自动退回基础规则。
@@ -342,7 +377,12 @@ export function SettingsPage() {
         </button>
       </div>
 
-      <h3 className="section-title">数据导出</h3>
+            </>
+      )}
+
+      {tab === 'data' && (
+      <>
+<h3 className="section-title">数据导出</h3>
       <p className="muted">把全部任务（含子任务与进度）和每日计划导出成 JSON 文件，数据不锁在本机。</p>
       <button type="button" className="btn" onClick={() => void downloadExport()}>
         导出数据
@@ -369,6 +409,8 @@ export function SettingsPage() {
         onCancel={() => setImportPending(null)}
         onConfirm={() => void confirmImport()}
       />
+      </>
+      )}
     </section>
   );
 }
