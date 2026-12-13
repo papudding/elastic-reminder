@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { registerNavigate } from './app/nav';
 import { ContainerProvider } from './app/ContainerContext';
+import { LoadingProvider } from './app/LoadingContext';
 import { RefreshProvider } from './app/RefreshContext';
 import { AppShell, type TabKey } from './components/AppShell';
 import { AdminPage } from './pages/AdminPage';
@@ -42,6 +43,7 @@ export function App() {
 
   return (
     <ContainerProvider>
+      <LoadingProvider>
       <RefreshProvider>
         <AppShell activeTab={tab} onSelect={select}>
           {mounted.map((key) => {
@@ -55,6 +57,7 @@ export function App() {
           })}
         </AppShell>
       </RefreshProvider>
+      </LoadingProvider>
     </ContainerProvider>
   );
 }

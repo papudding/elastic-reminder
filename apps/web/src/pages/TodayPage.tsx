@@ -3,6 +3,7 @@ import type { Cycle, DayContext, DayType, DrawCandidate, Task, TodayItem } from 
 import { isRoutineActive, toUserMessage } from '@elastic-reminder/domain';
 import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
 import { useContainer } from '../app/ContainerContext';
+import { useLoading } from '../app/LoadingContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
 import { pickReplacement } from '../app/quickSwap';
@@ -52,6 +53,7 @@ function currentTime(): string {
 
 export function TodayPage() {
   const container = useContainer();
+  const { run: withLoading } = useLoading();
   const { version, bump } = useRefresh();
   const [date] = useState(() => localDate());
   const [items, setItems] = useState<TodayItem[]>([]);
@@ -136,7 +138,7 @@ export function TodayPage() {
       return;
     }
     versionRef.current = version;
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
+    void withLoading(load).catch((reason: unknown) => setError(toUserMessage(reason)));
   }, [version, load]);
 
   // 每天第一次进来先 openDay（补抽/回收），再读一次数据；别再单独触发第二次读。
@@ -166,7 +168,7 @@ export function TodayPage() {
       if ((event as CustomEvent<string>).detail !== 'today') {
         return;
       }
-      void load().catch(() => undefined);
+      void withLoading(load).catch(() => undefined);
     }
     window.addEventListener('app:tab-shown', onShown);
     return () => window.removeEventListener('app:tab-shown', onShown);

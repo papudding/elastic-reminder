@@ -5,6 +5,7 @@ import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { daysBefore, localDate } from '../app/format';
 import { useRefresh } from '../app/RefreshContext';
+import { useLoading } from '../app/LoadingContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const SKIP_WINDOW_DAYS = 30;
@@ -35,6 +36,7 @@ function cycleText(task: Task): string {
 export function RoutinesPage() {
   const container = useContainer();
   const { version, bump } = useRefresh();
+  const { run: withLoading } = useLoading();
   const [routines, setRoutines] = useState<Task[]>([]);
   const [skips, setSkips] = useState<Record<string, number>>({});
   const [threshold, setThreshold] = useState(4);
@@ -70,7 +72,7 @@ export function RoutinesPage() {
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
-      await action();
+      await withLoading(action);
       setError(null);
       await load();
       bump();
@@ -185,6 +187,12 @@ export function RoutinesPage() {
               onClick={() => setOpenCards((current) => ({ ...current, [routine.id]: current[routine.id] !== true }))}
             >
               {openCards[routine.id] === true ? '收起' : '设置'}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setPendingDemote(routine)}>
+              降级
+            </button>
+            <button type="button" className="btn btn-sm btn-danger" onClick={() => setPendingDelete(routine)}>
+              删除
             </button>
           </div>
           <h3 className="card-title">{routine.title}</h3>
@@ -303,14 +311,6 @@ export function RoutinesPage() {
           </label>
           </>
           )}
-          <div className="card-actions">
-            <button type="button" className="btn" onClick={() => setPendingDemote(routine)}>
-              降级进弹性库
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => setPendingDelete(routine)}>
-              删除
-            </button>
-          </div>
         </article>
       ))}
 
