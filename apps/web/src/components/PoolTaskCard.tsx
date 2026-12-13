@@ -314,6 +314,11 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
               <button type="button" className="btn" onClick={startEditing}>
                 编辑
               </button>
+              {task.url !== null && task.url !== undefined && task.url !== '' && (
+                <a className="btn" href={task.url} target="_blank" rel="noreferrer noopener">
+                  打开链接
+                </a>
+              )}
               <button type="button" className="btn" onClick={() => setExpanded((current) => !current)}>
                 {expanded ? '收起' : '拆子任务'}
               </button>
