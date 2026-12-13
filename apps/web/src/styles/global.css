@@ -1705,14 +1705,14 @@ select.input {
 .timeline-point {
   position: absolute;
   /* 比时间块再右移一段，视觉上「附着在时刻线上」而不是与块同起点。 */
-  left: 62px;
+  left: 84px;
   /* 点状条目不再压着上一段时间块/网格线：往下错 3px，并铺一层纸色底色盖住横线。 */
   transform: translateY(3px);
   z-index: 2;
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: calc(100% - 70px);
+  max-width: calc(100% - 92px);
   padding: 0 6px 0 0;
   margin: 0;
   border: none;
