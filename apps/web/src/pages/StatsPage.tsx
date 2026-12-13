@@ -13,6 +13,7 @@ export function StatsPage() {
   const container = useContainer();
   const { version } = useRefresh();
   const [weeks, setWeeks] = useState<WeeklyCompletion[]>([]);
+  const [tab, setTab] = useState<'stats' | 'today'>('stats');
   const [health, setHealth] = useState<PoolHealth | null>(null);
   const [range, setRange] = useState(4);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +73,29 @@ export function StatsPage() {
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
+      <div className="chips item-tabs" role="tablist" aria-label="统计分组">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'stats'}
+          className={tab === 'stats' ? 'chip chip-on' : 'chip'}
+          onClick={() => setTab('stats')}
+        >
+          统计
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'today'}
+          className={tab === 'today' ? 'chip chip-on' : 'chip'}
+          onClick={() => setTab('today')}
+        >
+          今天打过的卡 {checkedIn.length}
+        </button>
+      </div>
+
+      {tab === 'today' && (
+      <>
       <h3 className="section-title">今天打过的卡</h3>
       {checkedIn.length === 0 ? (
         <p className="muted">今天还没有打卡。打错了卡可以到这里退回。</p>
@@ -97,6 +121,11 @@ export function StatsPage() {
         </ul>
       )}
 
+      </>
+      )}
+
+      {tab === 'stats' && (
+      <>
       {health !== null && (
         <article className="card">
           <div className="card-head">
@@ -135,6 +164,8 @@ export function StatsPage() {
           </article>
         );
       })}
+      </>
+      )}
     </section>
   );
 }

@@ -49,6 +49,7 @@ export function RoutinesPage() {
   const [fixedTime, setFixedTime] = useState('');
   const [category, setCategory] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [openCards, setOpenCards] = useState<Record<string, boolean>>({});
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
   const [pendingDemote, setPendingDemote] = useState<Task | null>(null);
@@ -84,10 +85,26 @@ export function RoutinesPage() {
     }
   }
 
+  const keyword = query.trim().toLowerCase();
+  const visibleRoutines =
+    keyword === ''
+      ? routines
+      : routines.filter((routine) =>
+          `${routine.title} ${routine.category ?? ''}`.toLowerCase().includes(keyword),
+        );
+
   return (
     <section className="page">
       <h2 className="page-title">每日固定项</h2>
       <p className="page-description">按天或按周重复的打卡，固定出现在今日列表最前，不占抽取名额。</p>
+
+      <input
+        className="input search-input"
+        value={query}
+        placeholder="搜索固定项的标题或分类"
+        aria-label="搜索固定项"
+        onChange={(event) => setQuery(event.target.value)}
+      />
 
       {!createOpen ? (
         <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
@@ -197,7 +214,11 @@ export function RoutinesPage() {
 
       {routines.length === 0 && <div className="empty-state">还没有固定项</div>}
 
-      {routines.map((routine) => (
+      {routines.length > 0 && visibleRoutines.length === 0 && (
+        <div className="empty-state">没有匹配「{query.trim()}」的固定项</div>
+      )}
+
+      {visibleRoutines.map((routine) => (
         <article key={routine.id} className="card">
           <div className="card-head">
             <span className="badge">{routine.category ?? '未分类'}</span>
