@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { useReminderSync } from '../app/useReminderSync';
-import { useLoading } from '../app/LoadingContext';
 import { DraggableFab } from './DraggableFab';
 import { ChatSheet } from './ChatSheet';
 import { QuickAddSheet } from './QuickAddSheet';
@@ -27,7 +26,7 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [sayOpen, setSayOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
-  const { busy } = useLoading();
+
   useReminderSync();
 
   return (
@@ -45,12 +44,6 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
       </header>
 
       <main className="app-main">{children}</main>
-      {busy && (
-        <div className="busy-overlay" role="status" aria-live="polite">
-          <span className="spinner" />
-          <span className="busy-text">处理中…</span>
-        </div>
-      )}
 
       {/* FR-92：只在今天和任务库显示，别盖住设置页的输入框。 */}
       {(activeTab === 'today' || activeTab === 'pool') && (

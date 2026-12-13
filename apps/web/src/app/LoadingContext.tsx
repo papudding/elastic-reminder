@@ -18,6 +18,7 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
   const [count, setCount] = useState(0);
   const [visible, setVisible] = useState(false);
   const timer = useRef<number | null>(null);
+  const anchor = useRef<HTMLElement | null>(null);
 
   const clear = useCallback(() => {
     if (timer.current !== null) {
@@ -27,6 +28,25 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => () => clear(), [clear]);
+
+  // 记住这次操作是从哪个按钮发起的，转圈就画在那个按钮里。
+  useEffect(() => {
+    const onDown = (event: PointerEvent): void => {
+      const target = event.target as HTMLElement | null;
+      anchor.current = target?.closest('button') ?? null;
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, []);
+
+  useEffect(() => {
+    const el = anchor.current;
+    if (el === null) {
+      return;
+    }
+    el.classList.toggle('btn-busy', count > 0);
+    return () => el.classList.remove('btn-busy');
+  }, [count]);
 
   const run = useCallback(
     async <T,>(action: () => Promise<T>): Promise<T> => {

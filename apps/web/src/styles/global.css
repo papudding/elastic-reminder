@@ -1888,16 +1888,29 @@ select.input {
 }
 
 /* 后端请求期间的全局遮罩 */
-.busy-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background: color-mix(in srgb, var(--paper) 55%, transparent);
-  backdrop-filter: blur(1px);
+.btn-busy {
+  pointer-events: none;
+  opacity: 0.65;
+}
+
+/* 转圈画在按钮自己身上：不遮页面，也不会闪整屏。 */
+.btn-busy::after {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-left: 6px;
+  vertical-align: -1px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .busy-text {
