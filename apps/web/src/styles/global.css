@@ -1810,11 +1810,14 @@ select.input {
 }
 
 .form-times {
-  /* 复选框和两个时间框放不进同一格，单独占一行满宽。 */
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* 日程表单里「时段」这一行有复选框 + 两个时间框，三个子元素放不进一格，整行铺开。 */
+.form-row:has(.schedule-check) > .form-times {
+  grid-column: 1 / -1;
 }
 
 .form-times .input-time {
