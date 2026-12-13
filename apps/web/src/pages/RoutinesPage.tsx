@@ -276,6 +276,10 @@ export function RoutinesPage() {
                           : routine.cycleWeekday === null || routine.cycleWeekday === undefined
                             ? []
                             : [routine.cycleWeekday];
+                      // 至少留一天：否则这条固定项永远不投放。
+                      if (current.includes(weekday) && current.length === 1) {
+                        return;
+                      }
                       const next = current.includes(weekday)
                         ? current.filter((day) => day !== weekday)
                         : [...current, weekday].sort((a, b) => a - b);
