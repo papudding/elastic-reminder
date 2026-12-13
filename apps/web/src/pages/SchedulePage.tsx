@@ -244,7 +244,9 @@ export function SchedulePage() {
           </div>
         </div>
         {editingId === null && (
-          <div className="repeat-row">
+          <div className="form-row">
+            <span className="form-label">重复</span>
+            <div className="form-inline">
             <select
               className="input input-repeat"
               value={draft.weekly ? 'weekly' : 'none'}
@@ -274,6 +276,7 @@ export function SchedulePage() {
                 ))}
               </div>
             )}
+            </div>
           </div>
         )}
         {draft.weekly && editingId === null && (
