@@ -1694,6 +1694,56 @@ select.input {
   font-size: 13px;
 }
 
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.form-label {
+  color: var(--muted);
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.form-row .input,
+.form-row select {
+  width: 100%;
+}
+
+.form-row .schedule-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-times .input-time {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
 .schedule-form {
   display: flex;
   align-items: center;

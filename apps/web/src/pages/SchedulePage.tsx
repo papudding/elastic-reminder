@@ -177,54 +177,65 @@ export function SchedulePage() {
           aria-label="日程标题"
           onChange={(event) => setDraft({ ...draft, label: event.target.value })}
         />
-        <div className="schedule-form">
-          <label className="schedule-check">
-            <input
-              type="checkbox"
-              checked={draft.allDay}
-              onChange={(event) => setDraft({ ...draft, allDay: event.target.checked })}
-            />
-            <span className="muted">全天</span>
-          </label>
-          {!draft.allDay && (
-            <>
+        <div className="form">
+          <div className="form-row">
+            <span className="form-label">时段</span>
+            <label className="schedule-check">
               <input
-                type="time"
-                className="input input-time"
-                value={draft.start}
-                aria-label="开始时间"
-                onChange={(event) => setDraft({ ...draft, start: event.target.value })}
+                type="checkbox"
+                checked={draft.allDay}
+                onChange={(event) => setDraft({ ...draft, allDay: event.target.checked })}
               />
-              <span className="muted">到</span>
-              <input
-                type="time"
-                className="input input-time"
-                value={draft.end}
-                aria-label="结束时间"
-                onChange={(event) => setDraft({ ...draft, end: event.target.value })}
-              />
-            </>
-          )}
-          <select
-            className="input input-remind"
-            value={draft.remind}
-            aria-label="提醒"
-            onChange={(event) => setDraft({ ...draft, remind: event.target.value })}
-          >
-            {REMIND_OPTIONS.map((option) => (
-              <option key={option.label} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+              <span className="muted">全天</span>
+            </label>
+            {!draft.allDay && (
+              <div className="form-times">
+                <input
+                  type="time"
+                  className="input input-time"
+                  value={draft.start}
+                  aria-label="开始时间"
+                  onChange={(event) => setDraft({ ...draft, start: event.target.value })}
+                />
+                <span className="muted">—</span>
+                <input
+                  type="time"
+                  className="input input-time"
+                  value={draft.end}
+                  aria-label="结束时间"
+                  onChange={(event) => setDraft({ ...draft, end: event.target.value })}
+                />
+              </div>
+            )}
+          </div>
+          <div className="form-row">
+            <span className="form-label">提醒</span>
+            <select
+              className="input"
+              value={draft.remind}
+              aria-label="提醒"
+              onChange={(event) => setDraft({ ...draft, remind: event.target.value })}
+            >
+              {REMIND_OPTIONS.map((option) => (
+                <option key={option.label} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        <input
-          className="input"
-          value={draft.note}
-          placeholder="备注（可选）：地址、参会人、要带的东西"
-          aria-label="日程备注"
-          onChange={(event) => setDraft({ ...draft, note: event.target.value })}
-        />
+        <div className="form">
+          <div className="form-row">
+            <span className="form-label">备注</span>
+            <input
+              className="input"
+              value={draft.note}
+              placeholder="可选：地址、参会人、要带的东西"
+              aria-label="日程备注"
+              onChange={(event) => setDraft({ ...draft, note: event.target.value })}
+            />
+          </div>
+        </div>
         {editingId === null && (
           <div className="repeat-row">
             <select
