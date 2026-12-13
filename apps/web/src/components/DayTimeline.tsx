@@ -127,7 +127,13 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
             <button
               key={block.id}
               type="button"
-              onClick={() => onSelect(block.id)}
+              onClick={() => {
+                if (draggedRef.current) {
+                  draggedRef.current = false;
+                  return;
+                }
+                onSelect(block.id);
+              }}
               onPointerDown={(event) => {
                 if (block.kind === 'entry') {
                   handlePointerDown(event, block);
