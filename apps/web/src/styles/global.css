@@ -1019,6 +1019,21 @@ select.input {
   min-width: 0;
 }
 
+.page > .search-input {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+/* 搜索框和「添加固定项」之间留出间距。 */
+.search-input + .btn {
+  margin-left: 0;
+  margin-top: 0;
+}
+
+.page > .btn {
+  margin: 12px 0 0;
+}
+
 .search-field .search-input {
   width: 100%;
 }
