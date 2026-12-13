@@ -24,7 +24,8 @@ export function pageRouter(container: ServerContainer): Router {
         res.status(400).json({ error: '缺少 date' });
         return;
       }
-      // 排布会写回时段，先跑它，再并行读。
+      // 先把今天开出来（投放固定项、抽卡、回收），再排时段——都在服务端做，客户端只需一个来回。
+      await container.services.dailyFlow.openDay(date);
       await container.services.schedule.recommendSlots(date);
       const [items, context, tasks, stats, acks] = await Promise.all([
         container.services.today.getToday(date),

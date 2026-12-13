@@ -138,26 +138,10 @@ export function TodayPage() {
     void withLoading(load).catch((reason: unknown) => setError(toUserMessage(reason)));
   }, [version, load]);
 
-  // 每天第一次进来先 openDay（补抽/回收），再读一次数据；别再单独触发第二次读。
+  // 首次进入：服务端 /api/page/today 内部已经做完 openDay + 排布，一个来回就够。
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        await container.dailyFlow.openDay(date);
-        if (!cancelled) {
-          await load();
-        }
-      } catch (reason: unknown) {
-        if (!cancelled) {
-          setError(toUserMessage(reason));
-          setReady(true);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [container, date, load]);
+    void withLoading(load).catch((reason: unknown) => setError(toUserMessage(reason)));
+  }, [load]);
 
   // 页签切回今日时后台补一次读，界面先用旧数据顶着。
   useEffect(() => {
