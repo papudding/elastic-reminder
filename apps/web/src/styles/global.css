@@ -1791,13 +1791,21 @@ select.input {
   touch-action: none;
 }
 
-/* 固定项备注：卡片与打卡清单 */
+/* 备注：默认一行，超长可左右滑动看全（触屏 drag 即可） */
 .card-note {
   margin: 2px 0 8px;
   color: var(--ink-2);
   font-size: 13.5px;
   line-height: 1.55;
-  white-space: pre-wrap;
+  white-space: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.card-note::-webkit-scrollbar {
+  display: none;
 }
 
 .routine-note {

@@ -29,6 +29,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
   const [draftWeight, setDraftWeight] = useState<TaskWeight>(task.weight);
   const [draftTags, setDraftTags] = useState<string[]>(task.tags);
   const [draftEstimate, setDraftEstimate] = useState(task.estimatedMinutes?.toString() ?? '');
+  const [draftNote, setDraftNote] = useState(task.note);
+  const [draftUrl, setDraftUrl] = useState(task.url ?? '');
   const [draftDueDate, setDraftDueDate] = useState(task.dueDate ?? '');
   const [draftDueTime, setDraftDueTime] = useState(task.dueTime ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -49,6 +51,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
     setDraftWeight(task.weight);
     setDraftTags(task.tags);
     setDraftEstimate(task.estimatedMinutes?.toString() ?? '');
+    setDraftNote(task.note);
+    setDraftUrl(task.url ?? '');
     setDraftDueDate(task.dueDate ?? '');
     setDraftDueTime(task.dueTime ?? '');
     setEditing(true);
@@ -127,6 +131,27 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
             </select>
           </div>
           <label className="field">
+            <span>备注</span>
+            <input
+              className="input"
+              value={draftNote}
+              aria-label="任务备注"
+              placeholder="可选"
+              onChange={(event) => setDraftNote(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>链接</span>
+            <input
+              className="input"
+              type="url"
+              value={draftUrl}
+              aria-label="任务链接"
+              placeholder="https://"
+              onChange={(event) => setDraftUrl(event.target.value)}
+            />
+          </label>
+          <label className="field">
             <span>约期（可不填：那天才进清单）</span>
             <div className="row">
               <input
@@ -160,6 +185,14 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
         </>
       ) : (
         <h3 className="card-title">{task.title}</h3>
+      )}
+
+      {task.note !== '' && <p className="card-note">{task.note}</p>}
+
+      {task.url !== null && task.url !== undefined && task.url !== '' && (
+        <a className="btn btn-sm" href={task.url} target="_blank" rel="noreferrer noopener">
+          打开链接
+        </a>
       )}
 
       <div className="progress">
@@ -251,6 +284,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
                       weight: draftWeight,
                       tags: draftTags,
                       estimatedMinutes: draftEstimate.trim() === '' ? null : Number(draftEstimate),
+                      note: draftNote,
+                      url: draftUrl.trim() === '' ? null : draftUrl.trim(),
                       dueDate: draftDueDate === '' ? null : draftDueDate,
                       dueTime: draftDueDate !== '' && draftDueTime !== '' ? draftDueTime : null,
                     });
