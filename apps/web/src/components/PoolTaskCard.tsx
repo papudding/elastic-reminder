@@ -189,12 +189,6 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
 
       {task.note !== '' && <p className="card-note">{task.note}</p>}
 
-      {task.url !== null && task.url !== undefined && task.url !== '' && (
-        <a className="btn btn-sm" href={task.url} target="_blank" rel="noreferrer noopener">
-          打开链接
-        </a>
-      )}
-
       <div className="progress">
         <div className="progress-bar" style={{ width: `${task.progress}%` }} />
         <span className="progress-value">{task.progress}%</span>
