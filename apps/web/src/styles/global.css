@@ -2140,3 +2140,29 @@ select.input {
     transform: rotate(360deg);
   }
 }
+
+
+/* 触屏没有真正的 hover：iOS/Android 会把上一次触摸点的元素一直当作 :hover，
+   行被移除后手指落在下一条的按钮上，按钮就一直是 hover 的深色。 */
+@media (hover: none) {
+  .btn:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    color: var(--ink-2);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+    color: var(--danger);
+  }
+
+  .chip:hover:not(:disabled) {
+    border-color: var(--line-strong);
+  }
+}

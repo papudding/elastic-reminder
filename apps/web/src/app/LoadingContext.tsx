@@ -44,7 +44,9 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
   const run = useCallback(
     async <T,>(action: () => Promise<T>): Promise<T> => {
       // 同步给按钮加类：等 React 渲染再更新会晚一拍，看起来像“结束后才转圈”。
-      anchor.current?.classList.add('btn-busy');
+      // 记住这一个元素，结束时从它身上移除；期间 anchor 可能已被下一次触摸改写。
+      const instant = anchor.current;
+      instant?.classList.add('btn-busy');
       setCount((current) => {
         if (current === 0) {
           clear();
@@ -58,7 +60,9 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
         setCount((current) => {
           const next = Math.max(0, current - 1);
           if (next === 0) {
-            anchor.current?.classList.remove('btn-busy');
+            instant?.classList.remove('btn-busy');
+            // 兜底：并发/被复用的节点上不留下转圈态，否则下一条会一直显示忙。
+            document.querySelectorAll('.btn-busy').forEach((node) => node.classList.remove('btn-busy'));
             clear();
             setVisible(false);
           }

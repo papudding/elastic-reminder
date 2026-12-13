@@ -66,7 +66,7 @@ export function createApp(
       store: options.notifications!.store,
       secret: options.ack!.secret,
       publicUrl: options.ack!.publicUrl ?? null,
-      clock: { now: () => new Date() },
+      clock: options.clock ?? { now: () => new Date() },
     }),
   );
   }
@@ -98,7 +98,7 @@ export function createApp(
       ? Router().use((_req, res) => {
           res.status(503).json({ error: '提醒调度未启用' });
         })
-      : remindersRouter({ ...options.notifications, clock: { now: () => new Date() } }),
+      : remindersRouter({ ...options.notifications, clock: options.clock ?? { now: () => new Date() } }),
   );
 
   if (options.ack !== undefined) {
