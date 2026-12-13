@@ -204,20 +204,22 @@ export function RoutinesPage() {
             <span className="badge">{cycleText(routine)}</span>
             {routine.fixedTime !== null && <span className="badge badge-time">{routine.fixedTime}</span>}
             {routine.status === 'archived' && <span className="muted">已归档</span>}
-            <button
-              type="button"
-              className="btn btn-sm"
-              aria-expanded={openCards[routine.id] === true}
-              onClick={() => setOpenCards((current) => ({ ...current, [routine.id]: current[routine.id] !== true }))}
-            >
-              {openCards[routine.id] === true ? '收起' : '设置'}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => setPendingDemote(routine)}>
-              降级
-            </button>
-            <button type="button" className="btn btn-sm btn-danger" onClick={() => setPendingDelete(routine)}>
-              删除
-            </button>
+            <div className="card-tools">
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-expanded={openCards[routine.id] === true}
+                onClick={() => setOpenCards((current) => ({ ...current, [routine.id]: current[routine.id] !== true }))}
+              >
+                {openCards[routine.id] === true ? '收起' : '设置'}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => setPendingDemote(routine)}>
+                降级
+              </button>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => setPendingDelete(routine)}>
+                删除
+              </button>
+            </div>
           </div>
           <h3 className="card-title">{routine.title}</h3>
           {skips[routine.id] !== undefined && (

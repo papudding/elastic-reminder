@@ -1715,6 +1715,25 @@ select.input {
   white-space: nowrap;
 }
 
+.card-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.card-tools .btn {
+  min-height: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+/* 卡片里直接放的输入框（日程标题、固定项标题）撑满一行。 */
+.card > .input {
+  width: 100%;
+}
+
 .form-inline {
   display: flex;
   flex-wrap: wrap;
