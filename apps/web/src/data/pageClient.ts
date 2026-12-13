@@ -13,3 +13,20 @@ export async function fetchPoolPage(): Promise<PoolPageData> {
   }
   return (await response.json()) as PoolPageData;
 }
+
+export interface TodayPageData {
+  items: unknown[];
+  context: unknown;
+  tasks: unknown[];
+  doneToday: number;
+  acks: unknown[];
+}
+
+/** 今日整页数据：排布 → 今日列表 → 上下文 → 任务 → 统计 → 确认账本，一次往返。 */
+export async function fetchTodayPage(date: string): Promise<TodayPageData> {
+  const response = await fetch(`/api/page/today?date=${date}`, { cache: 'no-store' });
+  if (!response.ok) {
+    throw new Error(`加载失败：HTTP ${response.status}`);
+  }
+  return (await response.json()) as TodayPageData;
+}

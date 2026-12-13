@@ -4,6 +4,7 @@ import { isRoutineActive, toUserMessage } from '@elastic-reminder/domain';
 import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
 import { useContainer } from '../app/ContainerContext';
 import { useLoading } from '../app/LoadingContext';
+import { fetchTodayPage } from '../data/pageClient';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
 import { pickReplacement } from '../app/quickSwap';
@@ -85,18 +86,14 @@ export function TodayPage() {
   const [acks, setAcks] = useState<Map<string, AckInfo>>(new Map());
 
   const load = useCallback(async () => {
-    await container.schedule.recommendSlots(date);
-    const [todayItems, dayContext, allTasks, todayStats, ackList] = await Promise.all([
-      container.today.getToday(date),
-      container.dayContext.getContext(date),
-      container.taskPool.listPool(),
-      // 已完成的条目不在今日列表里，完成数只能从当天的计划取。
-      container.stats.weeklyCompletion(date, date),
-      // 确认账本是服务端的附加信息，取不到就当没有，不影响今日列表。
-      container.ack.list(date).catch(() => [] as AckInfo[]),
-    ]);
+    // 一个聚合接口拿全：排布、今日条目、日上下文、任务、统计、确认账本。
+    const page = await fetchTodayPage(date);
+    const todayItems = page.items as TodayItem[];
+    const dayContext = page.context as DayContext;
+    const allTasks = page.tasks as Task[];
+    const ackList = page.acks as AckInfo[];
     setAcks(new Map(ackList.map((record) => [record.entryId, record])));
-    setDoneToday(todayStats[0]?.completedCount ?? 0);
+    setDoneToday(page.doneToday);
     setItems(
       todayItems.filter(
         (item) =>

@@ -17,5 +17,33 @@ export function pageRouter(container: ServerContainer): Router {
     }
   });
 
+  router.get('/today', async (req, res, next) => {
+    try {
+      const date = String(req.query.date ?? '');
+      if (date === '') {
+        res.status(400).json({ error: '缺少 date' });
+        return;
+      }
+      // 排布会写回时段，先跑它，再并行读。
+      await container.services.schedule.recommendSlots(date);
+      const [items, context, tasks, stats, acks] = await Promise.all([
+        container.services.today.getToday(date),
+        container.services.dayContext.getContext(date),
+        container.services.taskPool.listPool(),
+        container.services.stats.weeklyCompletion(date, date),
+        container.acks.listByDate(date),
+      ]);
+      res.json({
+        items,
+        context,
+        tasks,
+        doneToday: stats[0]?.completedCount ?? 0,
+        acks,
+      });
+    } catch (error: unknown) {
+      next(error);
+    }
+  });
+
   return router;
 }
