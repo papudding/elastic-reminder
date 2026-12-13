@@ -33,6 +33,7 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
     startY: number;
     duration: number;
     moved: boolean;
+    originStart: number;
     start: number;
     conflict: boolean;
   } | null>(null);
@@ -47,6 +48,7 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
       startY: event.clientY,
       duration: toMinutes(block.end) - toMinutes(block.start),
       moved: false,
+      originStart: toMinutes(block.start),
       start: toMinutes(block.start),
       conflict: false,
     });
@@ -61,7 +63,7 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
       return;
     }
     const deltaMinutes = Math.round((deltaY / layout.hourHeight) * 60 / SNAP_MINUTES) * SNAP_MINUTES;
-    const start = Math.min(1440 - drag.duration, Math.max(0, drag.start + deltaMinutes));
+    const start = Math.min(1440 - drag.duration, Math.max(0, drag.originStart + deltaMinutes));
     const end = start + drag.duration;
     const conflict = layout.blocks.some((other) => {
       if (other.id === drag.id || other.point === true) {
