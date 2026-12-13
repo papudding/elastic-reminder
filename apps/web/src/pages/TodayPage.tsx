@@ -15,6 +15,7 @@ import { conflictIds, nextFreeStart } from '../app/conflicts';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { packPointEntries } from '../app/timeline';
 import { DayTimeline } from '../components/DayTimeline';
+import { BusyBlockForm } from '../components/BusyBlockForm';
 import { RoutineChecklist } from '../components/RoutineChecklist';
 import { TodayCard } from '../components/TodayCard';
 import type { TimelineEntry } from '../app/timeline';
@@ -65,9 +66,6 @@ export function TodayPage() {
   const [overdue, setOverdue] = useState<{ date: string; countedToday: number } | null>(null);
   const [replaceTarget, setReplaceTarget] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<DrawCandidate[]>([]);
-  const [busyStart, setBusyStart] = useState('09:00');
-  const [busyEnd, setBusyEnd] = useState('10:00');
-  const [busyLabel, setBusyLabel] = useState('');
   const [drawNotice, setDrawNotice] = useState<string | null>(null);
   const [swapNotice, setSwapNotice] = useState<string | null>(null);
   const [doneNotice, setDoneNotice] = useState<{ entryId: string; title: string } | null>(null);
@@ -708,46 +706,17 @@ export function TodayPage() {
         </div>
       ))}
 
-      <div className="row">
-        <input
-          className="input input-time"
-          aria-label="忙碌开始时间"
-          value={busyStart}
-          onChange={(event) => setBusyStart(event.target.value)}
-        />
-        <input
-          className="input input-time"
-          aria-label="忙碌结束时间"
-          value={busyEnd}
-          onChange={(event) => setBusyEnd(event.target.value)}
-        />
-        <span className="muted">到</span>
-      </div>
-      <div className="row">
-        <input
-          className="input"
-          aria-label="忙碌时段说明"
-          value={busyLabel}
-          placeholder="例如 上午有会"
-          onChange={(event) => setBusyLabel(event.target.value)}
-        />
-        <button
-          type="button"
-          className="btn"
-          onClick={() =>
-            void run(async () => {
-              await container.dayContext.addBusyBlock(date, {
-                start: busyStart,
-                end: busyEnd,
-                label: busyLabel,
-              });
-              setBusyLabel('');
-            })
-          }
-        >
-          添加
-        </button>
-      </div>
+      <BusyBlockForm
+        onAdd={(block) =>
+          void run(async () => {
+            await container.dayContext.addBusyBlock(date, {
+              start: block.start,
+              end: block.end,
+              label: block.label === '' ? '忙碌' : block.label,
+            });
+          })
+        }
+      />
     </section>
   );
 }
