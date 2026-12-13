@@ -47,6 +47,8 @@ export function createApp(
     webDist?: string;
     /** 固定项到点提醒：确认账本 + 链接签名密钥。 */
     ack?: { store: AckStore; secret: string; publicUrl?: string | null };
+    /** 注入时钟，测试里固定“现在”。 */
+    clock?: { now: () => Date };
   } = {},
 ): Express {
   const app = express();
