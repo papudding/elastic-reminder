@@ -1855,6 +1855,26 @@ select.input {
   margin-top: 10px;
 }
 
+.routine-group-toggle {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.routine-group-toggle .caret {
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform 0.15s ease;
+  transform: rotate(0deg);
+}
+
+.routine-group-toggle .caret-open {
+  transform: rotate(90deg);
+}
+
 .routine-group-head {
   display: flex;
   align-items: baseline;

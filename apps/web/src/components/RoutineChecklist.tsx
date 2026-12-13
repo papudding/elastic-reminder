@@ -21,6 +21,25 @@ function clockOf(iso: string | null): string {
 /** 固定项多了以后，一条卡片一个太占地；这里收成一张打卡清单。 */
 export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, onConfirmStart }: RoutineChecklistProps) {
   const [pendingSkip, setPendingSkip] = useState<string | null>(null);
+  // 每个分类各自可折叠，记住哪些被手动收起。
+  const [closed, setClosed] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('elastic-reminder.routine-closed') ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+  function toggleGroup(name: string): void {
+    setClosed((current) => {
+      const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
+      try {
+        localStorage.setItem('elastic-reminder.routine-closed', JSON.stringify(next));
+      } catch {
+        // 存不了就算了，下次默认展开。
+      }
+      return next;
+    });
+  }
   if (items.length === 0) return null;
 
   const groups: { name: string; list: TodayItem[] }[] = [];
@@ -103,13 +122,21 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
     <div className="routine-check">
       {groups.map((entry) => (
         <section key={entry.name} className="routine-group">
-          {entry.name !== '' && (
-            <header className="routine-group-head">
+          {entry.name !== '' ? (
+            <button
+              type="button"
+              className="routine-group-head routine-group-toggle"
+              onClick={() => toggleGroup(entry.name)}
+              aria-expanded={!closed.includes(entry.name)}
+            >
+              <span className={`caret${closed.includes(entry.name) ? '' : ' caret-open'}`} aria-hidden="true">
+                ›
+              </span>
               <span>{entry.name}</span>
               <span className="muted">{entry.list.length}</span>
-            </header>
-          )}
-          {entry.list.map(row)}
+            </button>
+          ) : null}
+          {!closed.includes(entry.name) && entry.list.map(row)}
         </section>
       ))}
     </div>
