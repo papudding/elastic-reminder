@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Task, TimeSlot, TodayItem } from '@elastic-reminder/domain';
 import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
 import type { AckInfo } from '../data/ackClient';
+import { ProgressRing } from './ProgressRing';
 
 const SOURCE_LABEL: Record<TodayItem['entry']['source'], string> = {
   routine: '固定项',
@@ -189,6 +190,7 @@ export function TodayCard({
             {parent.title} · 第 {stepIndex} 步
           </span>
         )}
+        {!isRoutine && <ProgressRing value={progress} />}
         {!isRoutine && (
           <span className="pull-hint" aria-hidden="true">
             {pull >= QUICK_SWAP_DISTANCE ? '松手换一条' : '下拉换一条'}
@@ -216,13 +218,6 @@ export function TodayCard({
               确认开始
             </button>
           )}
-        </div>
-      )}
-
-      {!isRoutine && (
-        <div className="progress">
-          <div className="progress-bar" style={{ width: `${progress}%` }} />
-          <span className="progress-value">{progress}%</span>
         </div>
       )}
 

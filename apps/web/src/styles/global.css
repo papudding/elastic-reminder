@@ -572,6 +572,11 @@ select.input {
 
 /* ---------- 进度 ---------- */
 
+.progress-ring {
+  margin-left: auto;
+  flex: none;
+}
+
 .progress {
   position: relative;
   display: flex;
