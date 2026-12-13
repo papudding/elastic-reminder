@@ -20,6 +20,7 @@ import type { AckStore } from './ack/store.js';
 import { reviewRouter } from './routes/review.js';
 import { remindersRouter } from './routes/reminders.js';
 import { reposRouter } from './routes/repos.js';
+import { pageRouter } from './routes/page.js';
 import { routinesRouter } from './routes/routines.js';
 import { scheduleRouter } from './routes/schedule.js';
 import { settingsRouter } from './routes/settings.js';
@@ -90,6 +91,7 @@ export function createApp(
   app.use('/api/admin', adminRouter(container));
   /** 浏览器端的本地优先改为服务端存储后，实体级读写走这里。 */
   app.use('/api/repos', reposRouter(container));
+  app.use('/api/page', pageRouter(container));
   app.use(
     '/api/reminders',
     options.notifications === undefined
