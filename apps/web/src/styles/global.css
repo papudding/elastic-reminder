@@ -1705,13 +1705,17 @@ select.input {
 .timeline-point {
   position: absolute;
   left: 44px;
+  /* 点状条目不再压着上一段时间块/网格线：往下错 3px，并铺一层纸色底色盖住横线。 */
+  transform: translateY(3px);
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 6px;
   max-width: calc(100% - 52px);
-  padding: 0;
+  padding: 0 6px 0 0;
+  margin: 0;
   border: none;
-  background: none;
+  background: var(--paper);
   color: var(--ink);
   font-size: 12px;
   text-align: left;
