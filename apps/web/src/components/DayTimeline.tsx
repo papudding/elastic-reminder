@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { BusyBlock } from '@elastic-reminder/domain';
 import { buildTimeline, type TimelineEntry } from '../app/timeline';
 
@@ -27,6 +27,7 @@ function toHhmm(minutes: number): string {
 
 export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTimelineProps) {
   const layout = buildTimeline(entries, busy, { now });
+  const draggedRef = useRef(false);
   const [drag, setDrag] = useState<{
     id: string;
     startY: number;
@@ -77,6 +78,7 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
     if (drag === null) {
       return;
     }
+    draggedRef.current = drag.moved;
     if (drag.moved && !drag.conflict && onMoveEntry !== undefined) {
       onMoveEntry(drag.id, toHhmm(drag.start), toHhmm(drag.start + drag.duration));
     }
@@ -100,7 +102,13 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
               type="button"
               className="timeline-point"
               style={{ top: block.top }}
-              onClick={() => onSelect(block.id)}
+              onClick={() => {
+                if (draggedRef.current) {
+                  draggedRef.current = false;
+                  return;
+                }
+                onSelect(block.id);
+              }}
             >
               <span className="timeline-point-dot" aria-hidden="true" />
               <span className="timeline-point-title">{block.title}</span>
