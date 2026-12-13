@@ -28,7 +28,6 @@ import {
   HttpSettingsRepository,
   HttpTaskRepository,
 } from './httpRepositories';
-import { migrateLegacyData } from './migrateLegacy';
 import { HttpAdvisor } from './httpAdvisor';
 import { createAckClient, type AckClient } from './ackClient';
 import { createChatClient, type ChatClient } from './chatClient';
@@ -144,20 +143,15 @@ export interface AppContainer {
 
 /**
  * 数据放在服务端 SQLite 里，页面只做读写；这样关掉页面后回顾节点仍能在服务端跑。
- * 老的浏览器本地数据在首次启动时一次性搬过来（migrateLegacyData）。
+ * 浏览器本地旧库（IndexedDB）已废弃，启动时不再探测或迁移。
  */
 export interface ContainerOptions {
   /** 测试可注入内存实现；默认走同源 /api/repos。 */
   request?: HttpRequest;
-  /** 测试与迁移本身都关掉，避免重复读旧库。 */
-  migrate?: boolean;
 }
 
 export async function createContainer(options: ContainerOptions = {}): Promise<AppContainer> {
   const request = options.request ?? createHttpClient();
-  if (options.migrate !== false) {
-    await migrateLegacyData(request);
-  }
   const tasks = new HttpTaskRepository(request);
   const dayPlans = new HttpDayPlanRepository(request);
   const dayContexts = new HttpDayContextRepository(request);

@@ -8,7 +8,7 @@ import { createFakeServer, type FakeServer } from './fakeServer';
 
 let server: FakeServer;
 /** 页面容器现在只认服务端接口，测试用一个内存实现顶上。 */
-const newContainer = () => createContainer({ request: server.request, migrate: false });
+const newContainer = () => createContainer({ request: server.request });
 
 beforeAll(async () => {
   server = await createFakeServer();
