@@ -39,17 +39,12 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, []);
 
-  useEffect(() => {
-    const el = anchor.current;
-    if (el === null) {
-      return;
-    }
-    el.classList.toggle('btn-busy', count > 0);
-    return () => el.classList.remove('btn-busy');
-  }, [count]);
+
 
   const run = useCallback(
     async <T,>(action: () => Promise<T>): Promise<T> => {
+      // 同步给按钮加类：等 React 渲染再更新会晚一拍，看起来像“结束后才转圈”。
+      anchor.current?.classList.add('btn-busy');
       setCount((current) => {
         if (current === 0) {
           clear();
@@ -63,6 +58,7 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
         setCount((current) => {
           const next = Math.max(0, current - 1);
           if (next === 0) {
+            anchor.current?.classList.remove('btn-busy');
             clear();
             setVisible(false);
           }

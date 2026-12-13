@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { TodayItem } from '@elastic-reminder/domain';
 import type { AckInfo } from '../data/ackClient';
 
@@ -19,6 +20,7 @@ function clockOf(iso: string | null): string {
 
 /** 固定项多了以后，一条卡片一个太占地；这里收成一张打卡清单。 */
 export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, onConfirmStart }: RoutineChecklistProps) {
+  const [pendingSkip, setPendingSkip] = useState<string | null>(null);
   if (items.length === 0) return null;
 
   const groups: { name: string; list: TodayItem[] }[] = [];
@@ -63,9 +65,29 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
               <button className="btn btn-sm btn-primary" onClick={() => onCheck(item)}>
                 打卡
               </button>
-              <button className="btn btn-sm" onClick={() => onSkip(item)} title="今天不再显示">
-                隐藏
-              </button>
+              {pendingSkip === item.entry.id ? (
+                <button
+                  className="btn btn-sm btn-danger"
+                  onClick={() => {
+                    setPendingSkip(null);
+                    onSkip(item);
+                  }}
+                  title="再点一次确认：今天不再显示"
+                >
+                  确认隐藏
+                </button>
+              ) : (
+                <button
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setPendingSkip(item.entry.id);
+                    window.setTimeout(() => setPendingSkip(null), 3000);
+                  }}
+                  title="今天不再显示"
+                >
+                  隐藏
+                </button>
+              )}
               {item.task.url !== null && item.task.url !== undefined && item.task.url !== '' && (
                 <a className="btn btn-sm" href={item.task.url} target="_blank" rel="noreferrer noopener">
                   打开
