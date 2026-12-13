@@ -649,6 +649,30 @@ select.input {
 
 /* ---------- 子任务 ---------- */
 
+.subtasks-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 0;
+  border: none;
+  border-top: 1px dashed var(--line);
+  background: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  text-align: left;
+}
+
+.subtasks-toggle .caret {
+  transition: transform 0.15s ease;
+}
+
+.subtasks-toggle .caret-open {
+  transform: rotate(90deg);
+}
+
 .subtasks {
   margin: 10px 0 2px;
   padding: 0;

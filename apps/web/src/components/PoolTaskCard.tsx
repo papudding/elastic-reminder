@@ -23,6 +23,8 @@ const TAG_OPTIONS = [
 export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: PoolTaskCardProps) {
   const container = useContainer();
   const [expanded, setExpanded] = useState(false);
+  // 子任务默认收起：有子任务的卡片本来就很长。
+  const [showSubtasks, setShowSubtasks] = useState(false);
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(task.title);
@@ -195,6 +197,20 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
       </div>
 
       {subtasks.length > 0 && (
+        <button
+          type="button"
+          className="subtasks-toggle"
+          onClick={() => setShowSubtasks((current) => !current)}
+          aria-expanded={showSubtasks}
+        >
+          <span className={`caret${showSubtasks ? ' caret-open' : ''}`} aria-hidden="true">
+            ›
+          </span>
+          子任务 {subtasks.length}
+        </button>
+      )}
+
+      {subtasks.length > 0 && showSubtasks && (
         <ul className="subtasks">
           {subtasks.map((subtask) => {
             // 只给「还没动过」的子任务留撤销口子：动过的删掉会丢进度。
