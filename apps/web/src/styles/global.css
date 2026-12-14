@@ -1688,6 +1688,16 @@ select.input {
   border-bottom: 1px dashed var(--line);
 }
 
+.routine-row-overdue {
+  box-shadow: inset 3px 0 0 var(--danger);
+  background: color-mix(in srgb, var(--danger) 4%, transparent);
+}
+
+.routine-overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .routine-row {
   display: flex;
   align-items: center;

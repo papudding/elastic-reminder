@@ -12,6 +12,18 @@ interface RoutineChecklistProps {
   onConfirmStart: (entryId: string) => void;
 }
 
+function minutesOf(hhmm: string): number {
+  const [hour, minute] = hhmm.split(':').map(Number);
+  return (hour ?? 0) * 60 + (minute ?? 0);
+}
+
+/** 固定项的结束时刻：有排布时段用结束点，否则按固定时间 + 30 分钟估。 */
+function endMinuteOf(item: TodayItem): number | null {
+  if (item.entry.recommendedSlot !== null) return minutesOf(item.entry.recommendedSlot.end);
+  if (item.task.fixedTime !== null) return minutesOf(item.task.fixedTime) + 30;
+  return null;
+}
+
 function clockOf(iso: string | null): string {
   if (iso === null) return '';
   const d = new Date(iso);
@@ -68,11 +80,24 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
               ? `已提醒 ${ack.attempts}/5`
               : time;
         const showConfirm = ack?.status === 'pending' && ack.attempts > 0;
+        const end = endMinuteOf(item);
+        const now = new Date();
+        const overdue =
+          item.entry.completedAt === null &&
+          end !== null &&
+          now.getHours() * 60 + now.getMinutes() > end;
         return (
-          <div key={item.entry.id} id={`entry-${item.entry.id}`} className="routine-row">
+          <div
+            key={item.entry.id}
+            id={`entry-${item.entry.id}`}
+            className={overdue ? 'routine-row routine-row-overdue' : 'routine-row'}
+          >
             <div className="routine-main">
               <span className="routine-title">{item.task.title}</span>
-              <span className="routine-meta">{meta}</span>
+              <span className="routine-meta">
+                {meta}
+                {overdue && <span className="routine-overdue"> · 已过期</span>}
+              </span>
               {item.task.note !== '' && <span className="routine-note-text">{item.task.note}</span>}
             </div>
             <div className="routine-actions">

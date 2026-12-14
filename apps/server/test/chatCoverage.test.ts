@@ -183,6 +183,34 @@ describe('聊天动作覆盖度', () => {
     expect(after.workdayTagRatio.work).toBeCloseTo(0.6, 5);
   });
 
+  it('task_split 一次拆成多条子任务', async () => {
+    const id = await add('读书');
+    const result = await actions.task_split.execute({ taskId: id, titles: ['第一章', '第二章', '第三章'] });
+    expect(result.summary).toContain('3 步');
+    const all = await container.services.taskPool.listPool();
+    expect(all.filter((task) => task.parentId === id)).toHaveLength(3);
+  });
+
+  it('day_close 要确认，确认后未完成的回库', async () => {
+    await add('没做完的事');
+    await actions.day_draw.execute({});
+    await expect(actions.day_close.execute({})).rejects.toThrow('确认');
+    const closed = await actions.day_close.execute({ confirm: true });
+    expect(closed.summary).toContain('收工');
+    expect(await container.services.today.getToday(new Date().toLocaleDateString('en-CA'))).toHaveLength(0);
+  });
+
+  it('checkin_undo 撤掉今天的打卡', async () => {
+    const created = await actions.routine_create.execute({ title: '喝水' });
+    const id = (created.data as { id: string }).id;
+    await actions.task_complete.execute({ taskId: id });
+    const checked = await container.services.today.completedRoutines(new Date().toLocaleDateString('en-CA'));
+    expect(checked).toHaveLength(1);
+    const undone = await actions.checkin_undo.execute({ title: '喝水' });
+    expect(undone.summary).toContain('已撤销');
+    expect(await container.services.today.completedRoutines(new Date().toLocaleDateString('en-CA'))).toHaveLength(0);
+  });
+
   it('stats_week 能读', async () => {
     expect((await actions.stats_week.execute({ weeks: 1 })).summary).toContain('周');
   });

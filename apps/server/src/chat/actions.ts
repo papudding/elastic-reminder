@@ -547,6 +547,59 @@ export function createChatActions(container: ServerContainer): ChatActions {
       },
     },
 
+    task_split: {
+      name: 'task_split',
+      description: '把一条任务拆成几个按顺序做的子任务，每个子任务一个标题。',
+      inputSchema: z.object({
+        taskId: arg.taskId,
+        titles: z.array(z.string().min(1).max(100)).min(1).max(10),
+      }),
+      execute: async (raw) => {
+        const input = raw as { taskId: string; titles: string[] };
+        const created = [];
+        for (const title of input.titles) {
+          created.push(await services.taskPool.addSubtask(input.taskId, { title, kind: 'flexible' }));
+        }
+        return {
+          summary: `拆成 ${created.length} 步：${created.map((task) => task.title).join('、')}`,
+          data: created.map(describeTask),
+        };
+      },
+    },
+
+    day_close: {
+      name: 'day_close',
+      description: '今日完成（收工）：没做完的带进度回任务库，今天的清单清空。破坏性，需要 confirm=true。',
+      inputSchema: z.object({ confirm: z.boolean().default(false) }),
+      execute: async (raw) => {
+        const input = raw as { confirm: boolean };
+        const pending = (await services.today.getToday(today())).filter(
+          (item) => item.entry.completedAt === null,
+        ).length;
+        if (!input.confirm) {
+          throw new Error(`收工会把今天没做完的 ${pending} 条放回库里，确认后再调一次（confirm=true）`);
+        }
+        await services.dailyFlow.closeDay(today());
+        return { summary: `收工了，${pending} 条没做完的已带回任务库` };
+      },
+    },
+
+    checkin_undo: {
+      name: 'checkin_undo',
+      description: '撤销今天某个固定项的打卡（按标题找），把它放回待打卡。',
+      inputSchema: z.object({ title: z.string().min(1) }),
+      execute: async (raw) => {
+        const input = raw as { title: string };
+        const checked = await services.today.completedRoutines(today());
+        const match = checked.find((item) => item.task.title.includes(input.title));
+        if (match === undefined) {
+          throw new Error(`今天没有已打卡的固定项叫「${input.title}」`);
+        }
+        await services.today.revertEntry(today(), match.entry.id);
+        return { summary: `已撤销「${match.task.title}」的打卡` };
+      },
+    },
+
     settings_get: {
       name: 'settings_get',
       description: '看当前设置：每天抽几条、标签比例、排布窗口、午休、提醒节点。',
@@ -768,6 +821,9 @@ export type ChatActionName =
   | 'subtask_toggle'
   | 'settings_get'
   | 'settings_update'
+  | 'task_split'
+  | 'day_close'
+  | 'checkin_undo'
   | 'day_draw'
   | 'day_context_set'
   | 'pool_archive'
