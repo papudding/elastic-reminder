@@ -114,6 +114,8 @@ export function TodayPage() {
   // 首屏还在读数据时别先闪一下「今天还空着」。
   const [ready, setReady] = useState(false);
   const [highlight, setHighlight] = useState<string | null>(null);
+  /** 忙碌时段的删除也要二次确认（破坏性动作不能一步到位）。 */
+  const [pendingBusyDelete, setPendingBusyDelete] = useState<string | null>(null);
   /** 固定项到点提醒的确认状态：只有服务端推过提醒的条目才有记录。 */
   const [acks, setAcks] = useState<Map<string, AckInfo>>(new Map());
 
@@ -717,6 +719,21 @@ export function TodayPage() {
         </div>
       )}
 
+      <ConfirmDialog
+        open={pendingBusyDelete !== null}
+        title="删除这段忙碌时段"
+        message="删除后这段时间会重新参与排布，之前避开的任务不会被自动挪回来。"
+        confirmLabel="删除"
+        onCancel={() => setPendingBusyDelete(null)}
+        onConfirm={() => {
+          const id = pendingBusyDelete;
+          setPendingBusyDelete(null);
+          if (id !== null) {
+            void run(() => container.dayContext.removeBusyBlock(date, id));
+          }
+        }}
+      />
+
       <h3 className="section-title">忙碌时段</h3>
       {context !== null && context.busyBlocks.length === 0 && (
         <p className="muted">今天没有忙碌时段，抽取不受限</p>
@@ -729,8 +746,8 @@ export function TodayPage() {
           </span>
           <button
             type="button"
-            className="btn"
-            onClick={() => void run(() => container.dayContext.removeBusyBlock(date, block.id))}
+            className="btn btn-sm btn-danger"
+            onClick={() => setPendingBusyDelete(block.id)}
           >
             删除
           </button>

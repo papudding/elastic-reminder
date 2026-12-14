@@ -135,7 +135,8 @@ select {
   position: fixed;
   right: max(20px, calc(50% - var(--shell) / 2 + 20px));
   bottom: calc(76px + env(safe-area-inset-bottom) + 16px);
-  z-index: 5;
+  /* 压到弹层下面：对话框/抽屉打开时不该有颗 + 浮在上面。 */
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -346,9 +347,10 @@ select.input {
 }
 
 .btn-danger {
-  border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
   color: var(--danger);
-  background: var(--surface);
+  /* 危险动作给一层很淡的底，扫一眼能认出来。 */
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
 }
 
 .btn-danger:hover:not(:disabled) {
