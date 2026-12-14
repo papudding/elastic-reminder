@@ -16,6 +16,15 @@ interface PoolTaskCardProps {
 
 const WEIGHT_LABEL: Record<TaskWeight, string> = { light: '轻量', medium: '中等', heavy: '硬骨头' };
 
+/** 任务库徽标的含义：'today' 表示已经在今天的清单里，所以不会再显示「放进今日」。 */
+const STATUS_HINT: Record<Task['status'], string> = {
+  pool: '在库里，等着被抽到',
+  today: '已经在今天的清单里',
+  archived: '做完了，已归档',
+  done: '做完了',
+  frozen: '太久没动，被冷冻了',
+};
+
 const TAG_OPTIONS = [
   { key: 'work', label: '工作' },
   { key: 'personal', label: '个人' },
@@ -70,13 +79,13 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
   return (
     <article className="card">
       <div className="card-head">
-        <span className="badge">
+        <span className="badge" title={STATUS_HINT[task.status]}>
           {task.status === 'archived'
             ? '已归档'
             : task.status === 'frozen'
               ? '冷冻'
               : task.status === 'today'
-                ? '今日'
+                ? '今日清单'
                 : '在库'}
         </span>
         <span className="muted">{WEIGHT_LABEL[task.weight]}</span>
