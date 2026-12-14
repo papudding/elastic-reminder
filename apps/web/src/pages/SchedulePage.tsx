@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BusyBlock, DayContext, Task } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
@@ -63,6 +63,16 @@ export function SchedulePage() {
   const [blocks, setBlocks] = useState<BusyBlock[]>([]);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLInputElement | null>(null);
+
+  // 点“编辑”时表单可能不在视口里：滚上去并把光标放进标题。
+  useEffect(() => {
+    if (editingId === null) return;
+    formRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    titleRef.current?.focus({ preventScroll: true });
+    titleRef.current?.select();
+  }, [editingId]);
   const [formOpen, setFormOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<BusyBlock | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -172,13 +182,14 @@ export function SchedulePage() {
           添加日程段
         </button>
       ) : (
-      <div className="card">
+      <div className="card" ref={formRef}>
         <div className="card-head">
           <span className="badge">{editingId === null ? '加一段' : '编辑中'}</span>
           <span className="muted">{dayLabel(date)}</span>
         </div>
         <input
           className="input"
+          ref={titleRef}
           value={draft.label}
           placeholder="标题，比如 开发供应链技术小组月会"
           aria-label="日程标题"

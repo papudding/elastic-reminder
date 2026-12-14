@@ -14,6 +14,8 @@ export interface TimelineBlock {
   id: string;
   kind: 'entry' | 'busy';
   title: string;
+  /** 日程备注，今日时间线里一起显示。 */
+  note?: string;
   start: string;
   end: string;
   /** 距时间线顶部的像素。 */
@@ -169,6 +171,7 @@ export function buildTimeline(
       id: block.id,
       kind: 'busy',
       title: block.label,
+      note: block.note,
       start: formatMinutes(range.startMinute),
       end: formatMinutes(range.endMinute),
       top: position(range.startMinute),

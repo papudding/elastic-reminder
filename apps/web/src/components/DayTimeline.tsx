@@ -124,6 +124,9 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
               title={block.title}
             >
               <span className="timeline-busy-label">{block.title === '' ? '忙碌' : block.title}</span>
+              {block.note !== undefined && block.note !== '' && (
+                <span className="timeline-busy-note">{block.note}</span>
+              )}
             </div>
           ) : (
             <button

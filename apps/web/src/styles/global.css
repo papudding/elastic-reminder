@@ -510,10 +510,17 @@ select.input {
 .card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px dashed var(--line);
+}
+
+/* 任务卡片上的操作按钮比主按钮小一号：一屏尽量多露两条。 */
+.card-actions .btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 13px;
 }
 
 .badge {
@@ -1413,6 +1420,16 @@ select.input {
     transparent 0 6px,
     color-mix(in srgb, var(--ink) 5%, transparent) 6px 12px
   );
+}
+
+.timeline-busy-note {
+  display: block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .timeline-busy-label {

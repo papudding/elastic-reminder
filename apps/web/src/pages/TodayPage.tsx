@@ -698,6 +698,7 @@ export function TodayPage() {
         <div key={block.id} className="row">
           <span>
             {block.start}–{block.end} {block.label}
+            {block.note !== '' && <span className="muted">　{block.note}</span>}
           </span>
           <button
             type="button"
