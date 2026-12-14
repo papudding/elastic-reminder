@@ -76,7 +76,7 @@
 | FR-71 | P1 | `packages/domain/src/rules/rhythm.ts`、`apps/server/src/ai/suggestionMap.ts`（节奏提醒段落）、`apps/web/src/data/httpAdvisor.ts` | 已实现（口径：近 90 天、样本 ≥3、完成率 <50% 才提醒避开；只统计排过建议时段的弹性条目，提醒只进 AI 提示词） |
 | FR-72 | P1 | `drawService.applySuggestions`（非法 id 丢弃、名额截断、强制一条轻量）+ 既有「换一条 / 放进今日」作为人工纠偏 | 已实现 |
 | FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/rules/durationBias.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略、设置页「排布校准」 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习按「排布原值 vs 用户改成的时长」学一个全局倍数：近 14 天 ≥3 条调整才生效、夹在 0.5～2 倍、排布时把 `suggested_slot` 一起落库，自动排进去的不算调整；拖拽改为点选调整） |
-| FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/SaySheet.tsx` | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期已支持） |
+| FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/ChatSheet.tsx`（已把「说一句」并入 AI 对话） | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期已支持） |
 | FR-76 | P2 | `apps/server/src/routes/external.ts`、`POST /api/external/tasks`、`PATCH /api/external/tasks/:id`、`DELETE /api/external/tasks/:id` | 已实现（只允许在库弹性任务的标题 / 备注 / 标签 / 轻重 / 预估耗时） |
 
 ## 4.9 统计与复盘
@@ -91,7 +91,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-90～FR-93 | P0 | `web/src/pages/*`、`AppShell.tsx`、`TodayCard.tsx`、`PoolTaskCard.tsx` | 已实现（FR-91 下拉换一条：卡片头按住下拖过阈值直接换，选择面板仍在「换一条」按钮） |
-| FR-94 | P1 | `apps/web/src/components/SaySheet.tsx`（「说一句」文本入口 + 浏览器语音识别能力检测，不支持时给出说明） | 已实现（接线已用注入的假识别引擎实测；真实麦克风与浏览器识别服务本身未测） |
+| FR-94 | P1 | `apps/web/src/components/ChatSheet.tsx`（已把「说一句」并入 AI 对话）（「说一句」文本入口 + 浏览器语音识别能力检测，不支持时给出说明） | 已实现（接线已用注入的假识别引擎实测；真实麦克风与浏览器识别服务本身未测） |
 
 ## 4.11 外部集成
 
@@ -105,7 +105,7 @@
 | --- | --- | --- | --- |
 | FR-110 | P0 | 单用户本地服务：数据在服务端 SQLite，页面经 `/api/repos` 读写，无账号体系 | 已实现（2026-12-12 从 IndexedDB 迁到服务端，老数据一次性导入） |
 | FR-111 | P1 | `apps/server/src/auth.ts`（`createExternalAuthMiddleware`）、`ELASTIC_REMINDER_EXTERNAL_TOKEN` | 已实现（独立 token；未配置时外部接口整体 503；外部 token 不能读写其他接口） |
-| FR-112 | P0 | 同 FR-25；自然语言里的删除必须单独勾选确认（`SaySheet`） | 已实现 |
+| FR-112 | P0 | 同 FR-25；自然语言里的删除必须单独勾选确认（AI 对话） | 已实现 |
 
 ## 非功能需求
 
@@ -124,7 +124,7 @@
 | 项 | 落点 | 状态 |
 | --- | --- | --- |
 | 今日时间线视图 | `apps/web/src/app/timeline.ts`（纯函数：窗口、分道、时刻线）、`apps/web/src/components/DayTimeline.tsx`、今日页「列表 / 时间线」切换（`elastic-reminder.today-view`） | 已实现，10 项单测；点块回列表并定位卡片；固定项按周期着色 |
-| 语音输入的可用性提示 | `apps/web/src/app/voice.ts`（`voiceAvailability` / `voiceHint`）、`SaySheet` | 已实现，4 项单测；http 打开提示换 https，无接口的浏览器提示改打字；语音只在 https 或 localhost 生效（Web Speech 的硬限制） |
+| 语音输入的可用性提示 | `apps/web/src/app/voice.ts`（`voiceAvailability` / `voiceHint`）、AI 对话 | 已实现，4 项单测；http 打开提示换 https，无接口的浏览器提示改打字；语音只在 https 或 localhost 生效（Web Speech 的硬限制） |
 | 固定项到点确认提醒（FR-52 增补） | `apps/server/src/ack/scheduler.ts`（到点推送 / 3 分钟重试 / 5 次放弃）、`ack/store.ts`（`routine_acks` 表）、`ack/token.ts`（HMAC 签名链接）、`routes/ack.ts`（`GET /ack/:date/:entryId` 确认页 + `/api/ack` 状态与确认接口）、清单页「已开始 / 已提醒 n/5 / 本次没开始」 | 已实现，14 项单测（调度 7、路由 7）；Bark 推送带 `url`，点开即确认；确认后不再提醒，5 次没确认记 `abandoned` |
 | 固定项的固定时间 | `task.fixedTime`（`HH:mm`）、`suggestSlots` 的 `fixedStart`、`RoutineService.setFixedTime`、固定项页的时间输入 | 已实现；SQLite 加 `fixed_time` 列（SCHEMA_VERSION 7），排布钉点、当天立即挪位，8 项单测（规则 3、服务 3、迁移 2） |
 

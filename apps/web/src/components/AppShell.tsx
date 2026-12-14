@@ -3,7 +3,6 @@ import { useReminderSync } from '../app/useReminderSync';
 import { DraggableFab } from './DraggableFab';
 import { ChatSheet } from './ChatSheet';
 import { QuickAddSheet } from './QuickAddSheet';
-import { SaySheet } from './SaySheet';
 
 export type TabKey = 'today' | 'pool' | 'schedule' | 'routines' | 'stats' | 'settings' | 'admin';
 
@@ -24,7 +23,6 @@ interface AppShellProps {
 
 export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [sayOpen, setSayOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
 
   useReminderSync();
@@ -34,9 +32,6 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
       <header className="app-header">
         <h1>弹性任务清单</h1>
         <div className="header-actions">
-          <button type="button" className="header-action" onClick={() => setSayOpen(true)}>
-            说一句
-          </button>
           <button type="button" className="header-action header-action-ai" onClick={() => setChatOpen(true)}>
             AI
           </button>
@@ -71,7 +66,6 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
       </nav>
 
       <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
-      <SaySheet open={sayOpen} onClose={() => setSayOpen(false)} />
     </div>
   );
 }

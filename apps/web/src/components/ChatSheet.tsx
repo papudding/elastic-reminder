@@ -88,11 +88,11 @@ export function ChatSheet({ open, onClose, onChanged }: ChatSheetProps) {
       <section
         className="sheet chat-sheet"
         role="dialog"
-        aria-label="跟 AI 说一句"
+        aria-label="跟 AI 对话"
         aria-modal="true"
         onClick={(event) => event.stopPropagation()}
       >
-        <h3>跟 AI 说一句</h3>
+        <h3>跟 AI 说</h3>
         <p className="muted chat-hint">直接用大白话说：加任务、改进度、换一条、看今天剩什么。</p>
 
         <div className="chat-log" ref={listRef}>
