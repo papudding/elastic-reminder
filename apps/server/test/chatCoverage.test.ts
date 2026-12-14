@@ -155,6 +155,34 @@ describe('聊天动作覆盖度', () => {
     expect(task.dueTime).toBe('11:00');
   });
 
+  it('task_delete 要二次确认，确认后连同子任务一起删', async () => {
+    const id = await add('要删的父任务');
+    await actions.subtask_add.execute({ parentId: id, title: '子任务 A' });
+    await expect(actions.task_delete.execute({ taskId: id })).rejects.toThrow('先确认');
+    const result = await actions.task_delete.execute({ taskId: id, confirm: true });
+    expect(result.summary).toContain('子任务');
+    await expect(container.services.taskPool.getTask(id)).rejects.toThrow();
+  });
+
+  it('subtask_add / subtask_toggle 能加能勾', async () => {
+    const id = await add('父任务');
+    const added = await actions.subtask_add.execute({ parentId: id, title: '第一步' });
+    const childId = (added.data as { id: string }).id;
+    await actions.subtask_toggle.execute({ taskId: childId, done: true });
+    const child = await container.services.taskPool.getTask(childId);
+    expect(child.progress).toBe(100);
+  });
+
+  it('settings_get / settings_update 能读写', async () => {
+    const before = await actions.settings_get.execute({});
+    expect(before.summary).toContain('每天抽');
+    await actions.settings_update.execute({ drawCountMin: 1, drawCountMax: 2, workdayWorkPercent: 60 });
+    const after = await container.services.settings.getSettings();
+    expect(after.drawCountMin).toBe(1);
+    expect(after.drawCountMax).toBe(2);
+    expect(after.workdayTagRatio.work).toBeCloseTo(0.6, 5);
+  });
+
   it('stats_week 能读', async () => {
     expect((await actions.stats_week.execute({ weeks: 1 })).summary).toContain('周');
   });

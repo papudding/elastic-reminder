@@ -492,6 +492,139 @@ export function createChatActions(container: ServerContainer): ChatActions {
       },
     },
 
+    task_delete: {
+      name: 'task_delete',
+      description:
+        '删除任务或固定项（连同子任务，不可撤销）。破坏性动作：先向用户复述标题并得到明确同意，再带 confirm=true 调用。',
+      inputSchema: z.object({
+        taskId: arg.taskId,
+        confirm: z.boolean().default(false),
+      }),
+      execute: async (raw) => {
+        const input = raw as { taskId: string; confirm: boolean };
+        const task = await services.taskPool.getTask(input.taskId);
+        const pool = await services.taskPool.listPool();
+        const children = pool.filter((item) => item.parentId === task.id);
+        const suffix = children.length === 0 ? '' : `（连同 ${children.length} 条子任务）`;
+        if (!input.confirm) {
+          throw new Error(`删除要先确认：「${task.title}」${suffix}，确认后不可撤销`);
+        }
+        await services.taskPool.deleteTask(input.taskId);
+        return { summary: `删掉了「${task.title}」${suffix}` };
+      },
+    },
+
+    subtask_add: {
+      name: 'subtask_add',
+      description: '给某个任务/固定项加一条子任务（按顺序做的小步骤）。',
+      inputSchema: z.object({
+        parentId: z.string().min(1).describe('父任务 id，可先用 today_list / pool_list 查到'),
+        title: arg.title,
+        estimatedMinutes: z.number().int().positive().nullable().default(null),
+      }),
+      execute: async (raw) => {
+        const input = raw as { parentId: string; title: string; estimatedMinutes: number | null };
+        const child = await services.taskPool.addSubtask(input.parentId, {
+          title: input.title,
+          kind: 'flexible',
+          estimatedMinutes: input.estimatedMinutes,
+        });
+        return { summary: `已加子任务「${child.title}」`, data: describeTask(child) };
+      },
+    },
+
+    subtask_toggle: {
+      name: 'subtask_toggle',
+      description: '把子任务勾上或取消勾选。',
+      inputSchema: z.object({
+        taskId: z.string().min(1).describe('子任务 id'),
+        done: z.boolean(),
+      }),
+      execute: async (raw) => {
+        const input = raw as { taskId: string; done: boolean };
+        const task = await services.taskPool.toggleSubtask(input.taskId, input.done);
+        return { summary: `「${task.title}」${input.done ? '已勾掉' : '已取消勾选'}` };
+      },
+    },
+
+    settings_get: {
+      name: 'settings_get',
+      description: '看当前设置：每天抽几条、标签比例、排布窗口、午休、提醒节点。',
+      inputSchema: z.object({}),
+      execute: async () => {
+        const settings = await services.settings.getSettings();
+        return {
+          summary: `每天抽 ${settings.drawCountMin}–${settings.drawCountMax} 条；排布 ${settings.windowStartWorkday}–${settings.lunchStart}、${settings.lunchEnd} 之后；午休 ${settings.lunchStart}–${settings.lunchEnd}`,
+          data: settings,
+        };
+      },
+    },
+
+    settings_update: {
+      name: 'settings_update',
+      description:
+        '改设置：每天抽几条（drawCountMin/Max）、排布窗口（windowStartWorkday/WindowStartWeekend）、午休起止（lunchStart/lunchEnd）、提醒节点（reviewNodes HH:MM 数组）。',
+      inputSchema: z.object({
+        drawCountMin: z.number().int().min(1).max(5).optional(),
+        drawCountMax: z.number().int().min(1).max(5).optional(),
+        windowStartWorkday: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        windowStartWeekend: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        lunchStart: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        lunchEnd: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        reviewNodes: z
+          .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/))
+          .min(1)
+          .optional(),
+        workdayWorkPercent: z.number().min(0).max(100).optional(),
+        weekendWorkPercent: z.number().min(0).max(100).optional(),
+      }),
+      execute: async (raw) => {
+        const input = raw as {
+          drawCountMin?: number;
+          drawCountMax?: number;
+          windowStartWorkday?: string;
+          windowStartWeekend?: string;
+          lunchStart?: string;
+          lunchEnd?: string;
+          reviewNodes?: string[];
+          workdayWorkPercent?: number;
+          weekendWorkPercent?: number;
+        };
+        const patch: Record<string, unknown> = { ...input };
+        if (input.workdayWorkPercent !== undefined) {
+          patch.workdayTagRatio = {
+            work: input.workdayWorkPercent / 100,
+            personal: 1 - input.workdayWorkPercent / 100,
+          };
+          delete patch.workdayWorkPercent;
+        }
+        if (input.weekendWorkPercent !== undefined) {
+          patch.weekendTagRatio = {
+            work: input.weekendWorkPercent / 100,
+            personal: 1 - input.weekendWorkPercent / 100,
+          };
+          delete patch.weekendWorkPercent;
+        }
+        const settings = await services.settings.updateSettings(patch);
+        return {
+          summary: `已更新：每天 ${settings.drawCountMin}–${settings.drawCountMax} 条，窗口 ${settings.windowStartWorkday}/${settings.windowStartWeekend}，午休 ${settings.lunchStart}–${settings.lunchEnd}`,
+          data: settings,
+        };
+      },
+    },
+
     day_draw: {
       name: 'day_draw',
       description: '现在就从库里抽一条补进今天的清单。',
@@ -630,6 +763,11 @@ export type ChatActionName =
   | 'schedule_list'
   | 'schedule_update'
   | 'schedule_delete'
+  | 'task_delete'
+  | 'subtask_add'
+  | 'subtask_toggle'
+  | 'settings_get'
+  | 'settings_update'
   | 'day_draw'
   | 'day_context_set'
   | 'pool_archive'
