@@ -47,7 +47,7 @@ export function createHarness(randomValues: number[] = [0], advisor?: AiAdvisor)
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
   const exportService = new ExportService({ tasks, dayPlans, settings, dayContexts, clock });
   const importService = new ImportService({ tasks, dayPlans, settings, dayContexts });
-  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
+  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks, settings });
 
   return {
     tasks,

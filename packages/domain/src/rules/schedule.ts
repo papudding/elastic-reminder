@@ -129,22 +129,43 @@ export function suggestSlots(
   return suggestions;
 }
 
-/** 一天的可排布窗口：工作日 09:00 起，周末 10:00 起。 */
-export function schedulingWindow(dayType: DayType): TimeSlot {
+/** 排布窗口的四个可配置点，来自设置。 */
+export interface SchedulingSettings {
+  windowStartWorkday: string;
+  windowStartWeekend: string;
+  lunchStart: string;
+  lunchEnd: string;
+}
+
+export const DEFAULT_SCHEDULING: SchedulingSettings = {
+  windowStartWorkday: DAY_WINDOW_START_WORKDAY,
+  windowStartWeekend: DAY_WINDOW_START_WEEKEND,
+  lunchStart: LUNCH_START,
+  lunchEnd: LUNCH_END,
+};
+
+/** 一天的可排布窗口：起点按工作日/周末分别取设置值。 */
+export function schedulingWindow(
+  dayType: DayType,
+  settings: SchedulingSettings = DEFAULT_SCHEDULING,
+): TimeSlot {
   return {
-    start: dayType === 'weekend' ? DAY_WINDOW_START_WEEKEND : DAY_WINDOW_START_WORKDAY,
+    start: dayType === 'weekend' ? settings.windowStartWeekend : settings.windowStartWorkday,
     end: DAY_WINDOW_END,
   };
 }
 
-/** 每天 12:00–14:00 午休不排任务：把它当成一条隐形的忙碌时段。 */
-export function withLunchBreak(blocks: readonly BusyBlock[]): BusyBlock[] {
+/** 午休不排任务：把它当成一条隐形的忙碌时段，起止取设置值。 */
+export function withLunchBreak(
+  blocks: readonly BusyBlock[],
+  settings: SchedulingSettings = DEFAULT_SCHEDULING,
+): BusyBlock[] {
   return [
     ...blocks,
     {
       id: 'auto-lunch',
-      start: LUNCH_START,
-      end: LUNCH_END,
+      start: settings.lunchStart,
+      end: settings.lunchEnd,
       label: '午休',
       note: '',
       remindMinutes: null,

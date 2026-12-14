@@ -223,6 +223,20 @@ select {
   margin: 10px 0;
 }
 
+.input-slot-time {
+  width: 100%;
+  min-height: 40px;
+}
+
+.field-pair {
+  display: flex;
+  gap: 10px;
+}
+
+.field-pair .field {
+  flex: 1;
+}
+
 .field {
   display: flex;
   flex-direction: column;

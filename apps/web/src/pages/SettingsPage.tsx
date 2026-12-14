@@ -225,6 +225,50 @@ export function SettingsPage() {
         />
       </label>
 
+      <h3 className="section-title">排布窗口</h3>
+      <p className="muted">排任务和抽取都按这套窗口走：起点之前、午休之间不安排。</p>
+
+      <label className="field">
+        <span>工作日起点</span>
+        <input
+          className="input input-slot-time"
+          type="time"
+          value={settings.windowStartWorkday}
+          onChange={(event) => void save({ windowStartWorkday: event.target.value })}
+        />
+      </label>
+
+      <label className="field">
+        <span>周末起点</span>
+        <input
+          className="input input-slot-time"
+          type="time"
+          value={settings.windowStartWeekend}
+          onChange={(event) => void save({ windowStartWeekend: event.target.value })}
+        />
+      </label>
+
+      <div className="field-pair">
+        <label className="field">
+          <span>午休开始</span>
+          <input
+            className="input input-slot-time"
+            type="time"
+            value={settings.lunchStart}
+            onChange={(event) => void save({ lunchStart: event.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span>午休结束</span>
+          <input
+            className="input input-slot-time"
+            type="time"
+            value={settings.lunchEnd}
+            onChange={(event) => void save({ lunchEnd: event.target.value })}
+          />
+        </label>
+      </div>
+
       {error !== null && <p className="notice notice-error">{error}</p>}
       {saved && error === null && <p className="notice">已保存</p>}
 

@@ -205,6 +205,7 @@ export function createContainer(
         dayPlans: repositories.dayPlans,
         dayContexts: repositories.dayContexts,
         tasks: repositories.tasks,
+        settings: repositories.settings,
       }),
     },
   };

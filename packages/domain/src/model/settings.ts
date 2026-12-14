@@ -21,6 +21,11 @@ export const settingsSchema = z.object({
   drawEngine: drawEngineSchema.default('rule'),
   workdayTagRatio: tagRatioSchema.default({ work: 0.7, personal: 0.3 }),
   weekendTagRatio: tagRatioSchema.default({ work: 0.3, personal: 0.7 }),
+  /** 排布窗口：工作日起点、周末起点、午休起止，都可以在设置里改。 */
+  windowStartWorkday: hhmmSchema.default('09:00'),
+  windowStartWeekend: hhmmSchema.default('10:00'),
+  lunchStart: hhmmSchema.default('12:00'),
+  lunchEnd: hhmmSchema.default('14:00'),
   reviewNodes: z.array(hhmmSchema).default([...REVIEW_NODES]),
   notificationsEnabled: z.boolean().default(true),
   staleRemindDays: z.number().int().positive().default(STALE_REMIND_DAYS),

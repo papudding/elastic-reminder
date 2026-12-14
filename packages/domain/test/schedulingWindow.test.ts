@@ -9,6 +9,14 @@ describe('schedulingWindow', () => {
   it('周末从 10:00 开始', () => {
     expect(schedulingWindow('weekend')).toEqual({ start: '10:00', end: '22:00' });
   });
+
+  it('起点和午休都可以从设置里改', () => {
+    const custom = { windowStartWorkday: '08:30', windowStartWeekend: '11:00', lunchStart: '12:30', lunchEnd: '13:30' };
+    expect(schedulingWindow('workday', custom)).toEqual({ start: '08:30', end: '22:00' });
+    expect(schedulingWindow('weekend', custom)).toEqual({ start: '11:00', end: '22:00' });
+    const lunch = withLunchBreak([], custom).find((block) => block.id === 'auto-lunch');
+    expect([lunch!.start, lunch!.end]).toEqual(['12:30', '13:30']);
+  });
 });
 
 describe('withLunchBreak', () => {

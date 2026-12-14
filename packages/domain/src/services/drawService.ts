@@ -109,7 +109,10 @@ export class DrawService {
     const settings = await this.deps.settings.get();
 
     // FR-41：忙碌时段把当天窗口全占满时没有可安排的空档，今天不抽任务。
-    const windows = freeWindows(schedulingWindow(context.dayType), withLunchBreak(context.busyBlocks));
+    const windows = freeWindows(
+      schedulingWindow(context.dayType, settings),
+      withLunchBreak(context.busyBlocks, settings),
+    );
     if (windows.length === 0) {
       return { plan, context, settings, fitting: [], fragmented: false, skipReason: '当天没有空闲时段，今天不抽任务' };
     }

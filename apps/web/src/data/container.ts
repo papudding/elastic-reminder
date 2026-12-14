@@ -188,7 +188,7 @@ export async function createContainer(options: ContainerOptions = {}): Promise<A
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
   const exportService = new ExportService({ tasks, dayPlans, settings, dayContexts, clock });
   const importService = new ImportService({ tasks, dayPlans, settings, dayContexts });
-  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks });
+  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks, settings });
   const naturalLanguage = new NaturalLanguageService({ taskPool, advisor });
 
   const { serialize, enqueue } = createSerializer();
