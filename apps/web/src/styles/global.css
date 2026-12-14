@@ -2031,13 +2031,20 @@ select.input {
   display: none;
 }
 
-.routine-note {
+.routine-note-text {
+  display: block;
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.routine-note-text::-webkit-scrollbar {
+  display: none;
 }
 
 /* 今日固定项：分组 + 折叠 */

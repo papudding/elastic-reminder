@@ -73,7 +73,7 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
             <div className="routine-main">
               <span className="routine-title">{item.task.title}</span>
               <span className="routine-meta">{meta}</span>
-              {item.task.note !== '' && <span className="routine-note">{item.task.note}</span>}
+              {item.task.note !== '' && <span className="routine-note-text">{item.task.note}</span>}
             </div>
             <div className="routine-actions">
               {showConfirm && (
