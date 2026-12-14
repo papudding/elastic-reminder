@@ -142,12 +142,25 @@ export function createChatActions(container: ServerContainer): ChatActions {
 
     task_update: {
       name: 'task_update',
-      description: '改任务的标题、轻重、标签、预估分钟数或固定时间（HH:MM，null 表示清掉）。',
+      description:
+        '改任务的标题、轻重、标签、预估分钟数、备注、链接、约期（dueDate YYYY-MM-DD、dueTime HH:MM）或固定时间（HH:MM，null 表示清掉）。',
       inputSchema: z.object({
         taskId: arg.taskId,
         title: arg.title.optional(),
         weight: z.enum(['light', 'medium', 'heavy']).optional(),
         tags: z.array(z.string()).optional(),
+        note: z.string().max(500).optional(),
+        url: z.string().url().nullable().optional(),
+        dueDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .nullable()
+          .optional(),
+        dueTime: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .nullable()
+          .optional(),
         estimatedMinutes: z.number().int().positive().nullable().optional(),
         fixedTime: z
           .string()
@@ -161,6 +174,10 @@ export function createChatActions(container: ServerContainer): ChatActions {
           title?: string;
           weight?: 'light' | 'medium' | 'heavy';
           tags?: string[];
+          note?: string;
+          url?: string | null;
+          dueDate?: string | null;
+          dueTime?: string | null;
           estimatedMinutes?: number | null;
           fixedTime?: string | null;
         };
@@ -312,6 +329,169 @@ export function createChatActions(container: ServerContainer): ChatActions {
       },
     },
 
+    routine_update: {
+      name: 'routine_update',
+      description:
+        '改固定项：标题、周期（daily/weekday/weekend/weekly）、每周几（cycleWeekday 0=周日，或用 cycleWeekdays 多选）、固定时间、分类、备注、链接。',
+      inputSchema: z.object({
+        taskId: arg.taskId,
+        title: arg.title.optional(),
+        cycle: z.enum(['daily', 'weekday', 'weekend', 'weekly']).optional(),
+        cycleWeekday: z.number().int().min(0).max(6).nullable().optional(),
+        cycleWeekdays: z.array(z.number().int().min(0).max(6)).optional(),
+        fixedTime: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .nullable()
+          .optional(),
+        category: z.string().trim().max(20).nullable().optional(),
+        note: z.string().max(500).optional(),
+        url: z.string().url().nullable().optional(),
+      }),
+      execute: async (raw) => {
+        const input = raw as {
+          taskId: string;
+          title?: string;
+          cycle?: 'daily' | 'weekday' | 'weekend' | 'weekly';
+          cycleWeekday?: number | null;
+          cycleWeekdays?: number[];
+          fixedTime?: string | null;
+          category?: string | null;
+          note?: string;
+          url?: string | null;
+        };
+        const task = await services.taskPool.getTask(input.taskId);
+        if (task.kind !== 'routine') {
+          throw new Error(`「${task.title}」不是固定项，改周期请先降级或直接用 task_update`);
+        }
+        const date = today();
+        if (input.cycle !== undefined || input.cycleWeekdays !== undefined || input.cycleWeekday !== undefined) {
+          await services.routines.setCycle(
+            input.taskId,
+            input.cycle ?? task.cycle ?? 'daily',
+            input.cycleWeekday ?? task.cycleWeekday,
+            date,
+            input.cycleWeekdays ?? task.cycleWeekdays,
+          );
+        }
+        if (input.fixedTime !== undefined) {
+          await services.routines.setFixedTime(input.taskId, input.fixedTime, date);
+        }
+        const patch = {
+          ...(input.title === undefined ? {} : { title: input.title }),
+          ...(input.category === undefined ? {} : { category: input.category }),
+          ...(input.note === undefined ? {} : { note: input.note }),
+          ...(input.url === undefined ? {} : { url: input.url }),
+        };
+        const updated =
+          Object.keys(patch).length === 0
+            ? await services.taskPool.getTask(input.taskId)
+            : await services.taskPool.updateTask(input.taskId, patch);
+        const parts: string[] = [];
+        if (input.cycle !== undefined) parts.push(`周期改成 ${input.cycle}`);
+        if (input.cycleWeekdays !== undefined) parts.push(`周几改成 ${input.cycleWeekdays.join('/')}`);
+        if (input.fixedTime !== undefined) parts.push(input.fixedTime === null ? '清掉固定时间' : `固定时间 ${input.fixedTime}`);
+        if (input.category !== undefined) parts.push(`分类 ${input.category ?? '清空'}`);
+        if (parts.length === 0) parts.push('已更新');
+        return { summary: `「${updated.title}」${parts.join('，')}`, data: describeTask(updated) };
+      },
+    },
+
+    schedule_list: {
+      name: 'schedule_list',
+      description: '看某天的忙碌时段（默认今天）。改/删之前先用它拿 blockId。',
+      inputSchema: z.object({
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+      }),
+      execute: async (raw) => {
+        const input = raw as { date?: string };
+        const date = input.date ?? today();
+        const context = await services.dayContext.getContext(date);
+        return {
+          summary:
+            context.busyBlocks.length === 0
+              ? `${date} 没有忙碌时段`
+              : `${date} 有 ${context.busyBlocks.length} 段忙碌`,
+          data: context.busyBlocks,
+        };
+      },
+    },
+
+    schedule_update: {
+      name: 'schedule_update',
+      description: '改一段忙碌时段：起止时间、标题、备注、全天、提前几分钟提醒。',
+      inputSchema: z.object({
+        blockId: z.string().min(1),
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        start: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        end: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        label: z.string().min(1).max(60).optional(),
+        note: z.string().max(500).optional(),
+        allDay: z.boolean().optional(),
+        remindMinutes: z.number().int().min(0).max(120).nullable().optional(),
+      }),
+      execute: async (raw) => {
+        const input = raw as {
+          blockId: string;
+          date?: string;
+          start?: string;
+          end?: string;
+          label?: string;
+          note?: string;
+          allDay?: boolean;
+          remindMinutes?: number | null;
+        };
+        const date = input.date ?? today();
+        const { blockId, date: _date, ...patch } = input;
+        const context = await services.dayContext.updateBusyBlock(date, blockId, patch);
+        const updated = context.busyBlocks.find((block) => block.id === blockId);
+        return {
+          summary: updated === undefined ? '已更新' : `「${updated.label}」改成 ${updated.start}–${updated.end}`,
+          data: updated,
+        };
+      },
+    },
+
+    schedule_delete: {
+      name: 'schedule_delete',
+      description:
+        '删掉一段忙碌时段。破坏性动作：必须先向用户复述要删的时段并得到明确同意，再带 confirm=true 调用。',
+      inputSchema: z.object({
+        blockId: z.string().min(1),
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        confirm: z.boolean().default(false),
+      }),
+      execute: async (raw) => {
+        const input = raw as { blockId: string; date?: string; confirm: boolean };
+        const date = input.date ?? today();
+        const context = await services.dayContext.getContext(date);
+        const block = context.busyBlocks.find((item) => item.id === input.blockId);
+        if (block === undefined) {
+          throw new Error('这段忙碌时段不存在，先用 schedule_list 查 blockId');
+        }
+        if (!input.confirm) {
+          throw new Error(`删日程要先确认：${block.start}–${block.end}「${block.label}」`);
+        }
+        await services.dayContext.removeBusyBlock(date, input.blockId);
+        return { summary: `删掉了 ${block.start}–${block.end}「${block.label}」` };
+      },
+    },
+
     day_draw: {
       name: 'day_draw',
       description: '现在就从库里抽一条补进今天的清单。',
@@ -445,7 +625,11 @@ export type ChatActionName =
   | 'task_slot'
   | 'routine_skip_today'
   | 'routine_create'
+  | 'routine_update'
   | 'routine_demote'
+  | 'schedule_list'
+  | 'schedule_update'
+  | 'schedule_delete'
   | 'day_draw'
   | 'day_context_set'
   | 'pool_archive'

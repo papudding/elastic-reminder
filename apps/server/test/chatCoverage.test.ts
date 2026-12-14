@@ -108,6 +108,52 @@ describe('聊天动作覆盖度', () => {
     expect((await container.services.taskPool.getTask(id)).status).toBe('pool');
   });
 
+  it('routine_update 能改周期、固定时间、分类', async () => {
+    const created = await actions.routine_create.execute({ title: '每天喝水' });
+    const id = (created.data as { id: string }).id;
+    const result = await actions.routine_update.execute({
+      taskId: id,
+      cycle: 'weekday',
+      fixedTime: '08:30',
+      category: '健康',
+    });
+    expect(result.summary).toContain('周期改成 weekday');
+    const task = await container.services.taskPool.getTask(id);
+    expect(task.cycle).toBe('weekday');
+    expect(task.fixedTime).toBe('08:30');
+    expect(task.category).toBe('健康');
+  });
+
+  it('schedule_list / update / delete 走二次确认', async () => {
+    await actions.day_context_set.execute({ busyStart: '15:00', busyEnd: '16:00', busyLabel: '评审' });
+    const listed = await actions.schedule_list.execute({});
+    const blocks = listed.data as { id: string; label: string }[];
+    expect(blocks.length).toBe(1);
+
+    const updated = await actions.schedule_update.execute({ blockId: blocks[0].id, start: '15:30', end: '16:30' });
+    expect(updated.summary).toContain('15:30');
+
+    await expect(actions.schedule_delete.execute({ blockId: blocks[0].id })).rejects.toThrow('先确认');
+    const deleted = await actions.schedule_delete.execute({ blockId: blocks[0].id, confirm: true });
+    expect(deleted.summary).toContain('删掉');
+  });
+
+  it('task_update 能写备注、链接、约期', async () => {
+    const id = await add('送礼');
+    await actions.task_update.execute({
+      taskId: id,
+      note: '买两瓶酒',
+      url: 'https://example.com/gift',
+      dueDate: '2027-01-12',
+      dueTime: '11:00',
+    });
+    const task = await container.services.taskPool.getTask(id);
+    expect(task.note).toBe('买两瓶酒');
+    expect(task.url).toBe('https://example.com/gift');
+    expect(task.dueDate).toBe('2027-01-12');
+    expect(task.dueTime).toBe('11:00');
+  });
+
   it('stats_week 能读', async () => {
     expect((await actions.stats_week.execute({ weeks: 1 })).summary).toContain('周');
   });
