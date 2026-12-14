@@ -16,6 +16,8 @@ export interface SchedulableItem {
   estimatedMinutes: number | null;
   /** 固定项的固定时间（分钟），给了就钉在这个点上，其余条目绕开。 */
   fixedStart?: number | null;
+  /** 约期/截止日（YYYY-MM-DD）。约期越近越先排，避免临期才动手。 */
+  dueDate?: string | null;
 }
 
 export interface SlotSuggestion {
@@ -95,6 +97,18 @@ export function suggestSlots(
   }
 
   const ordered = [...floating].sort((a, b) => {
+    // 约期优先：有约期的排前面，越临近越靠前；都没约期再比轻重。
+    const dueA = a.dueDate ?? null;
+    const dueB = b.dueDate ?? null;
+    if (dueA !== dueB) {
+      if (dueA === null) {
+        return 1;
+      }
+      if (dueB === null) {
+        return -1;
+      }
+      return dueA < dueB ? -1 : 1;
+    }
     if (a.source === 'routine' && b.source !== 'routine') {
       return -1;
     }

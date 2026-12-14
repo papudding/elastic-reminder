@@ -111,7 +111,7 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
         </label>
 
         <label className="field">
-          <span>约期（可不填：那天才进清单，之前不抽）</span>
+          <span>截止日（可不填：那天强制进清单，之前不抽、规划时优先排）</span>
           <div className="row">
             <input
               className="input"

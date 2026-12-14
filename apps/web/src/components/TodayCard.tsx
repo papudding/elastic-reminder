@@ -185,6 +185,12 @@ export function TodayCard({
       >
         <span className="badge">{SOURCE_LABEL[entry.source]}</span>
         {overdue && <span className="badge badge-overdue">已过期</span>}
+        {task.dueDate !== null && task.dueDate !== undefined && (
+          <span className="badge" title="截止日">
+            截止 {task.dueDate.slice(5)}
+            {task.dueTime !== null && task.dueTime !== undefined ? ` ${task.dueTime}` : ''}
+          </span>
+        )}
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
         {entry.recommendedSlot !== null &&
           (entry.source === 'routine' ? (

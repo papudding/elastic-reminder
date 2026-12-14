@@ -12,6 +12,13 @@ function tagged(id: string, tags: string[], weight: TaskWeight = 'medium') {
 }
 
 describe('selectDraw', () => {
+  it('有约期的任务优先抽出来', () => {
+    const due = { task: makeTask({ id: 'due', weight: 'medium', dueDate: '2026-12-15' }), parent: null, stepIndex: null };
+    const plain = { task: makeTask({ id: 'plain', weight: 'medium' }), parent: null, stepIndex: null };
+    const picked = selectDraw([plain, due], 1, () => 0);
+    expect(picked.map((item) => item.task.id)).toEqual(['due']);
+  });
+
   it('候选不足时全部抽走', () => {
     const picked = selectDraw([candidate('a', 'heavy')], 3, () => 0);
     expect(picked.map((item) => item.task.id)).toEqual(['a']);

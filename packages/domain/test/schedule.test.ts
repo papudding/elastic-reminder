@@ -71,6 +71,16 @@ describe('suggestSlots（FR-73）', () => {
   });
 });
 
+describe('约期排序', () => {
+  it('有约期的排在前面，越临近越靠前', () => {
+    const base = item('普通', 'heavy');
+    const late = { ...item('远约期', 'light'), dueDate: '2026-12-20' };
+    const soon = { ...item('近约期', 'light'), dueDate: '2026-12-15' };
+    const slots = suggestSlots([base, late, soon], [], [], RANGE);
+    expect(slots.map((slot) => slot.taskId)).toEqual(['近约期', '远约期', '普通']);
+  });
+});
+
 describe('固定时间（固定项）', () => {
   it('给了固定时间的条目钉在点上，不看空档', () => {
     const busy = [{ id: 'b1', start: '09:00', end: '12:00', label: '开会', note: '', remindMinutes: null, allDay: false, remindPaused: false, source: 'manual' as const }];

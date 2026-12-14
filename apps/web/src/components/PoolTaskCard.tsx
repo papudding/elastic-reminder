@@ -83,7 +83,7 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
         {task.dueDate ? (
           <span className={task.dueDate < today ? 'muted due-overdue' : 'muted'} title="约期当天才进清单">
-            约期 {task.dueDate.slice(5)}
+            截止 {task.dueDate.slice(5)}
             {task.dueTime ? ` ${task.dueTime}` : ''}
             {task.dueDate < today ? '（已过）' : ''}
           </span>
@@ -156,7 +156,7 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
             />
           </label>
           <label className="field">
-            <span>约期（可不填：那天才进清单）</span>
+            <span>截止日（可不填：那天才进清单，规划时优先排）</span>
             <div className="row">
               <input
                 className="input"

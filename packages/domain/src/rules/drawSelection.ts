@@ -40,6 +40,21 @@ export function selectDraw(
   if (preferences.fragmented === true) {
     shuffled.sort((a, b) => WEIGHT_RANK[a.task.weight] - WEIGHT_RANK[b.task.weight]);
   }
+  // 约期优先：有约期的排前面，越临近越靠前；排序是稳定的，不打乱前面的轻重/随机顺序。
+  shuffled.sort((a, b) => {
+    const dueA = a.task.dueDate ?? null;
+    const dueB = b.task.dueDate ?? null;
+    if (dueA === dueB) {
+      return 0;
+    }
+    if (dueA === null) {
+      return 1;
+    }
+    if (dueB === null) {
+      return -1;
+    }
+    return dueA < dueB ? -1 : 1;
+  });
   const picked: DrawCandidate[] = [];
 
   const light = shuffled.find((candidate) => candidate.task.weight === 'light');

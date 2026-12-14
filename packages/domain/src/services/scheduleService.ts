@@ -129,6 +129,8 @@ export class ScheduleService {
         estimatedMinutes: task.estimatedMinutes,
         // 固定项自己带时间点，排布时钉住不动。
         fixedStart: task.kind === 'routine' && task.fixedTime !== null ? toMinutes(task.fixedTime) : null,
+        // 约期越近越先排（规则层排序用）。
+        dueDate: task.dueDate ?? null,
       });
     }
     if (pending.length === 0) {
