@@ -89,6 +89,28 @@ export function TodayPage() {
     }
   }
   const [now, setNow] = useState(currentTime);
+
+  function minutesOf(hhmm: string): number {
+    const [hour = 0, minute = 0] = hhmm.split(':').map(Number);
+    return hour * 60 + minute;
+  }
+
+  function endMinuteOf(item: TodayItem): number | null {
+    const slot = item.entry.recommendedSlot;
+    if (slot !== null) return minutesOf(slot.end);
+    const fixed = item.task.fixedTime;
+    return fixed === null || fixed === undefined ? null : minutesOf(fixed) + 30;
+  }
+
+  const nowMinute = minutesOf(now);
+  const isOverdue = (item: TodayItem): boolean =>
+    date === localDate() &&
+    item.entry.completedAt === null &&
+    item.entry.skippedAt === null &&
+    (() => {
+      const end = endMinuteOf(item);
+      return end !== null && end <= nowMinute;
+    })();
   // 首屏还在读数据时别先闪一下「今天还空着」。
   const [ready, setReady] = useState(false);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -546,6 +568,10 @@ export function TodayPage() {
             void run(() => container.today.setEntrySlot(date, entryId, { start, end }))
           }
           onSelect={(entryId) => {
+            // 固定项在「固定项」tab、任务在「任务」tab：点时间线要能自动切过去，
+            // 否则列表里根本找不到这一条，看起来像“没跳转”。
+            const picked = items.find((item) => item.entry.id === entryId);
+            switchItemTab(picked?.task.kind === 'routine' ? 'routine' : 'task');
             setView('list');
             saveView('list');
             setHighlight(entryId);
@@ -616,6 +642,7 @@ export function TodayPage() {
               onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
               onSetSlot={(slot) => void run(() => container.today.setEntrySlot(date, item.entry.id, slot))}
               ack={acks.get(item.entry.id) ?? null}
+              overdue={isOverdue(item)}
               onConfirmStart={() => void confirmStart(item.entry.id)}
             />
           </div>

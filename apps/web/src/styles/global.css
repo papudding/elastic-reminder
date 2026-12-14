@@ -2202,3 +2202,15 @@ select.input {
     border-color: var(--line-strong);
   }
 }
+
+
+/* 建议时段已经过去还没做完：整张卡片描边加深，再加「已过期」徽标。 */
+.card-overdue {
+  border-color: color-mix(in srgb, var(--danger) 34%, var(--line));
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--danger) 62%, transparent);
+}
+
+.badge-overdue {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+  color: var(--danger);
+}

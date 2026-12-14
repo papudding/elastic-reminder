@@ -35,6 +35,8 @@ interface TodayCardProps {
   onQuickSwap: () => void;
   /** 固定项到点提醒的确认状态；没推过提醒时为空。 */
   ack?: AckInfo | null;
+  /** 建议时段已经过去还没完成。 */
+  overdue?: boolean;
   onConfirmStart?: () => void;
 }
 
@@ -51,6 +53,7 @@ export function TodayCard({
   onSetSlot,
   onQuickSwap,
   ack = null,
+  overdue = false,
   onConfirmStart,
 }: TodayCardProps) {
   const { task, parent, stepIndex, entry } = item;
@@ -162,7 +165,14 @@ export function TodayCard({
 
   return (
     <article
-      className={['card', closing ? 'card-closing' : '', pull > 0 ? 'card-pulling' : ''].filter(Boolean).join(' ')}
+      className={[
+        'card',
+        overdue ? 'card-overdue' : '',
+        closing ? 'card-closing' : '',
+        pull > 0 ? 'card-pulling' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={pull > 0 ? { transform: `translateY(${pull}px)` } : undefined}
     >
       <div
@@ -174,6 +184,7 @@ export function TodayCard({
         title={isRoutine ? undefined : '按住往下拖可以换一条'}
       >
         <span className="badge">{SOURCE_LABEL[entry.source]}</span>
+        {overdue && <span className="badge badge-overdue">已过期</span>}
         {task.estimatedMinutes !== null && <span className="muted">约 {task.estimatedMinutes} 分钟</span>}
         {entry.recommendedSlot !== null &&
           (entry.source === 'routine' ? (
