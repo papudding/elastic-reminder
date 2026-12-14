@@ -330,6 +330,21 @@ export class TodayService {
     return result;
   }
 
+  /** 用户今天是否主动放回/换掉过任务；页面刷新据此不再自动补抽。 */
+  async hasManualReturnOn(date: string): Promise<boolean> {
+    const tasks = await this.deps.tasks.list();
+    const start = new Date(`${date}T00:00:00`);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return tasks.some((task) => {
+      if (task.lastRejectedAt === null) {
+        return false;
+      }
+      const rejectedAt = new Date(task.lastRejectedAt);
+      return rejectedAt >= start && rejectedAt < end;
+    });
+  }
+
   /** FR-14：从库里换掉一条今日任务。 */
   async replaceEntry(date: string, entryId: string, taskId: string): Promise<DayPlan> {
     const plan = await this.deps.dayPlans.get(date);

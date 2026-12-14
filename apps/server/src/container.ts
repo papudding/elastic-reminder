@@ -206,6 +206,7 @@ export function createContainer(
         dayContexts: repositories.dayContexts,
         tasks: repositories.tasks,
         settings: repositories.settings,
+        clock: systemClock,
       }),
     },
   };

@@ -1,5 +1,6 @@
 import { todayEntrySchema, type DayPlan } from '../model/index.js';
 import type {
+  Clock,
   DayContextRepository,
   DayPlanRepository,
   SettingsRepository,
@@ -9,6 +10,7 @@ import {
   BIAS_WINDOW_DAYS,
   defaultDayContext,
   durationSamples,
+  effectiveSchedulingRange,
   historyWindow,
   learnedBias,
   schedulingWindow,
@@ -23,6 +25,7 @@ export interface ScheduleServiceDeps {
   dayContexts: DayContextRepository;
   tasks: TaskRepository;
   settings: SettingsRepository;
+  clock: Clock;
 }
 
 /** FR-73 / FR-74：时段推荐排布。推荐只是建议，手动调整或忽略的条目不再重排。 */
@@ -142,11 +145,16 @@ export class ScheduleService {
 
     // 窗口起点与午休都可配置（设置 → 排布窗口）。
     const scheduling = await this.deps.settings.get();
+    const range = effectiveSchedulingRange(
+      date,
+      schedulingWindow(context.dayType, scheduling),
+      this.deps.clock.now(),
+    );
     const suggestions = suggestSlots(
       pending,
       occupied,
       withLunchBreak(context.busyBlocks, scheduling),
-      schedulingWindow(context.dayType, scheduling),
+      range,
       { bias: ratio },
     );
     if (suggestions.length === 0) {

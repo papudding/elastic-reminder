@@ -189,3 +189,23 @@ export function withLunchBreak(
     },
   ];
 }
+
+function localDateOf(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/**
+ * 排布今天时，窗口起点不能早于当前分钟；窗口已经结束就收成空区间。
+ * 过去或未来的日期仍按完整窗口排。
+ */
+export function effectiveSchedulingRange(date: string, range: TimeSlot, now: Date): TimeSlot {
+  if (date !== localDateOf(now)) {
+    return range;
+  }
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const end = toMinutes(range.end);
+  const start = Math.min(Math.max(toMinutes(range.start), nowMinutes), end);
+  return { start: formatMinutes(start), end: range.end };
+}

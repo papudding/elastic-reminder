@@ -25,7 +25,7 @@ export function pageRouter(container: ServerContainer): Router {
         return;
       }
       // 先把今天开出来（投放固定项、抽卡、回收），再排时段——都在服务端做，客户端只需一个来回。
-      await container.services.dailyFlow.openDay(date);
+      await container.services.dailyFlow.openDay(date, { respectManualReturn: true });
       await container.services.schedule.recommendSlots(date);
       const [items, context, tasks, stats, acks] = await Promise.all([
         container.services.today.getToday(date),

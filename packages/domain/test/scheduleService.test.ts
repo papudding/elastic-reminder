@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ConflictError, NotFoundError, todayEntrySchema } from '../src/index.js';
 import { createHarness, type Harness } from './harness.js';
 
-const DATE = '2026-12-11';
+// 固定测试日期避开 harness 默认时钟的「今天」，让这些用例只验证排布规则本身。
+const DATE = '2026-12-14';
+
+function localDateOf(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
 
 async function entryIdOf(harness: Harness, title: string): Promise<string> {
   const tasks = await harness.tasks.list();
@@ -22,6 +29,32 @@ async function seedTwo(harness: Harness): Promise<void> {
 }
 
 describe('recommendSlots（FR-73）', () => {
+  it('今天已经过了窗口起点时，新排时段不落到过去', async () => {
+    const now = new Date(2026, 11, 11, 16, 57);
+    const harness = createHarness([0], undefined, { clockIso: now.toISOString() });
+    const today = localDateOf(now);
+    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'medium' });
+    await harness.draw.draw(today);
+
+    const plan = await harness.schedule.recommendSlots(today);
+
+    const drawn = plan.entries.find((entry) => entry.source === 'draw');
+    expect(drawn?.recommendedSlot).toEqual({ start: '16:57', end: '17:27' });
+  });
+
+  it('今天排布窗口已经结束时，不再给弹性任务安排过去的时段', async () => {
+    const now = new Date(2026, 11, 11, 22, 30);
+    const harness = createHarness([0], undefined, { clockIso: now.toISOString() });
+    const today = localDateOf(now);
+    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'medium' });
+    await harness.draw.draw(today);
+
+    const plan = await harness.schedule.recommendSlots(today);
+
+    const drawn = plan.entries.find((entry) => entry.source === 'draw');
+    expect(drawn?.recommendedSlot).toBeNull();
+  });
+
   it('给今日条目写入建议时段', async () => {
     const harness = createHarness();
     await seedTwo(harness);

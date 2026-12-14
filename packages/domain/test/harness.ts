@@ -25,12 +25,16 @@ import {
   SequenceRandom,
 } from './fakes.js';
 
-export function createHarness(randomValues: number[] = [0], advisor?: AiAdvisor) {
+export function createHarness(
+  randomValues: number[] = [0],
+  advisor?: AiAdvisor,
+  options: { clockIso?: string } = {},
+) {
   const tasks = new FakeTaskRepository();
   const dayPlans = new FakeDayPlanRepository();
   const dayContexts = new FakeDayContextRepository();
   const settings = new FakeSettingsRepository();
-  const clock = new FixedClock();
+  const clock = new FixedClock(options.clockIso);
   const ids = new SequenceIds();
   const random = new SequenceRandom(randomValues);
 
@@ -47,7 +51,7 @@ export function createHarness(randomValues: number[] = [0], advisor?: AiAdvisor)
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
   const exportService = new ExportService({ tasks, dayPlans, settings, dayContexts, clock });
   const importService = new ImportService({ tasks, dayPlans, settings, dayContexts });
-  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks, settings });
+  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks, settings, clock });
 
   return {
     tasks,
