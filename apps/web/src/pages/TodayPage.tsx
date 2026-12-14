@@ -654,7 +654,7 @@ export function TodayPage() {
       {doneNotice !== null && (
         <p className="notice">
           已打卡：{doneNotice.title}
-          <button type="button" className="btn btn-link" onClick={undoCheckIn}>
+          <button type="button" className="btn btn-xs notice-undo" onClick={undoCheckIn}>
             撤销
           </button>
         </p>

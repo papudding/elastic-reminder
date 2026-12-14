@@ -1189,7 +1189,7 @@ select.input {
   color: var(--ink-2);
 }
 
-.btn-xs {
+.btn.btn-xs {
   min-height: 24px;
   padding: 2px 8px;
   font-size: 12px;
@@ -2235,4 +2235,10 @@ select.input {
 .badge-overdue {
   border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
   color: var(--danger);
+}
+
+
+.notice-undo {
+  margin-left: 10px;
+  vertical-align: middle;
 }
