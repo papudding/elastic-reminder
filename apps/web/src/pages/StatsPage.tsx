@@ -113,7 +113,7 @@ export function StatsPage() {
                       hour12: false,
                     })}
               </span>
-              <button type="button" className="btn btn-sm" onClick={() => void undo(item)}>
+              <button type="button" className="btn btn-xs" onClick={() => void undo(item)}>
                 撤销打卡
               </button>
             </li>

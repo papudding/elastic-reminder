@@ -1189,6 +1189,13 @@ select.input {
   color: var(--ink-2);
 }
 
+.btn-xs {
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 2px;
+}
+
 .btn-sm {
   padding: 5px 10px;
   font-size: 12px;
