@@ -4,7 +4,9 @@ import type { Task, TaskWeight } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { localDate } from '../app/format';
+import { draftToUpdateTaskInput, taskToDraft, type TaskDraft } from '../app/taskDraft';
 import { ConfirmDialog } from './ConfirmDialog';
+import { TaskFormFields } from './TaskFormFields';
 
 interface PoolTaskCardProps {
   task: Task;
@@ -25,11 +27,6 @@ const STATUS_HINT: Record<Task['status'], string> = {
   frozen: '太久没动，被冷冻了',
 };
 
-const TAG_OPTIONS = [
-  { key: 'work', label: '工作' },
-  { key: 'personal', label: '个人' },
-];
-
 export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: PoolTaskCardProps) {
   const container = useContainer();
   const [expanded, setExpanded] = useState(false);
@@ -37,14 +34,7 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
   const [showSubtasks, setShowSubtasks] = useState(false);
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [editing, setEditing] = useState(false);
-  const [draftTitle, setDraftTitle] = useState(task.title);
-  const [draftWeight, setDraftWeight] = useState<TaskWeight>(task.weight);
-  const [draftTags, setDraftTags] = useState<string[]>(task.tags);
-  const [draftEstimate, setDraftEstimate] = useState(task.estimatedMinutes?.toString() ?? '');
-  const [draftNote, setDraftNote] = useState(task.note);
-  const [draftUrl, setDraftUrl] = useState(task.url ?? '');
-  const [draftDueDate, setDraftDueDate] = useState(task.dueDate ?? '');
-  const [draftDueTime, setDraftDueTime] = useState(task.dueTime ?? '');
+  const [draft, setDraft] = useState<TaskDraft>(() => taskToDraft(task));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,19 +49,8 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
   }
 
   function startEditing(): void {
-    setDraftTitle(task.title);
-    setDraftWeight(task.weight);
-    setDraftTags(task.tags);
-    setDraftEstimate(task.estimatedMinutes?.toString() ?? '');
-    setDraftNote(task.note);
-    setDraftUrl(task.url ?? '');
-    setDraftDueDate(task.dueDate ?? '');
-    setDraftDueTime(task.dueTime ?? '');
+    setDraft(taskToDraft(task));
     setEditing(true);
-  }
-
-  function toggleTag(tag: string): void {
-    setDraftTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]));
   }
 
   const today = localDate();
@@ -114,93 +93,15 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
       </div>
 
       {editing ? (
-        <>
-          <input
-            className="input"
-            value={draftTitle}
-            aria-label="任务标题"
-            onChange={(event) => setDraftTitle(event.target.value)}
-          />
-          <div className="row">
-            {TAG_OPTIONS.map((tag) => (
-              <button
-                key={tag.key}
-                type="button"
-                className={draftTags.includes(tag.key) ? 'chip chip-on' : 'chip'}
-                onClick={() => toggleTag(tag.key)}
-              >
-                {tag.label}
-              </button>
-            ))}
-            <select
-              className="input"
-              value={draftWeight}
-              aria-label="轻重"
-              onChange={(event) => setDraftWeight(event.target.value as TaskWeight)}
-            >
-              <option value="light">轻量</option>
-              <option value="medium">中等</option>
-              <option value="heavy">硬骨头</option>
-            </select>
-          </div>
-          <label className="field">
-            <span>备注</span>
-            <input
-              className="input"
-              value={draftNote}
-              aria-label="任务备注"
-              placeholder="可选"
-              onChange={(event) => setDraftNote(event.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>链接</span>
-            <input
-              className="input"
-              type="url"
-              value={draftUrl}
-              aria-label="任务链接"
-              placeholder="https://"
-              onChange={(event) => setDraftUrl(event.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>截止日（可不填：那天才进清单，规划时优先排）</span>
-            <div className="row">
-              <input
-                className="input"
-                type="date"
-                aria-label="约期日期"
-                value={draftDueDate}
-                onChange={(event) => setDraftDueDate(event.target.value)}
-              />
-              <input
-                className="input input-time"
-                type="time"
-                aria-label="约期时间"
-                value={draftDueTime}
-                disabled={draftDueDate === ''}
-                onChange={(event) => setDraftDueTime(event.target.value)}
-              />
-            </div>
-          </label>
-          <label className="field">
-            <span>预估分钟（可不填）</span>
-            <input
-              className="input"
-              type="number"
-              min={1}
-              value={draftEstimate}
-              placeholder="例如 30"
-              onChange={(event) => setDraftEstimate(event.target.value)}
-            />
-          </label>
-        </>
+        <TaskFormFields
+          value={draft}
+          onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+        />
       ) : (
         <h3 className="card-title">{task.title}</h3>
       )}
 
-      {task.note !== '' && <p className="card-note">{task.note}</p>}
+      {!editing && task.note !== '' && <p className="card-note">{task.note}</p>}
 
       {subtasks.length > 0 && (
         <button
@@ -295,16 +196,7 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
                 className="btn btn-primary"
                 onClick={() =>
                   void run(async () => {
-                    await container.taskPool.updateTask(task.id, {
-                      title: draftTitle,
-                      weight: draftWeight,
-                      tags: draftTags,
-                      estimatedMinutes: draftEstimate.trim() === '' ? null : Number(draftEstimate),
-                      note: draftNote,
-                      url: draftUrl.trim() === '' ? null : draftUrl.trim(),
-                      dueDate: draftDueDate === '' ? null : draftDueDate,
-                      dueTime: draftDueDate !== '' && draftDueTime !== '' ? draftDueTime : null,
-                    });
+                    await container.taskPool.updateTask(task.id, draftToUpdateTaskInput(draft));
                     setEditing(false);
                   })
                 }

@@ -470,6 +470,19 @@ select.input {
   transition: transform 0.18s var(--ease, ease), box-shadow 0.18s ease;
 }
 
+/* 任务库新增：收起来是一个按钮，展开就是一张完整表单卡。 */
+.add-trigger {
+  width: 100%;
+}
+
+.add-form {
+  margin-top: 16px;
+}
+
+.add-form .field:last-of-type {
+  margin-bottom: 2px;
+}
+
 /* FR-91：下拉换一条——卡片头是唯一的抓手，所以这里关掉滚动接管。 */
 .card-head {
   touch-action: none;

@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Task, TaskWeight } from '@elastic-reminder/domain';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import type { Task } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { fetchPoolPage } from '../data/pageClient';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren, matchesFilter, type PoolFilter } from '../app/tasks';
+import {
+  draftToCreateTaskInput,
+  emptyTaskDraft,
+  type TaskDraft,
+} from '../app/taskDraft';
 import { PoolTaskCard } from '../components/PoolTaskCard';
+import { TaskFormFields } from '../components/TaskFormFields';
 
 const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -120,8 +126,9 @@ export function PoolPage() {
   const [freezeIds, setFreezeIds] = useState<Set<string>>(new Set());
   const [sweepSort, setSweepSort] = useState(false);
   const [sweep, setSweep] = useState<{ count: number; oldestDays: number | null } | null>(null);
-  const [title, setTitle] = useState('');
-  const [weight, setWeight] = useState<TaskWeight>('medium');
+  const [draft, setDraft] = useState<TaskDraft>(emptyTaskDraft);
+  const [formOpen, setFormOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [closedGroups, setClosedGroups] = useState<Set<string> | null>(readCollapsed);
   const [query, setQuery] = useState('');
@@ -193,15 +200,23 @@ export function PoolPage() {
     return () => window.removeEventListener('app:tab-shown', onShown);
   }, [load]);
 
-  async function addTask(): Promise<void> {
+  async function addTask(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    if (saving || draft.title.trim() === '') {
+      return;
+    }
+    setSaving(true);
     try {
-      await container.taskPool.createTask({ title, kind: 'flexible', weight });
-      setTitle('');
+      await container.taskPool.createTask(draftToCreateTaskInput(draft));
+      setDraft(emptyTaskDraft());
+      setFormOpen(false);
       setError(null);
       await load();
       bump();
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -365,26 +380,39 @@ export function PoolPage() {
         </p>
       )}
 
-      <div className="row">
-        <input
-          className="input"
-          value={title}
-          placeholder="新增任务"
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <select
-          className="input"
-          value={weight}
-          onChange={(event) => setWeight(event.target.value as TaskWeight)}
-        >
-          <option value="light">轻量</option>
-          <option value="medium">中等</option>
-          <option value="heavy">硬骨头</option>
-        </select>
-        <button type="button" className="btn btn-primary" onClick={() => void addTask()}>
-          添加
+      {formOpen ? (
+        <form className="card add-form" onSubmit={(event) => void addTask(event)}>
+          <TaskFormFields
+            value={draft}
+            autoFocusTitle
+            onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+          />
+          <div className="card-actions">
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={saving || draft.title.trim() === ''}
+            >
+              保存
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setDraft(emptyTaskDraft());
+                setFormOpen(false);
+                setError(null);
+              }}
+            >
+              取消
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" className="btn btn-primary add-trigger" onClick={() => setFormOpen(true)}>
+          新增任务
         </button>
-      </div>
+      )}
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
