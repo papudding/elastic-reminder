@@ -26,6 +26,22 @@ describe('openDay', () => {
     expect(await harness.today.getToday('2026-12-10')).toHaveLength(0);
   });
 
+  it('状态写着「今天」但不在清单里的任务，打开时自动放回库', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '幽灵任务', kind: 'flexible', weight: 'light' });
+    await harness.dailyFlow.openDay(DATE);
+    const plan = await harness.dayPlans.get(DATE);
+    // 模拟计划被清空/条目被别处删掉，任务状态却还停在 today
+    await harness.dayPlans.save({ date: DATE, entries: [] });
+    expect((await harness.taskPool.getTask(task.id)).status).toBe('today');
+
+    const repaired = await harness.today.recycleOrphanToday(DATE);
+
+    expect(repaired).toBe(1);
+    expect((await harness.taskPool.getTask(task.id)).status).toBe('pool');
+    expect(plan.entries).toHaveLength(1);
+  });
+
   it('重复打开当天不会重复抽取', async () => {
     const harness = createHarness();
     await harness.taskPool.createTask({ title: '看书', kind: 'flexible', weight: 'light' });

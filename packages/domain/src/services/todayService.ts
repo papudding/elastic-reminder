@@ -251,6 +251,28 @@ export class TodayService {
     return recycled;
   }
 
+  /**
+   * 状态兜底：status 还写着「今天」、但已经不在今天清单里的任务，放回库里。
+   * 之前的计划被清空、或条目被别处删过，就会留下这种幽灵状态。
+   */
+  async recycleOrphanToday(date: string): Promise<number> {
+    const plan = await this.deps.dayPlans.get(date);
+    const keep = new Set(plan.entries.map((entry) => entry.taskId));
+    const tasks = await this.deps.tasks.list({ status: ['today'] });
+    const now = this.now();
+    let count = 0;
+    for (const task of tasks) {
+      if (task.kind === 'routine' || keep.has(task.id)) {
+        continue;
+      }
+      await this.deps.tasks.update(
+        taskSchema.parse({ ...task, status: 'pool', updatedAt: now, lastTouchedAt: now }),
+      );
+      count += 1;
+    }
+    return count;
+  }
+
   /** FR-74：手动调整建议时段；传 null 表示忽略，之后不再自动排入。 */
   async setEntrySlot(date: string, entryId: string, slot: TimeSlot | null): Promise<TimeSlot | null> {
     const plan = await this.deps.dayPlans.get(date);
