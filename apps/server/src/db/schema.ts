@@ -55,6 +55,13 @@ CREATE TABLE IF NOT EXISTS due_notices (
   PRIMARY KEY (date, task_id)
 );
 
+-- 约期次日的晨报：按（被统计的那一天）去重，同一天只推一条。
+CREATE TABLE IF NOT EXISTS due_digests (
+  date TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  sent_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS today_entries (
   id TEXT PRIMARY KEY,
   date TEXT NOT NULL,

@@ -11,6 +11,7 @@ import { createAckScheduler } from './ack/scheduler.js';
 import { createBusyScheduler } from './reminders/busyScheduler.js';
 import { createOverdueScheduler } from './overdue/overdueScheduler.js';
 import { createDueNoticeScheduler } from './due/dueNoticeScheduler.js';
+import { createDueDigestScheduler } from './due/dueDigestScheduler.js';
 import { resolveAckSecret } from './ack/secret.js';
 
 assertSafeExposure(config.host, config.token, config.allowPublic);
@@ -68,6 +69,13 @@ app.listen(config.port, config.host, () => {
 overdueScheduler.start();
   // 约期提前 2 天提醒，晚上 20:00 推。
   createDueNoticeScheduler({
+    tasks: container.services.taskPool,
+    db: container.db,
+    sender: bark,
+    clock: { now: () => new Date() },
+  }).start();
+  // 截止日次日的晨报：早上 08:00 推「昨天有 N 条没做完」，同一天只推一次。
+  createDueDigestScheduler({
     tasks: container.services.taskPool,
     db: container.db,
     sender: bark,
