@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createChatActions } from '../src/chat/actions.js';
+import { createContainer, type ServerContainer } from '../src/container.js';
+
+/**
+ * 覆盖度检查：每个聊天动作都要能被调通。
+ * 这里只验「动作层」，不验模型是否会正确选工具（那部分在 chatRoute 里用假模型测）。
+ */
+
+let container: ServerContainer;
+let actions: ReturnType<typeof createChatActions>;
+
+beforeEach(() => {
+  container = createContainer(':memory:');
+  actions = createChatActions(container);
+});
+
+async function add(title: string): Promise<string> {
+  const result = await actions.task_add.execute({ title });
+  return (result.data as { id: string }).id;
+}
+
+async function draw(): Promise<void> {
+  await actions.day_draw.execute({});
+}
+
+describe('聊天动作覆盖度', () => {
+  it('today_list / pool_list 能读', async () => {
+    await add('读列表');
+    expect((await actions.pool_list.execute({ limit: 10 })).summary).toContain('1');
+    expect((await actions.today_list.execute({})).summary).toContain('今天有');
+  });
+
+  it('task_add / task_update 能写', async () => {
+    const id = await add('写周报');
+    const updated = await actions.task_update.execute({
+      taskId: id,
+      title: '写月报',
+      weight: 'heavy',
+      tags: ['工作'],
+      estimatedMinutes: 45,
+    });
+    expect(updated.summary).toContain('写月报');
+    const task = await container.services.taskPool.getTask(id);
+    expect(task.estimatedMinutes).toBe(45);
+    expect(task.weight).toBe('heavy');
+  });
+
+  it('task_progress 支持增量', async () => {
+    const id = await add('推进度');
+    await actions.task_progress.execute({ taskId: id, delta: 30 });
+    expect((await container.services.taskPool.getTask(id)).progress).toBe(30);
+  });
+
+  it('day_draw / task_complete / task_return_to_pool / task_swap / task_slot', async () => {
+    await add('A 任务');
+    await add('B 任务');
+    await draw();
+
+    const date = new Date().toLocaleDateString('en-CA');
+    const drawn = await container.services.today.getToday(date);
+    expect(drawn.length).toBeGreaterThan(0);
+    const first = drawn[0].task.id;
+
+    const slot = await actions.task_slot.execute({ taskId: first, start: '08:00', end: '08:30' });
+    expect(slot.summary).toContain('08:00');
+
+    // 换一条：库里补一条候选
+    await add('备选任务');
+    const swapped = await actions.task_swap.execute({ taskId: first });
+    expect(swapped.summary).toContain('换');
+
+    // 放回库里：换过之后 first 已经不在清单里，重新取一条
+    const afterSwap = await container.services.today.getToday(date);
+    const back = await actions.task_return_to_pool.execute({ taskId: afterSwap[0].task.id });
+    expect(back.summary).toContain('放回');
+
+    // 再抽一次，完成其中一条
+    await draw();
+    const again = await container.services.today.getToday(date);
+    expect(again.length).toBeGreaterThan(0);
+    const done = await actions.task_complete.execute({ taskId: again[0].task.id });
+    expect(done.summary).toContain('完成');
+  });
+
+  it('routine_create / routine_skip_today / routine_demote', async () => {
+    const created = await actions.routine_create.execute({ title: '每天喝水', fixedTime: '08:00' });
+    const id = (created.data as { id: string }).id;
+    const skip = await actions.routine_skip_today.execute({ taskId: id });
+    expect(skip.summary).toContain('跳过');
+    const demote = await actions.routine_demote.execute({ taskId: id });
+    expect(demote.summary).toContain('弹性任务');
+  });
+
+  it('day_context_set 能加忙碌时段', async () => {
+    const result = await actions.day_context_set.execute({ busyStart: '15:00', busyEnd: '16:00', busyLabel: '评审' });
+    expect(result.summary).toContain('15:00');
+    const date = new Date().toLocaleDateString('en-CA');
+    const context = await container.services.dayContext.getContext(date);
+    expect(context.busyBlocks.some((block) => block.label === '评审')).toBe(true);
+  });
+
+  it('pool_archive / pool_restore', async () => {
+    const id = await add('归档我');
+    expect((await actions.pool_archive.execute({ taskId: id })).summary).toContain('归档');
+    expect((await container.services.taskPool.getTask(id)).status).toBe('archived');
+    expect((await actions.pool_restore.execute({ taskId: id })).summary).toContain('放回');
+    expect((await container.services.taskPool.getTask(id)).status).toBe('pool');
+  });
+
+  it('stats_week 能读', async () => {
+    expect((await actions.stats_week.execute({ weeks: 1 })).summary).toContain('周');
+  });
+});
