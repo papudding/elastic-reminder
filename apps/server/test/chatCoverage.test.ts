@@ -60,7 +60,7 @@ describe('聊天动作覆盖度', () => {
     const date = new Date().toLocaleDateString('en-CA');
     const drawn = await container.services.today.getToday(date);
     expect(drawn.length).toBeGreaterThan(0);
-    const first = drawn[0].task.id;
+    const first = drawn[0]!.task.id;
 
     const slot = await actions.task_slot.execute({ taskId: first, start: '08:00', end: '08:30' });
     expect(slot.summary).toContain('08:00');
@@ -72,14 +72,14 @@ describe('聊天动作覆盖度', () => {
 
     // 放回库里：换过之后 first 已经不在清单里，重新取一条
     const afterSwap = await container.services.today.getToday(date);
-    const back = await actions.task_return_to_pool.execute({ taskId: afterSwap[0].task.id });
+    const back = await actions.task_return_to_pool.execute({ taskId: afterSwap[0]!.task.id });
     expect(back.summary).toContain('放回');
 
     // 再抽一次，完成其中一条
     await draw();
     const again = await container.services.today.getToday(date);
     expect(again.length).toBeGreaterThan(0);
-    const done = await actions.task_complete.execute({ taskId: again[0].task.id });
+    const done = await actions.task_complete.execute({ taskId: again[0]!.task.id });
     expect(done.summary).toContain('完成');
   });
 
@@ -128,13 +128,14 @@ describe('聊天动作覆盖度', () => {
     await actions.day_context_set.execute({ busyStart: '15:00', busyEnd: '16:00', busyLabel: '评审' });
     const listed = await actions.schedule_list.execute({});
     const blocks = listed.data as { id: string; label: string }[];
+    const firstBlock = blocks[0]!;
     expect(blocks.length).toBe(1);
 
-    const updated = await actions.schedule_update.execute({ blockId: blocks[0].id, start: '15:30', end: '16:30' });
+    const updated = await actions.schedule_update.execute({ blockId: firstBlock.id, start: '15:30', end: '16:30' });
     expect(updated.summary).toContain('15:30');
 
-    await expect(actions.schedule_delete.execute({ blockId: blocks[0].id })).rejects.toThrow('先确认');
-    const deleted = await actions.schedule_delete.execute({ blockId: blocks[0].id, confirm: true });
+    await expect(actions.schedule_delete.execute({ blockId: firstBlock.id })).rejects.toThrow('先确认');
+    const deleted = await actions.schedule_delete.execute({ blockId: firstBlock.id, confirm: true });
     expect(deleted.summary).toContain('删掉');
   });
 
