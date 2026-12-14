@@ -1,5 +1,5 @@
 import { ConflictError, NotFoundError } from '../errors.js';
-import { DAY_WINDOW_END, DAY_WINDOW_START, FRAGMENT_WINDOW_MINUTES } from '../constants.js';
+import { FRAGMENT_WINDOW_MINUTES } from '../constants.js';
 import {
   taskSchema,
   todayEntrySchema,
@@ -27,8 +27,10 @@ import {
   defaultDayContext,
   freeWindows,
   isDrawable,
+  schedulingWindow,
   selectDraw,
   toMinutes,
+  withLunchBreak,
   type DrawCandidate,
 } from '../rules/index.js';
 
@@ -107,7 +109,7 @@ export class DrawService {
     const settings = await this.deps.settings.get();
 
     // FR-41：忙碌时段把当天窗口全占满时没有可安排的空档，今天不抽任务。
-    const windows = freeWindows({ start: DAY_WINDOW_START, end: DAY_WINDOW_END }, context.busyBlocks);
+    const windows = freeWindows(schedulingWindow(context.dayType), withLunchBreak(context.busyBlocks));
     if (windows.length === 0) {
       return { plan, context, settings, fitting: [], fragmented: false, skipReason: '当天没有空闲时段，今天不抽任务' };
     }

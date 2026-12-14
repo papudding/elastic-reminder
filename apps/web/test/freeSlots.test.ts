@@ -10,14 +10,14 @@ describe('slotChoices', () => {
   it('没有忙碌时段时四块都可选', () => {
     const choices = slotChoices([]);
 
-    expect(choices.map((choice) => choice.label)).toEqual(['上午', '午间', '下午', '晚上']);
+    expect(choices.map((choice) => choice.label)).toEqual(['上午', '下午', '晚上']);
     expect(choices.every((choice) => !choice.occupied)).toBe(true);
   });
 
   it('与忙碌时段相交的块标为已占用', () => {
     const choices = slotChoices([busy('11:00', '13:00')]);
 
-    expect(choices.filter((choice) => choice.occupied).map((choice) => choice.label)).toEqual(['上午', '午间']);
+    expect(choices.filter((choice) => choice.occupied).map((choice) => choice.label)).toEqual(['上午']);
   });
 
   it('刚好贴着边界不算占用', () => {
@@ -40,7 +40,7 @@ describe('unselectedToBusyBlocks', () => {
 
   it('已占用的块不会被重复写入', () => {
     const choices = slotChoices([busy('19:00', '20:00')]);
-    const selected = new Set(['morning', 'noon', 'afternoon']);
+    const selected = new Set(['morning', 'afternoon']);
 
     expect(unselectedToBusyBlocks(choices, selected)).toEqual([]);
   });

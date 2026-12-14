@@ -1,4 +1,3 @@
-import { DAY_WINDOW_END, DAY_WINDOW_START } from '../constants.js';
 import { todayEntrySchema, type DayPlan } from '../model/index.js';
 import type { DayContextRepository, DayPlanRepository, TaskRepository } from '../ports/index.js';
 import {
@@ -7,8 +6,10 @@ import {
   durationSamples,
   historyWindow,
   learnedBias,
+  schedulingWindow,
   suggestSlots,
   toMinutes,
+  withLunchBreak,
   type SchedulableItem,
 } from '../rules/index.js';
 
@@ -131,14 +132,12 @@ export class ScheduleService {
     // FR-73：先看近两周用户把时长改成了多少，再决定没填预估的任务给多久。
     const { ratio } = await this.biasFor(date);
 
+    // 工作日 09:00 起、周末 10:00 起；每天 12:00–14:00 午休不排。
     const suggestions = suggestSlots(
       pending,
       occupied,
-      context.busyBlocks,
-      {
-        start: DAY_WINDOW_START,
-        end: DAY_WINDOW_END,
-      },
+      withLunchBreak(context.busyBlocks),
+      schedulingWindow(context.dayType),
       { bias: ratio },
     );
     if (suggestions.length === 0) {

@@ -1,4 +1,11 @@
-import type { BusyBlock, TaskWeight, TimeSlot, TodayEntrySource } from '../model/index.js';
+import type { BusyBlock, DayType, TaskWeight, TimeSlot, TodayEntrySource } from '../model/index.js';
+import {
+  DAY_WINDOW_END,
+  DAY_WINDOW_START_WORKDAY,
+  DAY_WINDOW_START_WEEKEND,
+  LUNCH_END,
+  LUNCH_START,
+} from '../constants.js';
 import { formatMinutes, freeWindows, toMinutes } from './busy.js';
 import { applyBias } from './durationBias.js';
 
@@ -120,4 +127,30 @@ export function suggestSlots(
     cursor = end;
   }
   return suggestions;
+}
+
+/** 一天的可排布窗口：工作日 09:00 起，周末 10:00 起。 */
+export function schedulingWindow(dayType: DayType): TimeSlot {
+  return {
+    start: dayType === 'weekend' ? DAY_WINDOW_START_WEEKEND : DAY_WINDOW_START_WORKDAY,
+    end: DAY_WINDOW_END,
+  };
+}
+
+/** 每天 12:00–14:00 午休不排任务：把它当成一条隐形的忙碌时段。 */
+export function withLunchBreak(blocks: readonly BusyBlock[]): BusyBlock[] {
+  return [
+    ...blocks,
+    {
+      id: 'auto-lunch',
+      start: LUNCH_START,
+      end: LUNCH_END,
+      label: '午休',
+      note: '',
+      remindMinutes: null,
+      allDay: false,
+      remindPaused: false,
+      source: 'manual',
+    },
+  ];
 }
