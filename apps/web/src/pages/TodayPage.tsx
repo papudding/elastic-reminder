@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cycle, DayContext, DayType, DrawCandidate, Task, TodayItem } from '@elastic-reminder/domain';
-import { isRoutineActive, toUserMessage } from '@elastic-reminder/domain';
+import { toUserMessage } from '@elastic-reminder/domain';
 import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
+import { isRoutineTaskActive } from '../app/routineVisibility';
 import { useContainer } from '../app/ContainerContext';
 import { useLoading } from '../app/LoadingContext';
 import { fetchTodayPage } from '../data/pageClient';
@@ -132,7 +133,7 @@ export function TodayPage() {
       todayItems.filter(
         (item) =>
           item.entry.source !== 'routine' ||
-          isRoutineActive(item.task.cycle ?? 'daily', date, dayContext),
+          isRoutineTaskActive(item.task, date, dayContext),
       ),
     );
     setContext(dayContext);
