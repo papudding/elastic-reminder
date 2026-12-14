@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BusyBlock } from '@elastic-reminder/domain';
-import { buildTimeline, packPointEntries, type TimelineEntry } from '../src/app/timeline';
+import { buildTimeline, focusScrollTop, packPointEntries, type TimelineEntry } from '../src/app/timeline';
 
 function entry(id: string, start: string | null, end: string | null, tone: 'routine' | 'task' = 'task'): TimelineEntry {
   return {
@@ -30,6 +30,17 @@ describe('时间点', () => {
     expect(point?.height).toBe(20);
     expect(point?.lanes).toBe(1);
     expect(task?.point).toBe(false);
+  });
+});
+
+describe('聚焦滚动', () => {
+  it('把当前时刻滚到视口正中', () => {
+    expect(focusScrollTop(300, 336, 800)).toBe(132);
+  });
+
+  it('靠近顶部或底部时收在可滚动范围里', () => {
+    expect(focusScrollTop(50, 336, 800)).toBe(0);
+    expect(focusScrollTop(700, 336, 800)).toBe(464);
   });
 });
 
@@ -105,6 +116,24 @@ describe('buildTimeline', () => {
     const early = buildTimeline([], [], { now: '03:00' });
     expect(early.startMinute).toBe(3 * 60);
     expect(early.nowTop).toBe(0);
+  });
+
+  it('聚焦窗口覆盖当前时间前后三小时', () => {
+    const layout = buildTimeline([], [], { now: '16:36', focusHours: 3 });
+
+    expect(layout.startMinute).toBe(7 * 60);
+    // 16:36 往后三小时是 19:36，窗口收在 20:00。
+    expect(layout.endMinute).toBe(20 * 60);
+  });
+
+  it('聚焦窗口贴着午夜裁剪到当天范围内', () => {
+    const early = buildTimeline([], [], { now: '02:00', focusHours: 3 });
+    expect(early.startMinute).toBe(0);
+    expect(early.endMinute).toBe(18 * 60);
+
+    const late = buildTimeline([], [], { now: '23:00', focusHours: 3 });
+    expect(late.startMinute).toBe(7 * 60);
+    expect(late.endMinute).toBe(24 * 60);
   });
 
   it('不给时刻就不画线', () => {

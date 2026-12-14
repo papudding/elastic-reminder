@@ -53,6 +53,8 @@ export interface TimelineOptions {
   /** 当前时刻，HH:mm；不传就不画时刻线。 */
   now?: string;
   hourHeight?: number;
+  /** 时间线默认聚焦时，窗口要盖住当前时刻前后多少小时。 */
+  focusHours?: number;
 }
 
 /** 没排满时的默认窗口：早上从 7 点看起，晚上收在 18 点，避免大片空白。 */
@@ -91,6 +93,7 @@ function fitWindow(
   entries: readonly TimelineEntry[],
   busy: readonly BusyBlock[],
   nowMinute: number | null,
+  focusHours: number | null,
 ): { startMinute: number; endMinute: number } {
   let startMinute = DEFAULT_START_MINUTE;
   let endMinute = DEFAULT_END_MINUTE;
@@ -104,8 +107,10 @@ function fitWindow(
   }
   // 时刻线也得落在窗口里，不然「现在」看不见。
   if (nowMinute !== null) {
-    startMinute = Math.min(startMinute, Math.floor(nowMinute / 60) * 60);
-    endMinute = Math.max(endMinute, Math.ceil(nowMinute / 60) * 60);
+    const focusStart = focusHours === null ? nowMinute : nowMinute - focusHours * 60;
+    const focusEnd = focusHours === null ? nowMinute : nowMinute + focusHours * 60;
+    startMinute = Math.min(startMinute, Math.floor(focusStart / 60) * 60);
+    endMinute = Math.max(endMinute, Math.ceil(focusEnd / 60) * 60);
   }
   return {
     startMinute: Math.max(0, Math.min(startMinute, DEFAULT_START_MINUTE)),
@@ -154,7 +159,7 @@ export function buildTimeline(
 ): TimelineLayout {
   const hourHeight = options.hourHeight ?? DEFAULT_HOUR_HEIGHT;
   const nowMinute = options.now === undefined ? null : toMinutes(options.now);
-  const { startMinute, endMinute } = fitWindow(entries, busy, nowMinute);
+  const { startMinute, endMinute } = fitWindow(entries, busy, nowMinute, options.focusHours ?? null);
   const span = endMinute - startMinute;
   const position = (minute: number): number => ((minute - startMinute) / 60) * hourHeight;
   const heightOf = (range: Positioned): number =>
@@ -221,6 +226,12 @@ export function buildTimeline(
     unscheduled: entries.filter((entry) => entry.slot === null),
     nowTop,
   };
+}
+
+/** 把当前时刻滚到滚动视口正中；靠近上下边缘时收在可滚动范围里。 */
+export function focusScrollTop(nowTop: number, viewportHeight: number, totalHeight: number): number {
+  const max = Math.max(0, totalHeight - viewportHeight);
+  return Math.max(0, Math.min(nowTop - viewportHeight / 2, max));
 }
 
 /**

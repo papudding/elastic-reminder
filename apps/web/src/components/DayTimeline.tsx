@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { BusyBlock } from '@elastic-reminder/domain';
-import { buildTimeline, type TimelineEntry } from '../app/timeline';
+import { buildTimeline, focusScrollTop, type TimelineEntry } from '../app/timeline';
 
 interface DayTimelineProps {
   entries: TimelineEntry[];
@@ -14,6 +14,8 @@ interface DayTimelineProps {
 
 const SNAP_MINUTES = 15;
 const DRAG_THRESHOLD = 8;
+/** 今日时间线默认展示当前时刻前后各 3 小时。 */
+const FOCUS_HOURS = 3;
 
 function toMinutes(hhmm: string): number {
   const [hour, minute] = hhmm.split(':').map(Number);
@@ -26,7 +28,13 @@ function toHhmm(minutes: number): string {
 }
 
 export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTimelineProps) {
-  const layout = buildTimeline(entries, busy, { now });
+  const layout = buildTimeline(entries, busy, {
+    now,
+    focusHours: now === undefined ? undefined : FOCUS_HOURS,
+  });
+  const wrapRef = useRef<HTMLDivElement>(null);
+  /** 只在进入时间线时聚焦一次，之后不跟用户抢滚动条。 */
+  const focusedRef = useRef(false);
   const draggedRef = useRef(false);
   const [drag, setDrag] = useState<{
     id: string;
@@ -37,6 +45,23 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
     start: number;
     conflict: boolean;
   } | null>(null);
+
+  useLayoutEffect(() => {
+    if (now === undefined) {
+      focusedRef.current = false;
+      return;
+    }
+    if (focusedRef.current) {
+      return;
+    }
+    const node = wrapRef.current;
+    if (node === null || layout.nowTop === null) {
+      return;
+    }
+    // 时间线上边有 8px 间距，滚动位置一起算进去，时刻线才真正居中。
+    node.scrollTop = focusScrollTop(layout.nowTop + 8, node.clientHeight, layout.totalHeight + 8);
+    focusedRef.current = true;
+  }, [layout.nowTop, layout.totalHeight, now]);
 
   function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>, block: { id: string; start: string; end: string }): void {
     if (onMoveEntry === undefined) {
@@ -89,7 +114,11 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
 
 
   return (
-    <div className="timeline-wrap">
+    <div
+      ref={wrapRef}
+      className={now === undefined ? 'timeline-wrap' : 'timeline-wrap timeline-focus'}
+      style={now === undefined ? undefined : { maxHeight: layout.hourHeight * FOCUS_HOURS * 2 }}
+    >
       <div className="timeline" style={{ height: layout.totalHeight }}>
         {layout.hours.map((hour) => (
           <div key={hour.minute} className="timeline-hour" style={{ top: hour.top }}>

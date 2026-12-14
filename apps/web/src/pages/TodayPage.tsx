@@ -351,6 +351,12 @@ export function TodayPage() {
     items.map((item) => ({ id: item.entry.id, slot: item.entry.recommendedSlot })),
     busyBlocks,
   );
+  // 已结束的忙碌时段只从列表里收起来；冲突判断和时间线仍用完整的 busyBlocks。
+  const visibleBusyBlocks =
+    date === localDate()
+      ? busyBlocks.filter((block) => minutesOf(block.end) > nowMinute)
+      : busyBlocks;
+  const hiddenBusyCount = busyBlocks.length - visibleBusyBlocks.length;
 
   async function moveToFree(item: TodayItem): Promise<void> {
     const duration = item.task.estimatedMinutes ?? 30;
@@ -735,10 +741,12 @@ export function TodayPage() {
       />
 
       <h3 className="section-title">忙碌时段</h3>
-      {context !== null && context.busyBlocks.length === 0 && (
-        <p className="muted">今天没有忙碌时段，抽取不受限</p>
+      {context !== null && visibleBusyBlocks.length === 0 && (
+        <p className="muted">
+          {hiddenBusyCount > 0 ? '今天剩下的时间没有忙碌时段，抽取不受限' : '今天没有忙碌时段，抽取不受限'}
+        </p>
       )}
-      {context?.busyBlocks.map((block) => (
+      {visibleBusyBlocks.map((block) => (
         <div key={block.id} className="row">
           <span>
             {block.start}–{block.end} {block.label}
