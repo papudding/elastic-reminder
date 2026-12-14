@@ -211,6 +211,10 @@ describe('聊天动作覆盖度', () => {
     expect(await container.services.today.completedRoutines(new Date().toLocaleDateString('en-CA'))).toHaveLength(0);
   });
 
+  it('logs_view 在没有 docker socket 时给出明确报错', async () => {
+    await expect(actions.logs_view.execute({ lines: 20 })).rejects.toThrow('docker socket');
+  });
+
   it('stats_week 能读', async () => {
     expect((await actions.stats_week.execute({ weeks: 1 })).summary).toContain('周');
   });

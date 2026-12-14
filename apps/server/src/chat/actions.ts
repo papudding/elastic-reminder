@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createBarkSender } from '../reminders/bark.js';
 import type { ServerContainer } from '../container.js';
 
 /**
@@ -600,6 +601,75 @@ export function createChatActions(container: ServerContainer): ChatActions {
       },
     },
 
+    data_export: {
+      name: 'data_export',
+      description: '导出全部数据（任务、计划、设置）的 JSON；返回下载地址和条数。',
+      inputSchema: z.object({}),
+      execute: async () => {
+        const payload = await services.exportService.exportAll();
+        return {
+          summary: `导出好了：${payload.tasks.length} 条任务、${payload.dayPlans.length} 天计划，打开 /api/export 就能下载 JSON`,
+          data: { downloadUrl: '/api/export', tasks: payload.tasks.length, dayPlans: payload.dayPlans.length },
+        };
+      },
+    },
+
+    ops_status: {
+      name: 'ops_status',
+      description: '看一眼服务状态：运行多久、今天几条、库里几条、过期未做几条、Bark/DeepSeek 有没有配。',
+      inputSchema: z.object({}),
+      execute: async () => {
+        const date = today();
+        const [todayItems, pool, taskCount] = await Promise.all([
+          services.today.getToday(date),
+          services.taskPool.listPool(),
+          services.taskPool.listPool({ status: ['archived'] }),
+        ]);
+        const overdue = pool.filter((task) => (task.dueDate ?? null) !== null && (task.dueDate ?? '') < date).length;
+        const bark = Boolean((process.env.BARK_KEY ?? '').trim());
+        const deepseek = Boolean((process.env.DEEPSEEK_API_KEY ?? '').trim());
+        return {
+          summary: `服务跑了 ${Math.floor(process.uptime() / 60)} 分钟；今天 ${todayItems.length} 条、库里 ${pool.length} 条、归档 ${taskCount.length} 条、过期未做 ${overdue} 条；Bark ${bark ? '已配' : '未配'}、DeepSeek ${deepseek ? '已配' : '未配'}。`,
+        };
+      },
+    },
+
+    notify_test: {
+      name: 'notify_test',
+      description: '发一条 Bark 测试推送，确认手机上能收到。',
+      inputSchema: z.object({}),
+      execute: async () => {
+        const sender = createBarkSender({
+          server: process.env.BARK_SERVER ?? 'https://api.day.app',
+          key: (process.env.BARK_KEY ?? '').trim() || null,
+        });
+        if (!sender.configured) {
+          throw new Error('服务端没配 BARK_KEY，发不了测试推送');
+        }
+        const ok = await sender.send({ title: '弹性任务清单', body: 'AI 发的测试通知', node: null });
+        return { summary: ok ? '发出去了，手机上应该收到了' : `没发出去：${sender.lastError ?? '未知原因'}` };
+      },
+    },
+
+    logs_view: {
+      name: 'logs_view',
+      description: '看服务最近日志（默认 100 行，最多 300），排查推送没到、接口报错这类问题。',
+      inputSchema: z.object({ lines: z.number().int().min(10).max(300).default(100) }),
+      execute: async (raw) => {
+        const input = raw as { lines: number };
+        const result = await container.admin.logs(input.lines);
+        if (!result.available) {
+          throw new Error('容器里没挂 docker socket，读不到容器日志');
+        }
+        const tail = result.lines.slice(-input.lines);
+        const last = tail[tail.length - 1] ?? '（空）';
+        return {
+          summary: `最近 ${tail.length} 行日志，最后一行：${last}`,
+          data: tail,
+        };
+      },
+    },
+
     settings_get: {
       name: 'settings_get',
       description: '看当前设置：每天抽几条、标签比例、排布窗口、午休、提醒节点。',
@@ -824,6 +894,10 @@ export type ChatActionName =
   | 'task_split'
   | 'day_close'
   | 'checkin_undo'
+  | 'data_export'
+  | 'ops_status'
+  | 'notify_test'
+  | 'logs_view'
   | 'day_draw'
   | 'day_context_set'
   | 'pool_archive'
