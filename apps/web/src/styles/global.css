@@ -1723,8 +1723,14 @@ select.input {
   }
 
   .routine-actions .btn {
-    padding: 6px 10px;
+    padding: 5px 10px;
   }
+}
+
+.routine-actions .btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 13px;
 }
 
 .routine-hit {
