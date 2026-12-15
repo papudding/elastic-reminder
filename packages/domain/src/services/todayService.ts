@@ -214,9 +214,18 @@ export class TodayService {
         continue;
       }
       if (entry.source === 'routine') {
-        // 日间回顾不碰固定项：没打卡的留在今日，收官与「今日完成」才清出。
+        // 日间回顾不碰固定项；收官与「今日完成」把未打卡的固定项收起来。
+        // 条目保留在计划里，旧页面迟到的打卡仍能命中，素材化时也不会重新投放。
         if (options.keepRoutineEntries === true) {
           remaining.push(entry);
+        } else {
+          remaining.push(
+            todayEntrySchema.parse({
+              ...entry,
+              skippedAt: now,
+              closedAt: now,
+            }),
+          );
         }
         continue;
       }

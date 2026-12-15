@@ -181,6 +181,9 @@ export function openDatabase(dbPath: string): DatabaseSync {
   if (!columns.some((column) => column.name === 'skipped_at')) {
     db.exec('ALTER TABLE today_entries ADD COLUMN skipped_at TEXT');
   }
+  if (!columns.some((column) => column.name === 'closed_at')) {
+    db.exec('ALTER TABLE today_entries ADD COLUMN closed_at TEXT');
+  }
   if (!columns.some((column) => column.name === 'slot_ignored')) {
     db.exec('ALTER TABLE today_entries ADD COLUMN slot_ignored INTEGER NOT NULL DEFAULT 0');
   }

@@ -16,6 +16,7 @@ function entry(overrides: Partial<TodayEntry> = {}): TodayEntry {
     aiReason: '',
     completedAt: null,
     skippedAt: null,
+    closedAt: null,
     createdAt: '2026-12-09T09:00:00.000Z',
     ...overrides,
   };

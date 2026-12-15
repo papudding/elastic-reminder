@@ -285,3 +285,33 @@ describe('固定项跳过次数（FR-34）', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('收官后的固定项条目（旧页面打卡）', () => {
+  it('收官后旧条目 id 仍可打卡，刷新不会重投', async () => {
+    const date = '2026-12-20';
+    const created = await post('/api/routines', {
+      title: '收官固定项',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    const routine = (await created.json()) as { id: string };
+    const opened = await fetch(`${baseUrl}/api/page/today?date=${date}`);
+    expect(opened.status).toBe(200);
+    const page = (await opened.json()) as {
+      items: { task: { id: string }; entry: { id: string } }[];
+    };
+    const oldEntry = page.items.find((item) => item.task.id === routine.id)?.entry;
+    expect(oldEntry).toBeDefined();
+
+    const closed = await post('/api/review/run', { node: '22:00', date });
+    expect(closed.status).toBe(200);
+    const completed = await post(`/api/today/entries/${oldEntry?.id ?? ''}/complete`, { date });
+    expect(completed.status).toBe(204);
+
+    const reloaded = await fetch(`${baseUrl}/api/page/today?date=${date}`);
+    const after = (await reloaded.json()) as {
+      items: { task: { id: string } }[];
+    };
+    expect(after.items.some((item) => item.task.id === routine.id)).toBe(false);
+  });
+});

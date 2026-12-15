@@ -209,6 +209,7 @@ describe('ai_reason 落库', () => {
           aiReason: '上午精力最好',
           completedAt: null,
           skippedAt: null,
+          closedAt: null,
           createdAt: '2026-12-11T00:00:00.000Z',
         },
       ],

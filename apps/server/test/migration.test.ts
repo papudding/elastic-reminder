@@ -83,6 +83,44 @@ CREATE TABLE today_entries (
     db.close();
   });
 
+  it('老库的 today_entries 补上 closed_at 列，老条目留空', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'elastic-migrate-'));
+    const path = join(dir, 'db.sqlite');
+    const old = new DatabaseSync(path);
+    old.exec(`
+CREATE TABLE today_entries (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('routine', 'draw', 'manual')),
+  "order" INTEGER NOT NULL DEFAULT 0,
+  slot_start TEXT,
+  slot_end TEXT,
+  suggested_start TEXT,
+  suggested_end TEXT,
+  completed_at TEXT,
+  skipped_at TEXT,
+  slot_ignored INTEGER NOT NULL DEFAULT 0,
+  ai_reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);`);
+    old.exec(
+      `INSERT INTO today_entries (id, date, task_id, source, "order", created_at)
+       VALUES ('e2', '2026-01-01', 'gone', 'routine', 0, '2026-01-01T00:00:00.000Z')`,
+    );
+    old.close();
+
+    const db = openDatabase(path);
+    const columns = (db.prepare('PRAGMA table_info(today_entries)').all() as { name: string }[]).map(
+      (column) => column.name,
+    );
+    expect(columns).toContain('closed_at');
+    expect(db.prepare('SELECT closed_at FROM today_entries WHERE id = ?').get('e2')).toEqual({
+      closed_at: null,
+    });
+    db.close();
+  });
+
   it('固定时间：v6 老库补 fixed_time 列，老数据留空', () => {
     const dir = mkdtempSync(join(tmpdir(), 'elastic-migrate-'));
     const path = join(dir, 'db.sqlite');

@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS today_entries (
   suggested_end TEXT,
   completed_at TEXT,
   skipped_at TEXT,
+  closed_at TEXT,
   slot_ignored INTEGER NOT NULL DEFAULT 0,
   ai_reason TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL

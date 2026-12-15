@@ -128,14 +128,18 @@ describe('recycleUnfinished', () => {
     expect(plan.entries[0]?.completedAt).not.toBeNull();
   });
 
-  it('固定项条目在今日结束时移除', async () => {
+  it('固定项条目在今日结束时保留但不再可见', async () => {
     const harness = createHarness();
     await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
     await harness.routines.materializeForDate(DATE);
 
     await harness.today.recycleUnfinished(DATE);
 
-    expect((await harness.dayPlans.get(DATE)).entries).toHaveLength(0);
+    const plan = await harness.dayPlans.get(DATE);
+    expect(plan.entries).toHaveLength(1);
+    expect(plan.entries[0]?.skippedAt).not.toBeNull();
+    expect(plan.entries[0]?.closedAt).not.toBeNull();
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
   });
 });
 

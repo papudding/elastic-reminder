@@ -119,6 +119,35 @@ describe('runNode 22:00（FR-53）', () => {
 
     expect(await harness.today.getToday(DATE)).toHaveLength(0);
   });
+
+  it('收官后旧条目的打卡仍然有效，重新打开也不会重投', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({
+      title: '背单词',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    await harness.reviewNode.runNode('09:00', DATE);
+    const entry = (await harness.today.getToday(DATE)).find((item) => item.task.id === routine.id)?.entry;
+    expect(entry).toBeDefined();
+
+    await harness.reviewNode.runNode('22:00', DATE);
+
+    await expect(harness.today.completeEntry(DATE, entry?.id ?? '')).resolves.toBeUndefined();
+    await harness.dailyFlow.openDay(DATE);
+    expect((await harness.today.getToday(DATE)).some((item) => item.task.id === routine.id)).toBe(false);
+  });
+
+  it('收官后重新打开当天不会重新投放固定项', async () => {
+    const harness = createHarness();
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.reviewNode.runNode('09:00', DATE);
+
+    await harness.reviewNode.runNode('22:00', DATE);
+    await harness.dailyFlow.openDay(DATE);
+
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+  });
 });
 
 describe('今日完成（closeDay）', () => {
@@ -130,6 +159,24 @@ describe('今日完成（closeDay）', () => {
     await harness.dailyFlow.closeDay(DATE);
 
     expect(await harness.today.getToday(DATE)).toHaveLength(0);
+  });
+
+  it('今日完成后旧条目的打卡仍然有效，重新打开也不会重投', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({
+      title: '背单词',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    await harness.dailyFlow.openDay(DATE);
+    const entry = (await harness.today.getToday(DATE)).find((item) => item.task.id === routine.id)?.entry;
+    expect(entry).toBeDefined();
+
+    await harness.dailyFlow.closeDay(DATE);
+
+    await expect(harness.today.completeEntry(DATE, entry?.id ?? '')).resolves.toBeUndefined();
+    await harness.dailyFlow.openDay(DATE);
+    expect((await harness.today.getToday(DATE)).some((item) => item.task.id === routine.id)).toBe(false);
   });
 });
 

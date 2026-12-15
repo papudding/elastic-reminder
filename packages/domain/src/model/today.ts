@@ -26,6 +26,8 @@ export const todayEntrySchema = z.object({
   completedAt: isoTimestampSchema.nullable().default(null),
   /** FR-34：当天被手动隐藏的固定项；条目留在计划里，避免重新投放时复活。 */
   skippedAt: isoTimestampSchema.nullable().default(null),
+  /** 收官或「今日完成」收起的固定项；保留条目让旧页面仍能打卡，且不会重新投放。 */
+  closedAt: isoTimestampSchema.nullable().default(null),
   createdAt: isoTimestampSchema,
 });
 export type TodayEntry = z.infer<typeof todayEntrySchema>;

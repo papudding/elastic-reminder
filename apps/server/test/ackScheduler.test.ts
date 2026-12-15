@@ -90,6 +90,7 @@ function planFor(entryId: string, overrides: Partial<DayPlan['entries'][number]>
         aiReason: '',
         completedAt: null,
         skippedAt: null,
+        closedAt: null,
         createdAt: '2026-12-12T00:00:00.000Z',
         ...overrides,
       },

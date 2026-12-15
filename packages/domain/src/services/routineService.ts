@@ -175,7 +175,7 @@ export class RoutineService {
     const counts = new Map<string, number>();
     for (const plan of plans) {
       for (const entry of plan.entries) {
-        if (entry.source !== 'routine' || entry.skippedAt === null) {
+        if (entry.source !== 'routine' || entry.skippedAt === null || entry.closedAt !== null) {
           continue;
         }
         counts.set(entry.taskId, (counts.get(entry.taskId) ?? 0) + 1);

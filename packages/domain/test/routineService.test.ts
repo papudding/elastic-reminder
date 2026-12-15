@@ -225,6 +225,23 @@ describe('skipCounts（FR-34 跳过次数）', () => {
     expect(after.entries.some((item) => item.skippedAt !== null)).toBe(true);
     expect(await harness.today.getToday('2026-12-05')).toHaveLength(0);
   });
+
+  it('收官隐藏固定项不计入手动跳过次数', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({
+      title: '背单词',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    await harness.reviewNode.runNode('09:00', '2026-12-05');
+    await harness.reviewNode.runNode('22:00', '2026-12-05');
+
+    const plan = await harness.dayPlans.get('2026-12-05');
+    const closed = plan.entries.find((item) => item.taskId === routine.id);
+    expect(closed?.closedAt).not.toBeNull();
+    expect(closed?.skippedAt).not.toBeNull();
+    expect(await harness.routines.skipCounts('2026-12-05', '2026-12-05')).toEqual([]);
+  });
 });
 
 describe('固定时间', () => {
