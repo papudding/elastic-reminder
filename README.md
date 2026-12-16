@@ -49,6 +49,8 @@ npm run build
 
 镜像里服务端同时托管前端构建产物，一个容器就是完整应用：`GET /` 给 `apps/web/dist`，`/api/*` 走接口，前端路由回 `index.html`。
 
+镜像底座是 `node:22-alpine`，运行时只装服务端依赖、不带 npm。实测占盘 173 MB，`docker save` 后 171 MB，尺寸取舍见 [docs/image-slimming.md](docs/image-slimming.md)。
+
 ```bash
 docker compose build          # 国内环境先在 .env 里设 NODE_IMAGE=（见下）
 docker compose up -d
@@ -66,14 +68,14 @@ curl http://127.0.0.1:8790/api/health
   ```
 
   之后从任意 tailnet 设备访问 `http://<主机 tailnet IP>:8790`。没有 Tailscale 时把 `ELASTIC_REMINDER_ALLOW_PUBLIC=1` 保留、前面挂一层带鉴权的反向代理。
-- 国内网络：Docker Hub 拉不动时把 `NODE_IMAGE` 指到镜像站（已在远程机器验证）：
+- 国内网络：Docker Hub 拉不动时把 `NODE_IMAGE` 指到镜像站的同名 tag：
 
   ```bash
   # .env
-  NODE_IMAGE=docker.1panel.live/library/node:22-bookworm-slim
+  NODE_IMAGE=docker.1panel.live/library/node:22-alpine
   ```
 
-  构建阶段固定用 `registry.npmmirror.com` 装依赖，不依赖 `registry.npmjs.org`。
+  镜像站没有 alpine tag 时退回 `library/node:22-bookworm-slim`，功能一样，只是镜像会大 86 MB。构建阶段固定用 `registry.npmmirror.com` 装依赖，不依赖 `registry.npmjs.org`。
 - 备份：`docker run --rm -v elastic-reminder_elastic-reminder-data:/data -v $PWD:/out alpine tar czf /out/backup.tgz -C /data .`；恢复用 `POST /api/import` 导 JSON 更省事。
 
 ## 运维面板（`/api/admin` + 「运维」页签）

@@ -20,7 +20,19 @@ echo "== 在 ${BUILD_HOST} 构建镜像（多阶段，前端也会重新编译�
 ssh "$BUILD_HOST" "export PATH=/opt/homebrew/bin:\$PATH; cd ${BUILD_DIR} && docker build -f Dockerfile -t ${IMAGE} ."
 
 echo "== 镜像从 ${BUILD_HOST} 传到 ${RUN_HOST}"
-ssh "$BUILD_HOST" "export PATH=/opt/homebrew/bin:\$PATH; docker save ${IMAGE} | gzip -1" | ssh "$RUN_HOST" 'export PATH=/opt/homebrew/bin:$PATH; gunzip | docker load'
+# 两端都有 zstd 就用它：同一镜像比 gzip -1 少传约 30%。
+if ssh "$BUILD_HOST" 'command -v zstd >/dev/null' && ssh "$RUN_HOST" 'command -v zstd >/dev/null'; then
+  echo "   压缩：zstd -19"
+  ssh "$BUILD_HOST" "export PATH=/opt/homebrew/bin:\$PATH; docker save ${IMAGE} | zstd -19 -T0 -q -c" \
+    | ssh "$RUN_HOST" 'export PATH=/opt/homebrew/bin:$PATH; zstd -d -q -c | docker load'
+else
+  echo "   压缩：gzip -9（没装 zstd）"
+  ssh "$BUILD_HOST" "export PATH=/opt/homebrew/bin:\$PATH; docker save ${IMAGE} | gzip -9" \
+    | ssh "$RUN_HOST" 'export PATH=/opt/homebrew/bin:$PATH; gunzip | docker load'
+fi
+
+echo "== 清掉上一次构建留下的悬空镜像"
+ssh "$RUN_HOST" 'export PATH=/opt/homebrew/bin:$PATH; docker image prune -f | tail -1'
 
 echo "== 重启容器"
 ssh "$RUN_HOST" "cd ${RUN_DIR} && export PATH=/opt/homebrew/bin:\$PATH && docker-compose up -d --force-recreate" 2>&1 | tail -1

@@ -1,8 +1,23 @@
 node_modules
 **/node_modules
 **/dist
+
+# 构建用不到，进 context 只会拖慢上传/建缓存
 .git
+.github
 .gitignore
+docs
+scripts
+*.md
+
+# 密钥和本地数据不能进构建上下文
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+
 *.log
 .DS_Store
 .tmp

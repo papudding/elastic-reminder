@@ -1,5 +1,6 @@
-# 基础镜像默认走 Docker Hub；国内环境用 build arg 换成镜像站。
-ARG NODE_IMAGE=node:22-bookworm-slim
+# 基础镜像默认 alpine：比 bookworm-slim 小 86MB，node:sqlite 和 TZ 都能用。
+# 国内环境拉不动 Docker Hub 时，用 build arg 换成镜像站的同名 tag。
+ARG NODE_IMAGE=node:22-alpine
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -15,6 +16,18 @@ RUN npm run build -w @elastic-reminder/domain \
  && npm run build -w @elastic-reminder/server \
  && npm run build -w @elastic-reminder/web
 
+# 生产依赖只装服务端和领域包：前端 workspace 的 react / react-dom 运行时用不到，
+# 全量 npm ci --omit=dev 会多带约 8MB。
+FROM ${NODE_IMAGE} AS prod-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/domain/package.json packages/domain/
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+RUN npm config set registry https://registry.npmmirror.com \
+ && npm ci --omit=dev --workspace @elastic-reminder/server --workspace @elastic-reminder/domain \
+ && npm cache clean --force
+
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -22,17 +35,18 @@ ENV NODE_ENV=production \
     ELASTIC_REMINDER_ALLOW_PUBLIC=1 \
     ELASTIC_REMINDER_DATA_DIR=/data
 WORKDIR /app
-# 节点按本地时间触发，镜像里要有 tzdata，配合 TZ 环境变量生效。
-RUN apt-get update \
- && apt-get install -y --no-install-recommends tzdata \
- && rm -rf /var/lib/apt/lists/*
-COPY package.json package-lock.json ./
+# 运行时用不到 npm / npx / yarn / corepack，删掉省约 23MB；启动入口不依赖它们。
+# 时区不用装 tzdata：Node 自带 ICU，容器里 TZ=Asia/Shanghai 直接生效。
+RUN rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/lib/node_modules/corepack \
+           /opt/yarn-v1.22.22 \
+           /usr/local/bin/npm /usr/local/bin/npx \
+           /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/corepack
+COPY package.json ./
 COPY packages/domain/package.json packages/domain/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
-RUN npm config set registry https://registry.npmmirror.com \
- && npm ci --omit=dev \
- && npm cache clean --force
+COPY --from=prod-deps /app/node_modules node_modules
 COPY --from=build /app/packages/domain/dist packages/domain/dist
 COPY --from=build /app/apps/server/dist apps/server/dist
 COPY --from=build /app/apps/web/dist apps/web/dist

@@ -3,8 +3,8 @@ services:
     build:
       context: .
       args:
-        # 国内机器用镜像站；国外/CI 可覆盖成 node:22-bookworm-slim。
-        NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
+        # alpine 底座比 bookworm-slim 小 86MB；国内机器换成镜像站的同名 tag。
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
     image: elastic-reminder:latest
     container_name: elastic-reminder
     restart: unless-stopped

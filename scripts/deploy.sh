@@ -22,6 +22,7 @@ ssh "$HOST" "cd $REMOTE && rm -rf prebuilt && mkdir -p prebuilt \
   && cp -R packages/domain/dist prebuilt/domain \
   && export PATH=/opt/homebrew/bin:\$PATH \
   && docker build -q -f Dockerfile.fast -t elastic-reminder:latest . \
+  && docker image prune -f >/dev/null \
   && docker-compose up -d --force-recreate"
 
 echo "== 等健康检查"
