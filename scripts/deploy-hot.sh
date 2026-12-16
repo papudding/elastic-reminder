@@ -4,6 +4,7 @@
 set -euo pipefail
 HOST="${1:-m2-via-tailscale}"
 REMOTE="~/apps/elastic-reminder"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8790/api/health}"
 npm run build
 rsync -azc --delete --exclude node_modules --exclude .git --exclude '*.db' --exclude '.env' --exclude prebuilt -e ssh . "$HOST:$REMOTE/"
 ssh "$HOST" "export PATH=/opt/homebrew/bin:\$PATH; cd $REMOTE \
@@ -12,7 +13,7 @@ ssh "$HOST" "export PATH=/opt/homebrew/bin:\$PATH; cd $REMOTE \
   && docker cp packages/domain/dist/. elastic-reminder:/app/packages/domain/dist/ \
   && docker restart elastic-reminder >/dev/null"
 for i in $(seq 1 20); do
-  if curl -sf -m 3 "http://127.0.0.1:8790/api/health" >/dev/null; then echo "ok：容器已恢复（热更新）"; exit 0; fi
+  if ssh "$HOST" "curl -fsS -m 3 ${HEALTH_URL}" >/dev/null 2>&1; then echo "ok：容器已恢复（热更新）"; exit 0; fi
   sleep 1
 done
 echo "健康检查失败"; exit 1

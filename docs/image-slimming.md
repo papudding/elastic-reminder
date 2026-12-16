@@ -58,7 +58,7 @@
 2026-12-16 用 `scripts/deploy-image.sh` 部署到 m2，旧镜像留了回滚点：
 
 - `docker images`：280 MB → 187 MB（同一口径，−33%）。
-- 数据无变化：tasks 53 / entries 105 / done 62，`dbBytes` 151552，与部署前一致。
+- 数据无变化：任务、今日项、已完成条数与库文件大小逐项对比过，和部署前一致。
 - 健康检查通过，首页与 `/sw.js` 200，运维面板能读到容器状态（docker socket 正常）。
 - 部署后 `docker image prune -f` 回收 1.5 GB 悬空镜像。
 

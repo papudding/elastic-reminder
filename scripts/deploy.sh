@@ -5,6 +5,8 @@ set -euo pipefail
 
 HOST="${1:-m2-via-tailscale}"
 REMOTE="~/apps/elastic-reminder"
+# 容器端口映射在宿主机回环上，从远端本机查即可；不写死任何内网地址。
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8790/api/health}"
 
 echo "== 构建"
 npm run build
@@ -27,7 +29,7 @@ ssh "$HOST" "cd $REMOTE && rm -rf prebuilt && mkdir -p prebuilt \
 
 echo "== 等健康检查"
 for i in $(seq 1 20); do
-  if curl -sf -m 3 "http://127.0.0.1:8790/api/health" >/dev/null; then
+  if ssh "$HOST" "curl -fsS -m 3 ${HEALTH_URL}" >/dev/null 2>&1; then
     echo "ok：容器已恢复"
     exit 0
   fi

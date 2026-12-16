@@ -4,7 +4,8 @@
  * 只增不删：同一天里标题和时间都一样的不重复写。
  *
  * 用法：
- *   node scripts/sync-calendar.mjs --days 14 --base http://127.0.0.1:8790 [--dry-run]
+ *   node scripts/sync-calendar.mjs --days 14 [--base http://127.0.0.1:8790] [--dry-run]
+ * 默认连本机 8790；应用跑在别的机器上时用 --base 指过去。
  */
 import { execFileSync } from 'node:child_process';
 
