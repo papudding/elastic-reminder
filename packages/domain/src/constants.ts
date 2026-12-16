@@ -3,9 +3,9 @@ export const DEFAULT_TAGS = ['work', 'personal'] as const;
 export const DRAW_COUNT_MIN = 2;
 export const DRAW_COUNT_MAX = 3;
 
-export const REVIEW_NODES = ['09:00', '14:00', '17:00', '22:00'] as const;
+export const REVIEW_NODES = ['09:00', '14:00', '17:00'] as const;
 
-/** 收官节点：把未完成的全部留库，不补抽。 */
+/** 默认收官时间：把未完成的全部留库，不补抽；设置里可改。 */
 export const CLOSING_NODE = '22:00';
 
 /** 可安排任务的一天窗口，与首尾回顾节点对齐。 */

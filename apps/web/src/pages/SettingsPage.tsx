@@ -18,7 +18,6 @@ const REVIEW_NODE_OPTIONS = [
   { value: '09:00', label: '09:00 早间抽取' },
   { value: '14:00', label: '14:00 午间回顾' },
   { value: '17:00', label: '17:00 下午回顾' },
-  { value: '22:00', label: '22:00 收官' },
 ];
 
 /** 同步时间是 UTC 字符串，界面上按本机时区显示。 */
@@ -298,8 +297,8 @@ export function SettingsPage() {
       <>
 <h3 className="section-title">回顾节点</h3>
       <p className="muted">
-        到点自动执行：早间抽取，午间 / 下午回收未完成并补抽，收官全部留库。
-        页面开着时由页面自己执行；页面关着时服务端只负责发一条 Bark 提醒，数据操作留到你下次打开。
+        到点自动执行：09:00 开清单并抽取，14:00 / 17:00 回收未完成并补抽；收官时间到点后全部留库、
+        没打卡的固定项收起。服务端每 30 秒检查一次，页面关着也照常跑。
       </p>
 
       <label className="row">
@@ -330,9 +329,22 @@ export function SettingsPage() {
         ))}
       </div>
 
+      <label className="field">
+        <span>收官时间</span>
+        <input
+          className="input input-slot-time"
+          type="time"
+          value={settings.closingTime}
+          onChange={(event) => void save({ closingTime: event.target.value })}
+        />
+      </label>
+      <p className="muted">
+        要晚于最后一个回顾节点。默认 22:00；想留到更晚就改成 23:59，到点才收起没打卡的固定项。
+      </p>
+
       <p className="muted">
         {reminder === null
-          ? '连不上服务端：节点只在页面里执行，提醒发不出去。'
+          ? '连不上服务端：提醒状态读不到。'
           : reminder.configured
             ? reminder.syncedAt === null
               ? 'Bark 已配置，等待同步节点时间（改一次设置或重开应用即可）。'

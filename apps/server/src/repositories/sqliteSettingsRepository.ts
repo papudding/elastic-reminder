@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { settingsSchema, type Settings, type SettingsRepository } from '@elastic-reminder/domain';
+import { migrateSettings, type Settings, type SettingsRepository } from '@elastic-reminder/domain';
 
 export class SqliteSettingsRepository implements SettingsRepository {
   private readonly db: DatabaseSync;
@@ -12,7 +12,13 @@ export class SqliteSettingsRepository implements SettingsRepository {
     const row = this.db.prepare('SELECT payload FROM settings WHERE id = 1').get() as unknown as
       | { payload: string }
       | undefined;
-    return settingsSchema.parse(row === undefined ? {} : (JSON.parse(row.payload) as unknown));
+    const { settings, migrated } = migrateSettings(
+      row === undefined ? {} : (JSON.parse(row.payload) as unknown),
+    );
+    if (migrated) {
+      await this.save(settings);
+    }
+    return settings;
   }
 
   async save(settings: Settings): Promise<void> {

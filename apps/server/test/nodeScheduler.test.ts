@@ -24,12 +24,13 @@ afterEach(async () => {
   await Promise.all(temps.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-async function setup(reviewNodes: string[] = ALL_NODES) {
+async function setup(reviewNodes: string[] = ALL_NODES, closingTime = '22:00') {
   const container = createContainer(':memory:');
   const current = await container.repositories.settings.get();
   await container.repositories.settings.save({
     ...current,
     reviewNodes,
+    closingTime,
     notificationsEnabled: false,
   } satisfies Settings);
   return container;
@@ -68,6 +69,38 @@ describe('服务端回顾节点调度', () => {
     const result = await scheduler.tick();
     expect(result?.ran).toBe(true);
     expect(await store.read(DATE)).toEqual(ALL_NODES);
+  });
+
+  it('收官时间不在回顾节点里，也会在 23:59 单独触发收官', async () => {
+    const container = await setup(['09:00', '14:00', '17:00'], '23:59');
+    const routine = await container.services.routines.createRoutine({
+      title: '背单词',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    await container.services.dailyFlow.openDay(DATE);
+    const store = createMemoryReviewRunStore();
+    await store.mark(DATE, ['09:00', '14:00', '17:00']);
+
+    const early = createNodeScheduler({
+      container,
+      store,
+      clock: { now: () => new Date(`${DATE}T22:00:00`) },
+      logger: () => undefined,
+    });
+    expect(await early.tick()).toBeNull();
+
+    const late = createNodeScheduler({
+      container,
+      store,
+      clock: { now: () => new Date(`${DATE}T23:59:00`) },
+      logger: () => undefined,
+    });
+    const result = await late.tick();
+
+    expect(result?.ran).toBe(true);
+    expect(await store.read(DATE)).toContain('23:59');
+    expect((await container.services.today.getToday(DATE)).some((item) => item.task.id === routine.id)).toBe(false);
   });
 
   it('跑过的记录写进文件，换一个调度器也不重跑', async () => {

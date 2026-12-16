@@ -182,6 +182,22 @@ describe('导入设置与日上下文', () => {
     expect((await harness.settings.get()).drawCountMin).toBe(3);
   });
 
+  it('旧设置的 23:59 节点导入后变成收官时间', async () => {
+    const harness = createHarness();
+
+    await harness.importService.importBundle({
+      version: 1,
+      exportedAt: '2026-12-01T00:00:00.000Z',
+      tasks: [],
+      dayPlans: [],
+      settings: { reviewNodes: ['09:00', '14:00', '17:00', '23:59'] },
+    });
+
+    const settings = await harness.settings.get();
+    expect(settings.closingTime).toBe('23:59');
+    expect(settings.reviewNodes).toEqual(['09:00', '14:00', '17:00']);
+  });
+
   it('日上下文结构不合法时拒绝且不写入', async () => {
     const harness = createHarness();
 

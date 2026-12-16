@@ -108,7 +108,7 @@ describe('回顾节点', () => {
   });
 
   it('非法节点返回 400', async () => {
-    const response = await post('/api/review/run', { node: '12:30', date: DATE });
+    const response = await post('/api/review/run', { node: '25:00', date: DATE });
     expect(response.status).toBe(400);
   });
 });

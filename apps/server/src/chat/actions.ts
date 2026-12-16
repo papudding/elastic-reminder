@@ -677,7 +677,7 @@ export function createChatActions(container: ServerContainer): ChatActions {
       execute: async () => {
         const settings = await services.settings.getSettings();
         return {
-          summary: `每天抽 ${settings.drawCountMin}–${settings.drawCountMax} 条；排布 ${settings.windowStartWorkday}–${settings.lunchStart}、${settings.lunchEnd} 之后；午休 ${settings.lunchStart}–${settings.lunchEnd}`,
+          summary: `每天抽 ${settings.drawCountMin}–${settings.drawCountMax} 条；排布 ${settings.windowStartWorkday}–${settings.lunchStart}、${settings.lunchEnd} 之后；午休 ${settings.lunchStart}–${settings.lunchEnd}；收官 ${settings.closingTime}`,
           data: settings,
         };
       },
@@ -686,7 +686,7 @@ export function createChatActions(container: ServerContainer): ChatActions {
     settings_update: {
       name: 'settings_update',
       description:
-        '改设置：每天抽几条（drawCountMin/Max）、排布窗口（windowStartWorkday/WindowStartWeekend）、午休起止（lunchStart/lunchEnd）、提醒节点（reviewNodes HH:MM 数组）。',
+        '改设置：每天抽几条（drawCountMin/Max）、排布窗口（windowStartWorkday/WindowStartWeekend）、午休起止（lunchStart/lunchEnd）、回顾节点（reviewNodes HH:MM 数组）、收官时间（closingTime HH:MM，要晚于所有回顾节点）。',
       inputSchema: z.object({
         drawCountMin: z.number().int().min(1).max(5).optional(),
         drawCountMax: z.number().int().min(1).max(5).optional(),
@@ -710,6 +710,10 @@ export function createChatActions(container: ServerContainer): ChatActions {
           .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/))
           .min(1)
           .optional(),
+        closingTime: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
         workdayWorkPercent: z.number().min(0).max(100).optional(),
         weekendWorkPercent: z.number().min(0).max(100).optional(),
       }),
@@ -722,6 +726,7 @@ export function createChatActions(container: ServerContainer): ChatActions {
           lunchStart?: string;
           lunchEnd?: string;
           reviewNodes?: string[];
+          closingTime?: string;
           workdayWorkPercent?: number;
           weekendWorkPercent?: number;
         };

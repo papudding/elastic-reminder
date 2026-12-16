@@ -180,10 +180,33 @@ describe('今日完成（closeDay）', () => {
   });
 });
 
+describe('自定义收官时间（FR-53）', () => {
+  it('到点收官时间才收起固定项，22:00 不再执行', async () => {
+    const harness = createHarness();
+    await harness.settingsService.updateSettings({
+      reviewNodes: ['09:00', '14:00', '17:00'],
+      closingTime: '23:59',
+    });
+    await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.reviewNode.runNode('09:00', DATE);
+    expect(await harness.today.getToday(DATE)).toHaveLength(1);
+
+    const early = await harness.reviewNode.runNode('22:00', DATE);
+
+    expect(early.ran).toBe(false);
+    expect(await harness.today.getToday(DATE)).toHaveLength(1);
+
+    const closing = await harness.reviewNode.runNode('23:59', DATE);
+
+    expect(closing.ran).toBe(true);
+    expect(await harness.today.getToday(DATE)).toHaveLength(0);
+  });
+});
+
 describe('节点开关与通知密度（NFR-05）', () => {
   it('设置里关掉的节点不执行', async () => {
     const harness = createHarness();
-    await harness.settingsService.updateSettings({ reviewNodes: ['09:00', '22:00'] });
+    await harness.settingsService.updateSettings({ reviewNodes: ['09:00', '17:00'] });
     await harness.taskPool.createTask({ title: '看书', kind: 'flexible' });
     await harness.draw.draw(DATE);
 

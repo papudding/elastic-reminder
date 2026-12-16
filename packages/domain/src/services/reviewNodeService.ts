@@ -5,7 +5,8 @@ import type { DrawService } from './drawService.js';
 import type { RoutineService } from './routineService.js';
 import type { TodayService } from './todayService.js';
 
-export type ReviewNode = '09:00' | '14:00' | '17:00' | '22:00';
+/** 节点时间，HH:mm；收官时间也走同一条触发路径。 */
+export type ReviewNode = string;
 
 export interface ReviewNodeResult {
   ran: boolean;
@@ -33,20 +34,20 @@ export class ReviewNodeService {
 
   async runNode(node: ReviewNode, date: string): Promise<ReviewNodeResult> {
     const settings = await this.deps.settings.get();
-    if (!settings.reviewNodes.includes(node)) {
+    if (!settings.reviewNodes.includes(node) && node !== settings.closingTime) {
       return { ran: false, recycled: [], drawn: [], notified: false };
     }
 
     let recycled: Task[] = [];
     let drawn: TodayEntry[] = [];
     let body: string;
-    if (node === '09:00') {
+    if (node === settings.closingTime) {
+      recycled = await this.deps.today.recycleUnfinished(date);
+      body = recycled.length === 0 ? '今日收官，没有剩余任务' : `今日收官：${recycled.length} 条已留库，明天再抽`;
+    } else if (node === '09:00') {
       const items = await this.deps.dailyFlow.openDay(date);
       const flexible = items.filter((item) => item.entry.source !== 'routine').length;
       body = `今日任务已就绪：${flexible} 条弹性任务`;
-    } else if (node === '22:00') {
-      recycled = await this.deps.today.recycleUnfinished(date);
-      body = recycled.length === 0 ? '今日收官，没有剩余任务' : `今日收官：${recycled.length} 条已留库，明天再抽`;
     } else {
       // 日间回顾自己负责投放固定项：当天没开过应用、直接跑下午节点时也不能漏。
       await this.deps.routines.materializeForDate(date);

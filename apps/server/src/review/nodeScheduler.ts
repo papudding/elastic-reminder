@@ -40,14 +40,15 @@ export function createNodeScheduler(options: NodeSchedulerOptions): NodeSchedule
       const date = localDateOf(now);
       const settings = await options.container.repositories.settings.get();
       const ran = await options.store.read(date);
-      const due = dueReviewNode(hhmmOf(now), settings.reviewNodes, ran);
+      const enabled = [...new Set([...settings.reviewNodes, settings.closingTime])].sort();
+      const due = dueReviewNode(hhmmOf(now), enabled, ran);
       if (due === null) {
         return null;
       }
       const result = await options.container.services.reviewNode.runNode(due as ReviewNode, date);
       await options.store.mark(
         date,
-        settings.reviewNodes.filter((node) => node <= due),
+        enabled.filter((node) => node <= due),
       );
       if (result.ran) {
         log(

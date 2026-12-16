@@ -1,12 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { hhmmSchema } from '@elastic-reminder/domain';
 import type { BarkSender } from '../reminders/bark.js';
 import type { ReminderStore } from '../reminders/reminderStore.js';
 
-export const REVIEW_NODE_VALUES = ['09:00', '14:00', '17:00', '22:00'] as const;
-
 const scheduleBody = z.object({
-  reviewNodes: z.array(z.enum(REVIEW_NODE_VALUES)),
+  reviewNodes: z.array(hhmmSchema),
   notificationsEnabled: z.boolean(),
 });
 

@@ -1,5 +1,5 @@
 import { ConflictError } from '../errors.js';
-import { settingsSchema, type Settings } from '../model/index.js';
+import { closingTimeIssue, settingsSchema, type Settings } from '../model/index.js';
 import type { SettingsRepository } from '../ports/index.js';
 
 export interface SettingsServiceDeps {
@@ -23,6 +23,10 @@ export class SettingsService {
     const next = settingsSchema.parse({ ...current, ...patch });
     if (next.drawCountMin > next.drawCountMax) {
       throw new ConflictError('抽取条数下限不能大于上限');
+    }
+    const closingIssue = closingTimeIssue(next);
+    if (closingIssue !== null) {
+      throw new ConflictError(closingIssue);
     }
     await this.deps.settings.save(next);
     return next;

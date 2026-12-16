@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { ConflictError } from '../errors.js';
 import {
+  closingTimeIssue,
   dayContextSchema,
   dayPlanSchema,
-  settingsSchema,
+  migrateSettings,
   taskSchema,
   type DayPlan,
   type Task,
@@ -15,8 +16,8 @@ const bundleSchema = z.object({
   exportedAt: z.string().optional(),
   tasks: z.array(taskSchema),
   dayPlans: z.array(dayPlanSchema),
-  /** 旧版导出文件没有这两项，缺省即不动本地数据。 */
-  settings: settingsSchema.optional(),
+  /** 旧版导出文件没有这两项，缺省即不动本地数据；结构由 migrateSettings 校验。 */
+  settings: z.unknown().optional(),
   dayContexts: z.array(dayContextSchema).optional(),
 });
 
@@ -84,10 +85,15 @@ export class ImportService {
     }
 
     if (parsed.settings !== undefined) {
-      if (parsed.settings.drawCountMin > parsed.settings.drawCountMax) {
+      const { settings } = migrateSettings(parsed.settings);
+      if (settings.drawCountMin > settings.drawCountMax) {
         throw new ConflictError('抽取条数下限不能大于上限');
       }
-      await this.deps.settings.save(parsed.settings);
+      const closingIssue = closingTimeIssue(settings);
+      if (closingIssue !== null) {
+        throw new ConflictError(closingIssue);
+      }
+      await this.deps.settings.save(settings);
     }
 
     return {

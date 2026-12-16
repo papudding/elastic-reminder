@@ -72,6 +72,19 @@ describe('提醒路由', () => {
     expect(response.status).toBe(400);
   });
 
+  it('23:59 也能同步，不再只认四个固定节点', async () => {
+    const response = await put('/api/reminders/schedule', {
+      reviewNodes: ['09:00', '14:00', '17:00', '23:59'],
+      notificationsEnabled: true,
+    });
+
+    expect(response.status).toBe(200);
+    const status = (await (await fetch(`${baseUrl}/api/reminders/status`)).json()) as {
+      reviewNodes: string[];
+    };
+    expect(status.reviewNodes).toContain('23:59');
+  });
+
   it('测试通知真的走 sender', async () => {
     const response = await fetch(`${baseUrl}/api/reminders/test`, { method: 'POST' });
     expect(await response.json()).toEqual({ ok: true, reason: null });
