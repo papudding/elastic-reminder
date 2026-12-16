@@ -203,6 +203,55 @@ describe('自定义收官时间（FR-53）', () => {
   });
 });
 
+describe('日间回顾保留还没到点的任务（FR-51 / FR-52）', () => {
+  it('14:00 只回收已结束的弹性任务，下午的任务留在清单里', async () => {
+    const harness = createHarness();
+    const afternoon = await harness.taskPool.createTask({
+      title: '下午任务',
+      kind: 'flexible',
+      weight: 'light',
+      estimatedMinutes: 30,
+    });
+    const morning = await harness.taskPool.createTask({
+      title: '上午任务',
+      kind: 'flexible',
+      weight: 'light',
+      estimatedMinutes: 30,
+    });
+    await harness.taskPool.createTask({ title: '备选任务', kind: 'flexible', weight: 'light' });
+    const afternoonEntry = await harness.draw.drawSpecific(DATE, afternoon.id);
+    const morningEntry = await harness.draw.drawSpecific(DATE, morning.id);
+    await harness.today.setEntrySlot(DATE, afternoonEntry.id, { start: '15:00', end: '15:30' });
+    await harness.today.setEntrySlot(DATE, morningEntry.id, { start: '10:00', end: '10:30' });
+
+    const result = await harness.reviewNode.runNode('14:00', DATE);
+    const items = await harness.today.getToday(DATE);
+
+    expect(result.recycled.map((task) => task.id)).toEqual([morning.id]);
+    expect(result.drawn).toHaveLength(1);
+    expect(items.some((item) => item.task.id === afternoon.id)).toBe(true);
+  });
+
+  it('14:00 没回收到任务就不补抽', async () => {
+    const harness = createHarness();
+    const afternoon = await harness.taskPool.createTask({
+      title: '下午任务',
+      kind: 'flexible',
+      weight: 'light',
+      estimatedMinutes: 30,
+    });
+    const entry = await harness.draw.drawSpecific(DATE, afternoon.id);
+    await harness.today.setEntrySlot(DATE, entry.id, { start: '15:00', end: '15:30' });
+    await harness.taskPool.createTask({ title: '备选任务', kind: 'flexible', weight: 'light' });
+
+    const result = await harness.reviewNode.runNode('14:00', DATE);
+
+    expect(result.recycled).toHaveLength(0);
+    expect(result.drawn).toHaveLength(0);
+    expect((await harness.today.getToday(DATE)).some((item) => item.task.id === afternoon.id)).toBe(true);
+  });
+});
+
 describe('节点开关与通知密度（NFR-05）', () => {
   it('设置里关掉的节点不执行', async () => {
     const harness = createHarness();

@@ -59,7 +59,7 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-50～FR-53 | P1 | `domain/src/services/reviewNodeService.ts`、`rules/review.ts`（`dueReviewNode`）、`settings.reviewNodes` + `settings.closingTime`、`ports/notifier.ts`、`server/src/review/nodeScheduler.ts` + `reviewRunStore.ts`（服务端调度，页面关着也跑）、`server/src/reminders/*`（Bark 发送）、`GET/PUT/POST /api/reminders/*` | 已实现（节点开清单 / 回收 / 补抽 / 收官全部在服务端执行，每 30 秒一查、启动补跑最近一个过期节点，跑过的记 `review-runs.json`；收官时间独立可配，默认 22:00；打开新的一天前会把以前几天没回收的条目放回总库；通知走 Bark，`BARK_KEY` 没配只记日志） |
+| FR-50～FR-53 | P1 | `domain/src/services/reviewNodeService.ts`、`rules/review.ts`（`dueReviewNode`）、`settings.reviewNodes` + `settings.closingTime`、`ports/notifier.ts`、`server/src/review/nodeScheduler.ts` + `reviewRunStore.ts`（服务端调度，页面关着也跑）、`server/src/reminders/*`（Bark 发送）、`GET/PUT/POST /api/reminders/*` | 已实现（节点开清单 / 回收 / 补抽 / 收官全部在服务端执行，每 30 秒一查、启动补跑最近一个过期节点，跑过的记 `review-runs.json`；日间回顾只收已到点或没排时段的弹性任务，补抽按回收条数；收官时间独立可配，默认 22:00；打开新的一天前会把以前几天没回收的条目放回总库；通知走 Bark，`BARK_KEY` 没配只记日志） |
 
 ## 4.7 长期滞留任务治理
 

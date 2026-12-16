@@ -196,8 +196,14 @@ export class TodayService {
     await this.deps.dayPlans.save({ date, entries });
   }
 
-  /** FR-21：回顾节点或点击「今日完成」时，扫描未完成条目连同进度放回总库。 */
-  async recycleUnfinished(date: string, options: { keepRoutineEntries?: boolean } = {}): Promise<Task[]> {
+  /**
+   * FR-21：回顾节点或点击「今日完成」时，扫描未完成条目连同进度放回总库。
+   * 日间回顾传 slotCutoff（节点时间），还没到点的弹性任务留在清单里。
+   */
+  async recycleUnfinished(
+    date: string,
+    options: { keepRoutineEntries?: boolean; slotCutoff?: string } = {},
+  ): Promise<Task[]> {
     const plan = await this.deps.dayPlans.get(date);
     const now = this.now();
     const remaining: TodayEntry[] = [];
@@ -227,6 +233,15 @@ export class TodayService {
             }),
           );
         }
+        continue;
+      }
+      if (
+        options.slotCutoff !== undefined &&
+        entry.recommendedSlot !== null &&
+        entry.recommendedSlot.end > options.slotCutoff
+      ) {
+        // 回顾节点只收已经过时段的任务；下午 / 晚上还没到点的排程保持不动。
+        remaining.push(entry);
         continue;
       }
       assertTransition(task.status, 'pool');

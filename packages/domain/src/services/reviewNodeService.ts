@@ -51,8 +51,15 @@ export class ReviewNodeService {
     } else {
       // 日间回顾自己负责投放固定项：当天没开过应用、直接跑下午节点时也不能漏。
       await this.deps.routines.materializeForDate(date);
-      recycled = await this.deps.today.recycleUnfinished(date, { keepRoutineEntries: true });
-      drawn = (await this.deps.draw.draw(date)).entries;
+      recycled = await this.deps.today.recycleUnfinished(date, {
+        keepRoutineEntries: true,
+        slotCutoff: node,
+      });
+      // 补抽只补回收掉的条数；一条没回收就不往清单里加新任务。
+      drawn =
+        recycled.length === 0
+          ? []
+          : (await this.deps.draw.draw(date, { count: recycled.length })).entries;
       body = `回收 ${recycled.length} 条，补抽 ${drawn.length} 条`;
     }
 
