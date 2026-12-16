@@ -84,6 +84,12 @@ export class TodayService {
     const added: TodayEntry[] = [];
     for (const task of due) {
       if (present.has(task.id)) {
+        // 旧数据：约期任务进了清单但状态还留在库；顺手归位，不然完成时状态流转会被拒。
+        if (task.status === 'pool') {
+          await this.deps.tasks.update(
+            taskSchema.parse({ ...task, status: 'today', updatedAt: now, lastTouchedAt: now }),
+          );
+        }
         continue;
       }
       const minutes = task.estimatedMinutes ?? 30;
@@ -100,6 +106,9 @@ export class TodayService {
           recommendedSlot: slot,
           createdAt: now,
         }),
+      );
+      await this.deps.tasks.update(
+        taskSchema.parse({ ...task, status: 'today', updatedAt: now, lastTouchedAt: now }),
       );
     }
     if (added.length === 0) {
@@ -167,12 +176,18 @@ export class TodayService {
   async completeEntry(date: string, entryId: string): Promise<void> {
     const plan = await this.deps.dayPlans.get(date);
     const entry = this.findEntry(plan, entryId);
-    const task = await this.requireTask(entry.taskId);
+    let task = await this.requireTask(entry.taskId);
     const now = this.now();
 
     if (entry.source !== 'routine') {
       if (!isProgressComplete(task.progress)) {
         throw new ConflictError('进度未满，还不能标记完成');
+      }
+      if (task.status === 'pool') {
+        // 旧数据：条目已经在今日，任务状态还留在库；先归位，避免 pool → done 被拒。
+        assertTransition('pool', 'today');
+        task = taskSchema.parse({ ...task, status: 'today', updatedAt: now, lastTouchedAt: now });
+        await this.deps.tasks.update(task);
       }
       assertTransition(task.status, 'done');
       assertTransition('done', 'archived');
