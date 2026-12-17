@@ -104,7 +104,9 @@ export function TodayCard({
   ).length;
   const mode = completeMode(progress, subtasks.length, unfinishedSubtasks);
   const blockedTitle =
-    unfinishedSubtasks > 0 ? '先勾完子任务' : '子任务进度还没同步，刷新后再试';
+    unfinishedSubtasks > 0
+      ? '先勾完子任务'
+      : '子任务都勾完了但进度没同步，取消再勾一次任一子任务';
 
   function flushProgress(): void {
     if (!pendingProgress.current) {

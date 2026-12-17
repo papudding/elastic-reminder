@@ -379,7 +379,7 @@ export function TodayPage() {
     void run(async () => {
       await container.taskPool.setProgress(target.item.task.id, 100);
       await container.today.completeEntry(date, target.item.entry.id);
-      showDoneNotice(target.item, false);
+      showDoneNotice(target.item, canUndoCompletion(target.item.entry.source));
     });
   };
 
