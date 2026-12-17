@@ -2091,12 +2091,14 @@ select.input {
   display: none;
 }
 
-/* 今日固定项：分组 + 折叠 */
-.routine-fold {
+/* 今日固定项与日程页的折叠区共用外观：标题像分组头，收起时箭头朝右 */
+.routine-fold,
+.ended-fold {
   margin: 6px 0 14px;
 }
 
-.routine-fold > summary {
+.routine-fold > summary,
+.ended-fold > summary {
   cursor: pointer;
   list-style: none;
   display: flex;
@@ -2110,18 +2112,21 @@ select.input {
   letter-spacing: 0.06em;
 }
 
-.routine-fold > summary::-webkit-details-marker {
+.routine-fold > summary::-webkit-details-marker,
+.ended-fold > summary::-webkit-details-marker {
   display: none;
 }
 
-.routine-fold > summary::before {
+.routine-fold > summary::before,
+.ended-fold > summary::before {
   content: '›';
   display: inline-block;
   transition: transform 0.15s ease;
   transform: rotate(90deg);
 }
 
-.routine-fold:not([open]) > summary::before {
+.routine-fold:not([open]) > summary::before,
+.ended-fold:not([open]) > summary::before {
   transform: rotate(0deg);
 }
 

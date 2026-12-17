@@ -5,6 +5,7 @@ import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
+import { splitEndedBlocks, upcomingRows } from '../app/ended';
 import { WEEKDAY_LABELS, weekdayOf, weeklyOccurrences } from '../app/recurrence';
 import { DayTimeline } from '../components/DayTimeline';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -30,6 +31,11 @@ function dayLabel(date: string): string {
     new Date(`${date}T00:00:00Z`).getUTCDay()
   ];
   return `${date.slice(5)} ${weekday}`;
+}
+
+/** 当前时刻，HH:mm。 */
+function currentTime(): string {
+  return new Date().toTimeString().slice(0, 5);
 }
 
 interface Draft {
@@ -59,6 +65,8 @@ export function SchedulePage() {
   const container = useContainer();
   const { version, bump } = useRefresh();
   const [date, setDate] = useState(() => localDate());
+  /** 每分钟对一次表：到点的日程自己从列表里收起来，不用手动刷新。 */
+  const [now, setNow] = useState(currentTime);
   const [contexts, setContexts] = useState<DayContext[]>([]);
   const [blocks, setBlocks] = useState<BusyBlock[]>([]);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -73,6 +81,10 @@ export function SchedulePage() {
     titleRef.current?.focus({ preventScroll: true });
     titleRef.current?.select();
   }, [editingId]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(currentTime()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [formOpen, setFormOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<BusyBlock | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +120,10 @@ export function SchedulePage() {
   }
 
   const remindValue = draft.remind === '' ? null : Number(draft.remind);
+  const today = localDate();
+  // 今天的日程过了结束时间就收起来；翻到过去的日期时照常全显示。
+  const { active: activeBlocks, ended: endedBlocks } = splitEndedBlocks(blocks, { date, today, now });
+  const upcoming = upcomingRows(contexts, dueTasks, { today, now });
 
   function beginEdit(block: BusyBlock): void {
     setEditingId(block.id);
@@ -154,6 +170,46 @@ export function SchedulePage() {
       context?.busyBlocks.some(
         (block) => block.label === payload.label && block.start === payload.start && block.end === payload.end,
       ) ?? false
+    );
+  }
+
+  function blockCard(block: BusyBlock) {
+    return (
+      <article key={block.id} className="card">
+        <div className="card-head">
+          <span className="badge">{block.allDay ? '全天' : `${block.start}–${block.end}`}</span>
+          {block.source === 'calendar' && <span className="badge">日历</span>}
+          {block.remindPaused && <span className="badge">提醒已暂停</span>}
+          {block.remindMinutes !== null && (
+            <span className="muted">{block.remindMinutes === 0 ? '到点提醒' : `提前 ${block.remindMinutes} 分钟提醒`}</span>
+          )}
+        </div>
+        <h3 className="card-title">{block.label === '' ? '（未命名）' : block.label}</h3>
+        {block.note !== '' && <p className="muted">{block.note}</p>}
+        <div className="card-actions">
+          {block.remindMinutes !== null && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() =>
+                void run(() =>
+                  container.dayContext.updateBusyBlock(date, block.id, {
+                    remindPaused: !block.remindPaused,
+                  }),
+                )
+              }
+            >
+              {block.remindPaused ? '恢复提醒' : '暂停提醒'}
+            </button>
+          )}
+          <button type="button" className="btn" onClick={() => beginEdit(block)}>
+            编辑
+          </button>
+          <button type="button" className="btn btn-danger" onClick={() => setPendingDelete(block)}>
+            删除
+          </button>
+        </div>
+      </article>
     );
   }
 
@@ -348,84 +404,44 @@ export function SchedulePage() {
           <DayTimeline
             entries={[]}
             busy={blocks}
-            now={
-              date === localDate()
-                ? `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
-                : undefined
-            }
+            now={date === today ? now : undefined}
             onSelect={() => {}}
           />
         </>
       )}
 
       {blocks.length === 0 && <div className="empty-state">这天还没有安排</div>}
-      {blocks.map((block) => (
-        <article key={block.id} className="card">
-          <div className="card-head">
-            <span className="badge">{block.allDay ? '全天' : `${block.start}–${block.end}`}</span>
-            {block.source === 'calendar' && <span className="badge">日历</span>}
-            {block.remindPaused && <span className="badge">提醒已暂停</span>}
-            {block.remindMinutes !== null && (
-              <span className="muted">{block.remindMinutes === 0 ? '到点提醒' : `提前 ${block.remindMinutes} 分钟提醒`}</span>
-            )}
-          </div>
-          <h3 className="card-title">{block.label === '' ? '（未命名）' : block.label}</h3>
-          {block.note !== '' && <p className="muted">{block.note}</p>}
-          <div className="card-actions">
-            {block.remindMinutes !== null && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() =>
-                  void run(() =>
-                    container.dayContext.updateBusyBlock(date, block.id, {
-                      remindPaused: !block.remindPaused,
-                    }),
-                  )
-                }
-              >
-                {block.remindPaused ? '恢复提醒' : '暂停提醒'}
-              </button>
-            )}
-            <button type="button" className="btn" onClick={() => beginEdit(block)}>
-              编辑
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => setPendingDelete(block)}>
-              删除
-            </button>
-          </div>
-        </article>
-      ))}
+      {blocks.length > 0 && activeBlocks.length === 0 && <div className="empty-state">今天的日程都结束了</div>}
+      {activeBlocks.map(blockCard)}
+      {endedBlocks.length > 0 && (
+        <details className="ended-fold">
+          <summary>今天已结束 {endedBlocks.length} 段</summary>
+          {endedBlocks.map(blockCard)}
+        </details>
+      )}
 
       <h3 className="section-title">接下来 {UPCOMING_DAYS} 天</h3>
-      {contexts.filter(
-        (item) => item.busyBlocks.length > 0 || dueTasks.some((task) => task.dueDate === item.date),
-      ).length === 0 && <p className="muted">这几天都没有安排。</p>}
-      {contexts
-        .filter(
-          (item) => item.busyBlocks.length > 0 || dueTasks.some((task) => task.dueDate === item.date),
-        )
-        .map((item) => {
-          const due = dueTasks.filter((task) => task.dueDate === item.date);
-          const labels = [
-            ...item.busyBlocks.map((block) => block.label || (block.allDay ? '全天' : block.start)),
-            ...due.map((task) => `约期·${task.title}${task.dueTime ? ` ${task.dueTime}` : ''}`),
-          ];
-          return (
-            <button
-              key={item.date}
-              type="button"
-              className="upcoming-row"
-              onClick={() => setDate(item.date)}
-            >
-              <span>{dayLabel(item.date)}</span>
-              <span className="muted">{labels.join('、')}</span>
-              <span className="muted">
-                {item.busyBlocks.length} 段{due.length > 0 ? ` · ${due.length} 约期` : ''}
-              </span>
-            </button>
-          );
-        })}
+      {upcoming.length === 0 && <p className="muted">这几天都没有安排。</p>}
+      {upcoming.map((row) => {
+        const labels = [
+          ...row.blocks.map((block) => block.label || (block.allDay ? '全天' : block.start)),
+          ...row.due.map((task) => `约期·${task.title}${task.dueTime ? ` ${task.dueTime}` : ''}`),
+        ];
+        return (
+          <button
+            key={row.date}
+            type="button"
+            className="upcoming-row"
+            onClick={() => setDate(row.date)}
+          >
+            <span>{dayLabel(row.date)}</span>
+            <span className="muted">{labels.join('、')}</span>
+            <span className="muted">
+              {row.blocks.length} 段{row.due.length > 0 ? ` · ${row.due.length} 约期` : ''}
+            </span>
+          </button>
+        );
+      })}
 
       <ConfirmDialog
         open={pendingDelete !== null}
