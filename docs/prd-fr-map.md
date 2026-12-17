@@ -7,7 +7,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-01 | P0 | `domain/src/services/taskPoolService.ts`、`server/src/routes/tasks.ts`、`web/src/components/PoolTaskCard.tsx` | 已实现 |
-| FR-02 | P0 | `taskPoolService.addSubtask / toggleSubtask / removeSubtask`、`web/src/components/PoolTaskCard.tsx`、`web/src/components/TodayCard.tsx` | 已实现（任务库与今日卡片都能直接拆子任务；拆错了可在子任务行上「撤销」，动过的子任务不给删，提示走归档） |
+| FR-02 | P0 | `taskPoolService.addSubtask / toggleSubtask / removeSubtask`、`services/parentProgress.ts`、`web/src/components/PoolTaskCard.tsx`、`web/src/components/TodayCard.tsx` | 已实现（任务库与今日卡片都能直接拆子任务；拆错了可在子任务行上「撤销」，动过的子任务不给删，提示走归档；新增、撤销、删除子任务后父进度按完成比例重算） |
 | FR-03 | P0 | `taskPoolService.setProgress`、`domain/src/rules/progress.ts` | 已实现 |
 | FR-04 | P0 | `model/task.ts`（`tags` / `weight`）、快速加任务与编辑表单 | 已实现 |
 | FR-05 | P1 | `model/task.ts`（`estimatedMinutes`）、快速加任务与编辑表单录入、卡片展示 | 已实现 |
@@ -33,8 +33,8 @@
 | FR-20 | P0 | `domain/src/services/todayService.ts`（`getToday`） | 已实现 |
 | FR-21 | P0 | `todayService.recycleUnfinished`、`dailyFlowService.closeDay`、`todayService.syncTodayStatus`（清单与任务状态双向对账） | 已实现（「今天」却不在清单的放回库；清单里有条目却还写着「在库」的归位成今天，任务库徽标与「放进今日」不再和今日清单打架） |
 | FR-22 | P0 | `todayService.returnToPool` | 已实现 |
-| FR-23 | P0 | `rules/progress.deriveProgress` | 已实现 |
-| FR-24 | P0 | `todayService.completeEntry`、`rules/status.ts`、`taskPoolService.archiveTask / restoreTask` | 已实现（归档可在任务库查看并放回库里，进度归零；今日页进度没满时点「完成」先弹确认（没有子任务时）再补满 100 完成；有子任务的任务要先勾完子任务，不会被自动补满；弹性任务完成后不给撤销） |
+| FR-23 | P0 | `rules/progress.deriveProgress`、`services/parentProgress.ts` | 已实现（父进度在子任务新增、勾选、撤销、删除与完成时统一重算；`taskPoolService.reconcileSubtaskProgress` 在服务端启动时校正历史漏算数据） |
+| FR-24 | P0 | `todayService.completeEntry`、`rules/status.ts`、`taskPoolService.archiveTask / restoreTask` | 已实现（归档可在任务库查看并放回库里，进度归零；今日页进度没满时点「完成」先弹确认（没有子任务时）再补满 100 完成；有子任务的任务要先勾完子任务，不会被自动补满；完成时还会校验子任务全部勾完，挡住进度缓存写坏的情况；弹性任务完成后不给撤销） |
 | FR-25 | P0 | `web/src/components/ConfirmDialog.tsx`、删除任务 / 删除固定项 / 降级 / 「今日完成」 / 数据导入二次确认 | 已实现（应用里没有「清空进度」这个动作，进度只能 ±10 或勾子任务，故无对应确认） |
 
 ## 4.4 每日固定打卡与周期

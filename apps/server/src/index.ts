@@ -22,6 +22,16 @@ if (config.allowPublic && config.token === null) {
 
 const bark = createBarkSender(config.bark);
 const container = createContainer(config.dbPath, { notifier: createBarkNotifier(bark) });
+// 父进度是子任务的派生值；启动时把历史上拆/删子任务漏算的行校正回来。
+// 校正失败不挡住启动：下次启动还会再试，页面照常可用。
+try {
+  const repaired = await container.services.taskPool.reconcileSubtaskProgress();
+  if (repaired > 0) {
+    console.log(`父任务进度已按子任务校正：${repaired} 条`);
+  }
+} catch (error) {
+  console.warn('父任务进度校正失败，按原数据启动：', error);
+}
 const reminderStore = createFileReminderStore(join(config.dataDir, 'reminders.json'));
 // 回顾节点由服务端跑；页面关着也照常开清单、回收、补抽。
 const nodeScheduler = createNodeScheduler({

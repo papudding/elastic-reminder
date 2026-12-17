@@ -9,6 +9,7 @@ import {
 } from '../model/index.js';
 import type { Clock, IdGenerator, TaskFilter, TaskRepository } from '../ports/index.js';
 import { assertTransition, clampProgress, deriveProgress } from '../rules/index.js';
+import { refreshParentProgress } from './parentProgress.js';
 
 export interface TaskPoolServiceDeps {
   tasks: TaskRepository;
@@ -58,6 +59,9 @@ export class TaskPoolService {
       archivedAt: null,
     });
     await this.deps.tasks.insert(task);
+    if (parent !== null) {
+      await refreshParentProgress(this.deps.tasks, parent.id, now);
+    }
     return task;
   }
 
@@ -96,6 +100,9 @@ export class TaskPoolService {
       await this.deps.tasks.remove(child.id);
     }
     await this.deps.tasks.remove(task.id);
+    if (task.parentId !== null) {
+      await refreshParentProgress(this.deps.tasks, task.parentId, this.now());
+    }
   }
 
   async archiveTask(id: string): Promise<Task> {
@@ -153,6 +160,9 @@ export class TaskPoolService {
       throw new ConflictError('这条子任务已经动过，撤销会丢进度；可以归档父任务');
     }
     await this.deps.tasks.remove(subtask.id);
+    await refreshParentProgress(this.deps.tasks, subtask.parentId, this.now(), {
+      whenNoSubtasks: 'reset',
+    });
   }
 
   async toggleSubtask(id: string, done: boolean): Promise<Task> {
@@ -181,16 +191,42 @@ export class TaskPoolService {
     });
     await this.deps.tasks.update(updatedSubtask);
 
-    const siblings = await this.deps.tasks.list({ parentId: parent.id });
-    const updatedParent = taskSchema.parse({
-      ...parent,
-      progress: deriveProgress(parent, siblings),
-      updatedAt: now,
-      lastTouchedAt: now,
-    });
-    await this.deps.tasks.update(updatedParent);
+    await refreshParentProgress(this.deps.tasks, parent.id, now);
 
     return updatedSubtask;
+  }
+
+  /**
+   * 启动校正：父进度是派生值的缓存，历史上拆/删子任务漏了重算。
+   * 只改进度不一致的行，不动 updatedAt / lastTouchedAt；重复执行返回 0。
+   */
+  async reconcileSubtaskProgress(): Promise<number> {
+    const all = await this.deps.tasks.list();
+    const byId = new Map(all.map((task) => [task.id, task]));
+    const childrenByParent = new Map<string, Task[]>();
+    for (const task of all) {
+      if (task.parentId === null) {
+        continue;
+      }
+      const children = childrenByParent.get(task.parentId) ?? [];
+      children.push(task);
+      childrenByParent.set(task.parentId, children);
+    }
+
+    let repaired = 0;
+    for (const [parentId, children] of childrenByParent) {
+      const parent = byId.get(parentId);
+      if (parent === undefined) {
+        continue;
+      }
+      const progress = deriveProgress(parent, children);
+      if (progress === parent.progress) {
+        continue;
+      }
+      await this.deps.tasks.update(taskSchema.parse({ ...parent, progress }));
+      repaired += 1;
+    }
+    return repaired;
   }
 
   /** FR-03：进度只前进不归零，未做满即视为未完成。 */

@@ -9,7 +9,8 @@ import {
   type TodayEntrySource,
 } from '../model/index.js';
 import type { Clock, DayPlanRepository, IdGenerator, TaskRepository } from '../ports/index.js';
-import { assertTransition, deriveProgress, isDrawable, isProgressComplete, toMinutes } from '../rules/index.js';
+import { assertTransition, isDrawable, isProgressComplete, toMinutes } from '../rules/index.js';
+import { refreshParentProgress } from './parentProgress.js';
 
 export interface TodayItem {
   entry: TodayEntry;
@@ -190,6 +191,15 @@ export class TodayService {
       if (!isProgressComplete(task.progress)) {
         throw new ConflictError('进度未满，还不能标记完成');
       }
+      if (task.parentId === null) {
+        const children = await this.deps.tasks.list({ parentId: task.id });
+        const unfinished = children.find(
+          (child) => child.status !== 'done' && child.status !== 'archived',
+        );
+        if (unfinished !== undefined) {
+          throw new ConflictError('还有子任务没勾完');
+        }
+      }
       if (task.status === 'pool') {
         // 旧数据：条目已经在今日，任务状态还留在库；先归位，避免 pool → done 被拒。
         assertTransition('pool', 'today');
@@ -208,7 +218,7 @@ export class TodayService {
         }),
       );
       if (task.parentId !== null) {
-        await this.refreshParentProgress(task.parentId, now);
+        await refreshParentProgress(this.deps.tasks, task.parentId, now);
       }
     }
 
@@ -476,22 +486,6 @@ export class TodayService {
       throw new NotFoundError(`任务 ${taskId}`);
     }
     return task;
-  }
-
-  private async refreshParentProgress(parentId: string, now: string): Promise<void> {
-    const parent = await this.deps.tasks.get(parentId);
-    if (parent === null) {
-      return;
-    }
-    const siblings = await this.deps.tasks.list({ parentId });
-    await this.deps.tasks.update(
-      taskSchema.parse({
-        ...parent,
-        progress: deriveProgress(parent, siblings),
-        updatedAt: now,
-        lastTouchedAt: now,
-      }),
-    );
   }
 
   private now(): string {

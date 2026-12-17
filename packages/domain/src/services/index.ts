@@ -1,4 +1,5 @@
 export * from './taskPoolService.js';
+export * from './parentProgress.js';
 export * from './todayService.js';
 export * from './drawService.js';
 export * from './routineService.js';
