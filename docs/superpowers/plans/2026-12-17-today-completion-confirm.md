@@ -283,7 +283,7 @@ Run:
 npm test -- apps/web/test/completion.test.ts
 ```
 
-Expected: PASS，9 个用例通过。
+Expected: PASS，8 个用例通过（2 个 canUndo + 6 个 completeMode）。
 
 - [ ] **Step 5: 改 TodayCard**
 
@@ -414,7 +414,7 @@ npm test -- apps/web/test/completion.test.ts
 npm run typecheck -w @elastic-reminder/web
 ```
 
-Expected: 6 个用例通过；TypeScript 无错误。
+Expected: 8 个用例通过；TypeScript 无错误。
 
 - [ ] **Step 8: 浏览器里验一遍**
 
