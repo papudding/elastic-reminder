@@ -15,7 +15,7 @@
     "build": "npm run build --workspaces --if-present",
     "dev": "npm run build -w @elastic-reminder/domain && concurrently -n domain,server,web -c cyan,green,magenta \"npm run dev -w @elastic-reminder/domain\" \"npm run dev -w @elastic-reminder/server\" \"npm run dev -w @elastic-reminder/web\"",
     "typecheck": "npm run build --workspaces --if-present && npm run typecheck --workspaces --if-present",
-    "test": "npm run build -w @elastic-reminder/domain && vitest run"
+    "test": "npm run build -w @elastic-reminder/domain && TZ=Asia/Shanghai DOCKER_SOCKET=/nonexistent vitest run"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

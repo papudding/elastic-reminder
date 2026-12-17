@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createChatActions } from '../src/chat/actions.js';
 import { createContainer, type ServerContainer } from '../src/container.js';
+import { useFixedDate, useRealDate } from './fixedTime.js';
 
 /**
  * 覆盖度检查：每个聊天动作都要能被调通。
@@ -11,8 +12,13 @@ let container: ServerContainer;
 let actions: ReturnType<typeof createChatActions>;
 
 beforeEach(() => {
+  useFixedDate();
   container = createContainer(':memory:');
   actions = createChatActions(container);
+});
+
+afterEach(() => {
+  useRealDate();
 });
 
 async function add(title: string): Promise<string> {

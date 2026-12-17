@@ -1,22 +1,21 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createChatActions } from '../src/chat/actions.js';
 import { createContainer, type ServerContainer } from '../src/container.js';
+import { TEST_DATE, useFixedDate, useRealDate } from './fixedTime.js';
 
-function localDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-const TODAY = localDate(new Date());
+const TODAY = TEST_DATE;
 
 let container: ServerContainer;
 let actions: ReturnType<typeof createChatActions>;
 
 beforeEach(() => {
+  useFixedDate();
   container = createContainer(':memory:');
   actions = createChatActions(container);
+});
+
+afterEach(() => {
+  useRealDate();
 });
 
 async function add(title: string): Promise<{ id: string; title: string }> {

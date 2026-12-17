@@ -3,22 +3,18 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createContainer } from '../src/container.js';
-
-function localDateOf(date: Date = new Date()): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
+import { TEST_DATE, useFixedDate, useRealDate } from './fixedTime.js';
 
 interface PageData {
   items: { entry: { id: string; source: string } }[];
 }
 
-const today = localDateOf();
+const today = TEST_DATE;
 let server: Server;
 let baseUrl: string;
 
 beforeAll(async () => {
+  useFixedDate();
   const app = createApp(createContainer(':memory:'));
   await new Promise<void>((resolve) => {
     server = app.listen(0, () => resolve());
@@ -32,6 +28,7 @@ afterAll(async () => {
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
   });
+  useRealDate();
 });
 
 async function post(path: string, body: unknown): Promise<Response> {
