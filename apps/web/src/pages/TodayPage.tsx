@@ -10,6 +10,7 @@ import {
 } from '@elastic-reminder/domain';
 import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
 import { isRoutineTaskActive } from '../app/routineVisibility';
+import { canUndoCompletion } from '../app/completion';
 import { useContainer } from '../app/ContainerContext';
 import { useLoading } from '../app/LoadingContext';
 import { fetchTodayPage } from '../data/pageClient';
@@ -77,7 +78,11 @@ export function TodayPage() {
   const [candidates, setCandidates] = useState<DrawCandidate[]>([]);
   const [drawNotice, setDrawNotice] = useState<string | null>(null);
   const [swapNotice, setSwapNotice] = useState<string | null>(null);
-  const [doneNotice, setDoneNotice] = useState<{ entryId: string; title: string } | null>(null);
+  const [doneNotice, setDoneNotice] = useState<{
+    entryId: string;
+    title: string;
+    canUndo: boolean;
+  } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [summary, setSummary] = useState<{ drawn: number; completed: number; returned: number } | null>(
@@ -337,16 +342,24 @@ export function TodayPage() {
       ? ''
       : (CYCLE_OPTIONS.find((option) => option.value === context.cycleOverride)?.label ?? '跟随自然');
 
+  function showDoneNotice(item: TodayItem, canUndo: boolean): void {
+    setDoneNotice({
+      entryId: item.entry.id,
+      title: item.task.title,
+      canUndo,
+    });
+    window.setTimeout(() => setDoneNotice(null), 8000);
+  }
+
   const checkIn = (item: TodayItem): void => {
     void run(async () => {
       await container.today.completeEntry(date, item.entry.id);
-      setDoneNotice({ entryId: item.entry.id, title: item.task.title });
-      window.setTimeout(() => setDoneNotice(null), 8000);
+      showDoneNotice(item, canUndoCompletion(item.entry.source));
     });
   };
 
   const undoCheckIn = (): void => {
-    if (doneNotice === null) {
+    if (doneNotice === null || !doneNotice.canUndo) {
       return;
     }
     const entryId = doneNotice.entryId;
@@ -746,10 +759,12 @@ export function TodayPage() {
       {items.length > 0 && itemTab === 'task' && <div className="row">{drawButton}</div>}
       {doneNotice !== null && (
         <p className="notice">
-          已打卡：{doneNotice.title}
-          <button type="button" className="btn btn-xs notice-undo" onClick={undoCheckIn}>
-            撤销
-          </button>
+          {doneNotice.canUndo ? '已打卡' : '已完成'}：{doneNotice.title}
+          {doneNotice.canUndo && (
+            <button type="button" className="btn btn-xs notice-undo" onClick={undoCheckIn}>
+              撤销
+            </button>
+          )}
         </p>
       )}
       {drawNotice !== null && <p className="notice">{drawNotice}</p>}
