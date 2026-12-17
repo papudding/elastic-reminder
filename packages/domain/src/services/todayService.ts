@@ -18,6 +18,13 @@ export interface TodayItem {
   stepIndex: number | null;
 }
 
+export interface TodayStatusSync {
+  /** 状态写着「今天」、但今天的清单里已经没有它，放回库里的条数。 */
+  returned: number;
+  /** 今天的清单里已经有未完成条目、状态还写着「在库」，归位成今天的条数。 */
+  promoted: number;
+}
+
 export interface TodayServiceDeps {
   dayPlans: DayPlanRepository;
   tasks: TaskRepository;
@@ -291,25 +298,45 @@ export class TodayService {
   }
 
   /**
-   * 状态兜底：status 还写着「今天」、但已经不在今天清单里的任务，放回库里。
-   * 之前的计划被清空、或条目被别处删过，就会留下这种幽灵状态。
+   * 清单与任务状态的双向兜底：
+   * - status 还写着「今天」、但已经不在今天清单里 → 放回库里（计划被清空、条目被别处删过）；
+   * - 清单里已经有未完成条目、status 还写着「在库」→ 归位成今天。
+   *
+   * 后者是「约期任务进了清单却没改状态」留下的旧数据：约期一改到别天，
+   * 就再没有路径会碰它，任务库会一直显示「在库」并给出会冲突的「放进今日」。
+   * 已完成 / 已隐藏的条目不参与归位，避免把归档后放回库的任务又拉回今天。
    */
-  async recycleOrphanToday(date: string): Promise<number> {
+  async syncTodayStatus(date: string): Promise<TodayStatusSync> {
     const plan = await this.deps.dayPlans.get(date);
-    const keep = new Set(plan.entries.map((entry) => entry.taskId));
-    const tasks = await this.deps.tasks.list({ status: ['today'] });
+    const planned = new Set(plan.entries.map((entry) => entry.taskId));
+    const active = new Set(
+      plan.entries
+        .filter((entry) => entry.completedAt === null && entry.skippedAt === null)
+        .map((entry) => entry.taskId),
+    );
     const now = this.now();
-    let count = 0;
-    for (const task of tasks) {
-      if (task.kind === 'routine' || keep.has(task.id)) {
+    const result: TodayStatusSync = { returned: 0, promoted: 0 };
+
+    for (const task of await this.deps.tasks.list({ status: ['today'] })) {
+      if (task.kind === 'routine' || planned.has(task.id)) {
         continue;
       }
       await this.deps.tasks.update(
         taskSchema.parse({ ...task, status: 'pool', updatedAt: now, lastTouchedAt: now }),
       );
-      count += 1;
+      result.returned += 1;
     }
-    return count;
+
+    for (const task of await this.deps.tasks.list({ status: ['pool'] })) {
+      if (task.kind === 'routine' || !active.has(task.id)) {
+        continue;
+      }
+      await this.deps.tasks.update(
+        taskSchema.parse({ ...task, status: 'today', updatedAt: now, lastTouchedAt: now }),
+      );
+      result.promoted += 1;
+    }
+    return result;
   }
 
   /** FR-74：手动调整建议时段；传 null 表示忽略，之后不再自动排入。 */

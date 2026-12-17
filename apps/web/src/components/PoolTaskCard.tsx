@@ -4,6 +4,7 @@ import type { Task, TaskWeight } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { localDate } from '../app/format';
+import { canRemoveSubtask } from '../app/tasks';
 import { draftToUpdateTaskInput, taskToDraft, type TaskDraft } from '../app/taskDraft';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TaskFormFields } from './TaskFormFields';
@@ -121,8 +122,7 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
         <ul className="subtasks">
           {subtasks.map((subtask) => {
             // 只给「还没动过」的子任务留撤销口子：动过的删掉会丢进度。
-            const canUndo =
-              !readOnly && subtask.status === 'pool' && subtask.progress === 0;
+            const canUndo = !readOnly && canRemoveSubtask(subtask);
             return (
               <li key={subtask.id}>
                 <label>

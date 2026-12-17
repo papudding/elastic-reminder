@@ -29,8 +29,8 @@ export class DailyFlowService {
     await this.deps.routines.materializeForDate(date);
     // 约期就在今天的任务先占位，再按剩余名额抽取。
     await this.deps.today.includeDueTasks(date);
-    // 状态兜底：标记「今天」却不在清单里的，放回库里，避免卡住。
-    await this.deps.today.recycleOrphanToday(date);
+    // 状态兜底：标记「今天」却不在清单里的放回库；清单里有条目却还在库的归位。
+    await this.deps.today.syncTodayStatus(date);
     const items = await this.deps.today.getToday(date);
     const hasFlexible = items.some((item) => item.entry.source !== 'routine');
     const skipAutoDraw =

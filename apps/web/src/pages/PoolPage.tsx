@@ -3,6 +3,7 @@ import type { Task } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { fetchPoolPage } from '../data/pageClient';
+import { localDate } from '../app/format';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren, matchesFilter, type PoolFilter } from '../app/tasks';
@@ -167,7 +168,7 @@ export function PoolPage() {
 
   const load = useCallback(async () => {
     // 一个聚合接口拿全，少十几个往返（Tailscale 上每跳 100~200ms）。
-    const { tasks: all, stale: report } = await fetchPoolPage();
+    const { tasks: all, stale: report } = await fetchPoolPage(localDate());
     setTasks(
       all.filter(
         (task) =>

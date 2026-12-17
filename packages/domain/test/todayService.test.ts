@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConflictError, TodayService } from '../src/index.js';
+import { ConflictError, taskSchema, TodayService } from '../src/index.js';
 import { createHarness } from './harness.js';
 
 const DATE = '2026-12-11';
@@ -140,6 +140,46 @@ describe('recycleUnfinished', () => {
     expect(plan.entries[0]?.skippedAt).not.toBeNull();
     expect(plan.entries[0]?.closedAt).not.toBeNull();
     expect(await harness.today.getToday(DATE)).toHaveLength(0);
+  });
+});
+
+describe('syncTodayStatus（清单与状态的兜底对账）', () => {
+  it('清单里有条目、状态还写着在库时，归位成今天', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '填 ITKPI', kind: 'flexible' });
+    await harness.draw.drawSpecific(DATE, task.id);
+    // 旧版本「约期任务当天进清单」只写条目、不改状态，留下的就是这种数据。
+    await harness.tasks.update(taskSchema.parse({ ...task, status: 'pool' }));
+
+    const result = await harness.today.syncTodayStatus(DATE);
+
+    expect(result).toEqual({ returned: 0, promoted: 1 });
+    expect((await harness.taskPool.getTask(task.id)).status).toBe('today');
+  });
+
+  it('固定项条目不算把任务归位成今天', async () => {
+    const harness = createHarness();
+    const routine = await harness.routines.createRoutine({ title: '背单词', kind: 'routine', cycle: 'daily' });
+    await harness.routines.materializeForDate(DATE);
+
+    const result = await harness.today.syncTodayStatus(DATE);
+
+    expect(result.promoted).toBe(0);
+    expect((await harness.taskPool.getTask(routine.id)).status).toBe('pool');
+  });
+
+  it('已经完成的条目不会把归档后放回库的任务拉进今天', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'light' });
+    const entry = await harness.draw.drawSpecific(DATE, task.id);
+    await harness.taskPool.setProgress(task.id, 100);
+    await harness.today.completeEntry(DATE, entry.id);
+    await harness.taskPool.restoreTask(task.id);
+
+    const result = await harness.today.syncTodayStatus(DATE);
+
+    expect(result.promoted).toBe(0);
+    expect((await harness.taskPool.getTask(task.id)).status).toBe('pool');
   });
 });
 

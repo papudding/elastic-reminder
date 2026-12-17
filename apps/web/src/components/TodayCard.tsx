@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Task, TimeSlot, TodayItem } from '@elastic-reminder/domain';
 import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
+import { canRemoveSubtask } from '../app/tasks';
 import type { AckInfo } from '../data/ackClient';
 import { ProgressRing } from './ProgressRing';
 
@@ -29,6 +30,9 @@ interface TodayCardProps {
   onReplace: () => void;
   onProgress: (value: number) => void;
   onToggleSubtask: (subtaskId: string, done: boolean) => void;
+  /** 在今日卡片里直接拆一步；返回是否成功，失败时保留输入内容。 */
+  onAddSubtask: (title: string) => Promise<boolean>;
+  onRemoveSubtask: (subtaskId: string) => void;
   onSkip: () => void;
   onSetSlot: (slot: TimeSlot | null) => void;
   /** FR-91：下拉到底换一条。 */
@@ -49,6 +53,8 @@ export function TodayCard({
   onReplace,
   onProgress,
   onToggleSubtask,
+  onAddSubtask,
+  onRemoveSubtask,
   onSkip,
   onSetSlot,
   onQuickSwap,
@@ -59,6 +65,9 @@ export function TodayCard({
   const { task, parent, stepIndex, entry } = item;
   const isRoutine = entry.source === 'routine';
   const [adjusting, setAdjusting] = useState(false);
+  const [addingSubtask, setAddingSubtask] = useState(false);
+  const [subtaskTitle, setSubtaskTitle] = useState('');
+  const [savingSubtask, setSavingSubtask] = useState(false);
   const [closing, setClosing] = useState(false);
   const [draftStart, setDraftStart] = useState(entry.recommendedSlot?.start ?? '09:00');
   const [draftEnd, setDraftEnd] = useState(entry.recommendedSlot?.end ?? '10:00');
@@ -163,6 +172,21 @@ export function TodayCard({
     setAdjusting(true);
   }
 
+  /** 拆一步：进度先 flush，免得重新拉数据时把刚点的 +10 覆盖回去。 */
+  async function submitSubtask(): Promise<void> {
+    const title = subtaskTitle.trim();
+    if (title === '' || savingSubtask) {
+      return;
+    }
+    flushProgress();
+    setSavingSubtask(true);
+    const ok = await onAddSubtask(title);
+    setSavingSubtask(false);
+    if (ok) {
+      setSubtaskTitle('');
+    }
+  }
+
   return (
     <article
       className={[
@@ -252,9 +276,44 @@ export function TodayCard({
                 />
                 <span className={subtask.status === 'done' ? 'done' : undefined}>{subtask.title}</span>
               </label>
+              {canRemoveSubtask(subtask) && (
+                <button
+                  type="button"
+                  className="btn btn-sm subtask-undo"
+                  onClick={() => onRemoveSubtask(subtask.id)}
+                >
+                  撤销
+                </button>
+              )}
             </li>
           ))}
         </ul>
+      )}
+
+      {!isRoutine && addingSubtask && (
+        <div className="row">
+          <input
+            className="input"
+            autoFocus
+            value={subtaskTitle}
+            placeholder="拆一个子任务"
+            aria-label="子任务标题"
+            onChange={(event) => setSubtaskTitle(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                void submitSubtask();
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="btn"
+            disabled={savingSubtask || subtaskTitle.trim() === ''}
+            onClick={() => void submitSubtask()}
+          >
+            {savingSubtask ? '拆分中…' : '拆'}
+          </button>
+        </div>
       )}
 
       {adjusting && (
@@ -306,6 +365,11 @@ export function TodayCard({
         <button type="button" className="btn" onClick={openAdjust}>
           调整时段
         </button>
+        {!isRoutine && (
+          <button type="button" className="btn" onClick={() => setAddingSubtask((current) => !current)}>
+            {addingSubtask ? '收起拆分' : '拆子任务'}
+          </button>
+        )}
         {isRoutine ? (
           <>
             <button type="button" className="btn btn-primary" onClick={finish}>

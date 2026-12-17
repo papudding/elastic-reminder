@@ -306,6 +306,20 @@ export function TodayPage() {
     void run(() => container.today.revertEntry(date, entryId));
   };
 
+  /** 今日卡片直接拆子任务：成功后重新拉一次，父子进度和子任务清单一起更新。 */
+  const addSubtask = async (item: TodayItem, title: string): Promise<boolean> => {
+    try {
+      await container.taskPool.addSubtask(item.task.id, { title, kind: item.task.kind });
+      setError(null);
+      await load();
+      bump();
+      return true;
+    } catch (reason: unknown) {
+      setError(toUserMessage(reason));
+      return false;
+    }
+  };
+
   const routineItems = items
     .filter((item) => item.entry.source === 'routine')
     .sort((a, b) => {
@@ -648,6 +662,8 @@ export function TodayPage() {
               onToggleSubtask={(subtaskId, done) =>
                 void run(() => container.taskPool.toggleSubtask(subtaskId, done))
               }
+              onAddSubtask={(title) => addSubtask(item, title)}
+              onRemoveSubtask={(subtaskId) => void run(() => container.taskPool.removeSubtask(subtaskId))}
               onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
               onSetSlot={(slot) => void run(() => container.today.setEntrySlot(date, item.entry.id, slot))}
               ack={acks.get(item.entry.id) ?? null}

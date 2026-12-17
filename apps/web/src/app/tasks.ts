@@ -15,6 +15,11 @@ export function groupChildren(tasks: Task[]): Record<string, Task[]> {
   return result;
 }
 
+/** 撤销拆分：只给还没动过的子任务，动过的删掉会丢进度。 */
+export function canRemoveSubtask(task: Task): boolean {
+  return task.parentId !== null && task.status === 'pool' && task.progress === 0;
+}
+
 /** FR-06 / FR-93：按标签、轻重、滞留、冷冻与归档筛选；归档只在归档视图里出现。 */
 export function matchesFilter(task: Task, filter: PoolFilter, staleIds: Set<string>): boolean {
   if (filter === 'archived') {

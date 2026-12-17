@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { taskSchema } from '../src/index.js';
 import { createHarness } from './harness.js';
 
 const DATE = '2026-12-11';
@@ -35,11 +36,23 @@ describe('openDay', () => {
     await harness.dayPlans.save({ date: DATE, entries: [] });
     expect((await harness.taskPool.getTask(task.id)).status).toBe('today');
 
-    const repaired = await harness.today.recycleOrphanToday(DATE);
+    const repaired = await harness.today.syncTodayStatus(DATE);
 
-    expect(repaired).toBe(1);
+    expect(repaired.returned).toBe(1);
     expect((await harness.taskPool.getTask(task.id)).status).toBe('pool');
     expect(plan.entries).toHaveLength(1);
+  });
+
+  it('清单里已经有条目、状态还在库时，打开今日会归位', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '填 ITKPI', kind: 'flexible' });
+    await harness.draw.drawSpecific(DATE, task.id);
+    // 模拟旧版本只写条目、不改状态留下的数据；之后约期改到别天，没有别的路径会再修它。
+    await harness.tasks.update(taskSchema.parse({ ...task, status: 'pool' }));
+
+    await harness.dailyFlow.openDay(DATE);
+
+    expect((await harness.taskPool.getTask(task.id)).status).toBe('today');
   });
 
   it('重复打开当天不会重复抽取', async () => {

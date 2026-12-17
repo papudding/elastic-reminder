@@ -5,9 +5,9 @@ export interface PoolPageData {
   stale: { remind: Task[]; freeze: Task[] };
 }
 
-/** 任务库整页数据，一个往返拿全。 */
-export async function fetchPoolPage(): Promise<PoolPageData> {
-  const response = await fetch('/api/page/pool', { cache: 'no-store' });
+/** 任务库整页数据，一个往返拿全；带本地日期让服务端顺手对一次今日状态。 */
+export async function fetchPoolPage(date: string): Promise<PoolPageData> {
+  const response = await fetch(`/api/page/pool?date=${encodeURIComponent(date)}`, { cache: 'no-store' });
   if (!response.ok) {
     throw new Error(`加载失败：HTTP ${response.status}`);
   }
