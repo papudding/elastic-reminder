@@ -83,6 +83,10 @@ export function TodayPage() {
     title: string;
     canUndo: boolean;
   } | null>(null);
+  const [confirmComplete, setConfirmComplete] = useState<{
+    item: TodayItem;
+    progress: number;
+  } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [summary, setSummary] = useState<{ drawn: number; completed: number; returned: number } | null>(
@@ -355,6 +359,27 @@ export function TodayPage() {
     void run(async () => {
       await container.today.completeEntry(date, item.entry.id);
       showDoneNotice(item, canUndoCompletion(item.entry.source));
+    });
+  };
+
+  const requestComplete = (item: TodayItem, progress: number): void => {
+    if (progress >= 100) {
+      checkIn(item);
+      return;
+    }
+    setConfirmComplete({ item, progress });
+  };
+
+  const confirmCompleteNow = (): void => {
+    const target = confirmComplete;
+    setConfirmComplete(null);
+    if (target === null) {
+      return;
+    }
+    void run(async () => {
+      await container.taskPool.setProgress(target.item.task.id, 100);
+      await container.today.completeEntry(date, target.item.entry.id);
+      showDoneNotice(target.item, false);
     });
   };
 
@@ -737,6 +762,7 @@ export function TodayPage() {
               item={item}
               subtasks={children[item.task.id] ?? []}
               onComplete={() => checkIn(item)}
+              onRequestComplete={(progress) => requestComplete(item, progress)}
               onReturn={() => void run(() => container.today.returnToPool(date, item.entry.id))}
               onReplace={() => void openReplacePicker(item.entry.id)}
               onQuickSwap={() => void quickSwap(item.entry.id)}
@@ -792,6 +818,19 @@ export function TodayPage() {
           });
         }}
         onCancel={() => setConfirmClose(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmComplete !== null}
+        title="进度还没满"
+        message={
+          confirmComplete === null
+            ? ''
+            : `「${confirmComplete.item.task.title}」当前进度 ${confirmComplete.progress}%。确定完成吗？完成后进度记为 100%。`
+        }
+        confirmLabel="确定完成"
+        onCancel={() => setConfirmComplete(null)}
+        onConfirm={confirmCompleteNow}
       />
 
       {replaceTarget !== null && (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Task, TimeSlot, TodayItem } from '@elastic-reminder/domain';
+import { completeMode } from '../app/completion';
 import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
 import { canRemoveSubtask } from '../app/tasks';
 import type { AckInfo } from '../data/ackClient';
@@ -26,6 +27,7 @@ interface TodayCardProps {
   item: TodayItem;
   subtasks: Task[];
   onComplete: () => void;
+  onRequestComplete: (progress: number) => void;
   onReturn: () => void;
   onReplace: () => void;
   onProgress: (value: number) => void;
@@ -49,6 +51,7 @@ export function TodayCard({
   item,
   subtasks,
   onComplete,
+  onRequestComplete,
   onReturn,
   onReplace,
   onProgress,
@@ -95,6 +98,14 @@ export function TodayCard({
     }
   }, []);
 
+  // done 和 archived 都算子任务已勾完，其余算未勾。
+  const unfinishedSubtasks = subtasks.filter(
+    (subtask) => subtask.status !== 'done' && subtask.status !== 'archived',
+  ).length;
+  const mode = completeMode(progress, subtasks.length, unfinishedSubtasks);
+  const blockedTitle =
+    unfinishedSubtasks > 0 ? '先勾完子任务' : '子任务进度还没同步，刷新后再试';
+
   function flushProgress(): void {
     if (!pendingProgress.current) {
       return;
@@ -134,6 +145,15 @@ export function TodayCard({
     flushProgress();
     setClosing(true);
     window.setTimeout(onComplete, 200);
+  }
+
+  /** 进度未满：先把手上的进度落库，再交给页面弹确认。 */
+  function requestComplete(): void {
+    if (closing) {
+      return;
+    }
+    flushProgress();
+    onRequestComplete(progressRef.current);
   }
 
   /** 下拉手势：抓住卡片头往下拖，松手超过阈值就换一条。 */
@@ -394,9 +414,9 @@ export function TodayCard({
             <button
               type="button"
               className="btn btn-primary"
-              disabled={progress < 100 || closing}
-              title={progress < 100 ? '进度做满后才能完成' : undefined}
-              onClick={finish}
+              disabled={closing || mode === 'blocked'}
+              title={mode === 'blocked' ? blockedTitle : undefined}
+              onClick={mode === 'confirm-fill' ? requestComplete : finish}
             >
               完成
             </button>
