@@ -191,7 +191,7 @@ git commit -m "fix(web): 弹性任务完成后不再显示无效撤销"
 - Consumes: `canUndoCompletion` from Task 1；`TodayItem` from domain
 - Produces:
   - `type CompleteMode = 'direct' | 'confirm-fill' | 'blocked'`
-  - `completeMode(progress: number, unfinishedSubtaskCount: number): CompleteMode`
+  - `completeMode(progress: number, subtaskCount: number, unfinishedSubtaskCount: number): CompleteMode`
   - `TodayCard` 新 prop：`onRequestComplete: (progress: number) => void`
 
 - [ ] **Step 1: 写失败测试**
@@ -207,24 +207,28 @@ import { canUndoCompletion, completeMode } from '../src/app/completion';
 ```ts
 describe('completeMode', () => {
   it('进度满直接完成', () => {
-    expect(completeMode(100, 0)).toBe('direct');
+    expect(completeMode(100, 0, 0)).toBe('direct');
   });
 
   it('进度未满且没有子任务，先确认再补满', () => {
-    expect(completeMode(40, 0)).toBe('confirm-fill');
-    expect(completeMode(0, 0)).toBe('confirm-fill');
+    expect(completeMode(40, 0, 0)).toBe('confirm-fill');
+    expect(completeMode(0, 0, 0)).toBe('confirm-fill');
   });
 
   it('有未勾完的子任务时挡住', () => {
-    expect(completeMode(40, 2)).toBe('blocked');
+    expect(completeMode(40, 2, 2)).toBe('blocked');
   });
 
   it('父进度停在 100 但还有未勾子任务，仍然挡住', () => {
-    expect(completeMode(100, 1)).toBe('blocked');
+    expect(completeMode(100, 1, 1)).toBe('blocked');
   });
 
   it('子任务全勾完、进度满时直接完成', () => {
-    expect(completeMode(100, 0)).toBe('direct');
+    expect(completeMode(100, 2, 0)).toBe('direct');
+  });
+
+  it('子任务全勾完但进度没同步，不自动补满', () => {
+    expect(completeMode(80, 2, 0)).toBe('blocked');
   });
 });
 ```
@@ -250,14 +254,22 @@ export type CompleteMode = 'direct' | 'confirm-fill' | 'blocked';
  * 今日卡片的完成入口：
  * - 进度满：直接完成；
  * - 进度未满且没有子任务：先确认，再把进度补到 100；
- * - 有未勾完的子任务：不给完成，先勾子任务。
+ * - 有子任务但没全勾完，或者有子任务但进度还没同步：不给完成，
+ *   因为 setProgress 不接受有子任务的任务。
  */
-export function completeMode(progress: number, unfinishedSubtaskCount: number): CompleteMode {
+export function completeMode(
+  progress: number,
+  subtaskCount: number,
+  unfinishedSubtaskCount: number,
+): CompleteMode {
   if (unfinishedSubtaskCount > 0) {
     return 'blocked';
   }
   if (progress >= 100) {
     return 'direct';
+  }
+  if (subtaskCount > 0) {
+    return 'blocked';
   }
   return 'confirm-fill';
 }
@@ -271,7 +283,7 @@ Run:
 npm test -- apps/web/test/completion.test.ts
 ```
 
-Expected: PASS，6 个用例通过。
+Expected: PASS，9 个用例通过。
 
 - [ ] **Step 5: 改 TodayCard**
 
@@ -299,7 +311,9 @@ onRequestComplete,
 const unfinishedSubtasks = subtasks.filter(
   (subtask) => subtask.status !== 'done' && subtask.status !== 'archived',
 ).length;
-const mode = completeMode(progress, unfinishedSubtasks);
+const mode = completeMode(progress, subtasks.length, unfinishedSubtasks);
+const blockedTitle =
+  unfinishedSubtasks > 0 ? '先勾完子任务' : '子任务进度还没同步，刷新后再试';
 ```
 
 在 `finish` 后面加：
@@ -322,7 +336,7 @@ function requestComplete(): void {
   type="button"
   className="btn btn-primary"
   disabled={closing || mode === 'blocked'}
-  title={mode === 'blocked' ? '先勾完子任务' : undefined}
+  title={mode === 'blocked' ? blockedTitle : undefined}
   onClick={mode === 'confirm-fill' ? requestComplete : finish}
 >
   完成
