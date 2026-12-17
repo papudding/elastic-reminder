@@ -4,7 +4,7 @@
 
 **Goal:** 弹性任务完成后不再显示无效的「撤销」；今日页在进度未满时先确认，确认后把进度补到 100 再完成。
 
-**Architecture:** 在 Web 层新增纯函数 `canUndoCompletion` 与 `completeMode`，把「能不能撤销」和「完成按钮走哪条路」从 JSX 里拿出来测试。`TodayCard` 继续管理本地进度和防抖；点击完成时先 flush，再把进度未满的请求交给 `TodayPage`。`TodayPage` 用 `ConfirmDialog` 确认，确认后依次调用 `setProgress(100)` 和 `completeEntry`。有未勾完子任务的任务保持禁用，不做级联完成。
+**Architecture:** 在 Web 层新增纯函数 `canUndoCompletion` 与 `completeMode`，把「能不能撤销」和「完成按钮走哪条路」从 JSX 里拿出来测试。`TodayCard` 继续管理本地进度和防抖；点击完成时先 flush，再把进度未满的请求交给 `TodayPage`。`TodayPage` 用 `ConfirmDialog` 确认，确认后依次调用 `setProgress(100)` 和 `completeEntry`。有未勾完子任务的任务保持禁用，不做级联完成；即使父进度停在 100，只要有未勾子任务也挡住。
 
 **Tech Stack:** React 19、TypeScript、Vitest、现有 domain services 与 HTTP 仓库；不新增依赖。
 
@@ -191,7 +191,7 @@ git commit -m "fix(web): 弹性任务完成后不再显示无效撤销"
 - Consumes: `canUndoCompletion` from Task 1；`TodayItem` from domain
 - Produces:
   - `type CompleteMode = 'direct' | 'confirm-fill' | 'blocked'`
-  - `completeMode(progress: number, subtaskCount: number): CompleteMode`
+  - `completeMode(progress: number, unfinishedSubtaskCount: number): CompleteMode`
   - `TodayCard` 新 prop：`onRequestComplete: (progress: number) => void`
 
 - [ ] **Step 1: 写失败测试**
@@ -219,8 +219,12 @@ describe('completeMode', () => {
     expect(completeMode(40, 2)).toBe('blocked');
   });
 
+  it('父进度停在 100 但还有未勾子任务，仍然挡住', () => {
+    expect(completeMode(100, 1)).toBe('blocked');
+  });
+
   it('子任务全勾完、进度满时直接完成', () => {
-    expect(completeMode(100, 2)).toBe('direct');
+    expect(completeMode(100, 0)).toBe('direct');
   });
 });
 ```
@@ -248,12 +252,12 @@ export type CompleteMode = 'direct' | 'confirm-fill' | 'blocked';
  * - 进度未满且没有子任务：先确认，再把进度补到 100；
  * - 有未勾完的子任务：不给完成，先勾子任务。
  */
-export function completeMode(progress: number, subtaskCount: number): CompleteMode {
+export function completeMode(progress: number, unfinishedSubtaskCount: number): CompleteMode {
+  if (unfinishedSubtaskCount > 0) {
+    return 'blocked';
+  }
   if (progress >= 100) {
     return 'direct';
-  }
-  if (subtaskCount > 0) {
-    return 'blocked';
   }
   return 'confirm-fill';
 }
@@ -289,10 +293,13 @@ onRequestComplete: (progress: number) => void;
 onRequestComplete,
 ```
 
-在进度状态与 effects 之后加：
+在进度状态与 effects 之后加。`done` 和 `archived` 都算子任务已勾完，其余算未勾：
 
 ```ts
-const mode = completeMode(progress, subtasks.length);
+const unfinishedSubtasks = subtasks.filter(
+  (subtask) => subtask.status !== 'done' && subtask.status !== 'archived',
+).length;
+const mode = completeMode(progress, unfinishedSubtasks);
 ```
 
 在 `finish` 后面加：
