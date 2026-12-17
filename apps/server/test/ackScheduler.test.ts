@@ -98,7 +98,12 @@ function planFor(entryId: string, overrides: Partial<DayPlan['entries'][number]>
   };
 }
 
-function harness(options: { at: string; plan?: DayPlan; senderConfigured?: boolean }) {
+function harness(options: {
+  at: string;
+  plan?: DayPlan;
+  routine?: Task;
+  senderConfigured?: boolean;
+}) {
   const store = memoryStore();
   const sent: Notification[] = [];
   let now = new Date(options.at);
@@ -113,7 +118,7 @@ function harness(options: { at: string; plan?: DayPlan; senderConfigured?: boole
   const scheduler = createAckScheduler({
     store,
     routines: { materializeForDate: async () => options.plan ?? planFor('entry-1') },
-    tasks: { list: async () => [routine()] },
+    tasks: { list: async () => [options.routine ?? routine()] },
     sender,
     clock: { now: () => now },
     secret: 'test-secret',
@@ -203,5 +208,49 @@ describe('固定项到点提醒（确认 / 3 分钟重试 / 5 次放弃）', () 
 
     expect(await h.tick()).toBe(0);
     expect(h.store.get('entry-1')).toBeNull();
+  });
+
+  it('今天挪过时段就按新时段提醒，不再按固定时间响', async () => {
+    const h = harness({
+      at: '2026-12-12T10:00:00+08:00',
+      plan: planFor('entry-1', {
+        recommendedSlot: { start: '15:00', end: '15:30' },
+        suggestedSlot: { start: '10:00', end: '10:30' },
+      }),
+    });
+
+    expect(await h.tick()).toBe(0);
+    expect(h.sent).toHaveLength(0);
+
+    h.at('2026-12-12T14:59:00+08:00');
+    expect(await h.tick()).toBe(0);
+
+    h.at('2026-12-12T15:00:00+08:00');
+    expect(await h.tick()).toBe(1);
+    expect(h.store.get('entry-1')?.attempts).toBe(1);
+  });
+
+  it('条目还没排时段时退回固定时间', async () => {
+    const h = harness({
+      at: '2026-12-12T10:00:00+08:00',
+      plan: planFor('entry-1', { recommendedSlot: null }),
+    });
+
+    expect(await h.tick()).toBe(1);
+  });
+
+  it('没设固定时间的固定项不提醒（手动给了时段也不提醒）', async () => {
+    const h = harness({
+      at: '2026-12-12T10:00:00+08:00',
+      plan: planFor('entry-1', { recommendedSlot: null }),
+      routine: routine({ fixedTime: null }),
+    });
+    const slotted = harness({
+      at: '2026-12-12T10:00:00+08:00',
+      routine: routine({ fixedTime: null }),
+    });
+
+    expect(await h.tick()).toBe(0);
+    expect(await slotted.tick()).toBe(0);
   });
 });

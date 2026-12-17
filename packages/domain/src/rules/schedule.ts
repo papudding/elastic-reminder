@@ -1,6 +1,7 @@
 import type { BusyBlock, DayType, TaskWeight, TimeSlot, TodayEntrySource } from '../model/index.js';
 import {
-  DAY_WINDOW_END,
+  DAY_WINDOW_END_WEEKEND,
+  DAY_WINDOW_END_WORKDAY,
   DAY_WINDOW_START_WORKDAY,
   DAY_WINDOW_START_WEEKEND,
   LUNCH_END,
@@ -143,29 +144,34 @@ export function suggestSlots(
   return suggestions;
 }
 
-/** 排布窗口的四个可配置点，来自设置。 */
+/** 排布窗口的六个可配置点，来自设置。 */
 export interface SchedulingSettings {
   windowStartWorkday: string;
+  windowEndWorkday: string;
   windowStartWeekend: string;
+  windowEndWeekend: string;
   lunchStart: string;
   lunchEnd: string;
 }
 
 export const DEFAULT_SCHEDULING: SchedulingSettings = {
   windowStartWorkday: DAY_WINDOW_START_WORKDAY,
+  windowEndWorkday: DAY_WINDOW_END_WORKDAY,
   windowStartWeekend: DAY_WINDOW_START_WEEKEND,
+  windowEndWeekend: DAY_WINDOW_END_WEEKEND,
   lunchStart: LUNCH_START,
   lunchEnd: LUNCH_END,
 };
 
-/** 一天的可排布窗口：起点按工作日/周末分别取设置值。 */
+/** 一天的可排布窗口：起点和终点按工作日/周末分别取设置值。 */
 export function schedulingWindow(
   dayType: DayType,
   settings: SchedulingSettings = DEFAULT_SCHEDULING,
 ): TimeSlot {
+  const weekend = dayType === 'weekend';
   return {
-    start: dayType === 'weekend' ? settings.windowStartWeekend : settings.windowStartWorkday,
-    end: DAY_WINDOW_END,
+    start: weekend ? settings.windowStartWeekend : settings.windowStartWorkday,
+    end: weekend ? settings.windowEndWeekend : settings.windowEndWorkday,
   };
 }
 
@@ -188,6 +194,59 @@ export function withLunchBreak(
       source: 'manual',
     },
   ];
+}
+
+export interface FreeSchedulingInput {
+  date: string;
+  dayType: DayType;
+  busyBlocks: readonly BusyBlock[];
+  /** 已经排上的时段：排新时段时要绕开。 */
+  occupied?: readonly TimeSlot[];
+  settings?: SchedulingSettings;
+  /** 今天会把窗口起点夹到当前时间。 */
+  now?: Date;
+}
+
+/**
+ * 当天真正能排任务的空档：窗口起点 → 终点，扣掉午休、忙碌时段与已占用时段。
+ * AI 提示词和落库前校验共用这一套口径，避免模型排进午休或窗口外。
+ */
+export function freeSchedulingWindows(input: FreeSchedulingInput): TimeSlot[] {
+  const settings = input.settings ?? DEFAULT_SCHEDULING;
+  const now = input.now ?? new Date();
+  const range = effectiveSchedulingRange(
+    input.date,
+    schedulingWindow(input.dayType, settings),
+    now,
+  );
+  const occupiedBlocks: BusyBlock[] = (input.occupied ?? []).map((slot, index) => ({
+    id: `occupied-${index}`,
+    start: slot.start,
+    end: slot.end,
+    label: '',
+    note: '',
+    remindMinutes: null,
+    remindPaused: false,
+    allDay: false,
+    source: 'manual',
+  }));
+  return freeWindows(range, [
+    // 与 suggestSlots 一致：全天日程不占排布时段。
+    ...withLunchBreak(input.busyBlocks.filter((block) => !block.allDay), settings),
+    ...occupiedBlocks,
+  ]);
+}
+
+/** 时段必须完整落在某一条空档里；跨午休、跨忙碌时段或窗口外都不行。 */
+export function slotFitsWindows(slot: TimeSlot, windows: readonly TimeSlot[]): boolean {
+  const start = toMinutes(slot.start);
+  const end = toMinutes(slot.end);
+  if (start >= end) {
+    return false;
+  }
+  return windows.some(
+    (window) => toMinutes(window.start) <= start && end <= toMinutes(window.end),
+  );
 }
 
 function localDateOf(date: Date): string {

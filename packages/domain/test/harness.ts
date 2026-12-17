@@ -40,7 +40,8 @@ export function createHarness(
 
   const taskPool = new TaskPoolService({ tasks, clock, ids });
   const today = new TodayService({ dayPlans, tasks, clock, ids });
-  const draw = new DrawService({ tasks, dayPlans, dayContexts, settings, clock, ids, random, advisor });
+  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks, settings, clock });
+  const draw = new DrawService({ tasks, dayPlans, dayContexts, settings, clock, ids, random, advisor, schedule });
   const routines = new RoutineService({ taskPool, tasks, dayPlans, dayContexts, clock, ids });
   const dayContext = new DayContextService({ dayContexts, ids });
   const settingsService = new SettingsService({ settings });
@@ -51,7 +52,6 @@ export function createHarness(
   const stats = new StatsService({ dayPlans, tasks, settings, stale });
   const exportService = new ExportService({ tasks, dayPlans, settings, dayContexts, clock });
   const importService = new ImportService({ tasks, dayPlans, settings, dayContexts });
-  const schedule = new ScheduleService({ dayPlans, dayContexts, tasks, settings, clock });
 
   return {
     tasks,

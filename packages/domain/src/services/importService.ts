@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ConflictError } from '../errors.js';
 import {
   closingTimeIssue,
+  schedulingWindowIssue,
   dayContextSchema,
   dayPlanSchema,
   migrateSettings,
@@ -92,6 +93,10 @@ export class ImportService {
       const closingIssue = closingTimeIssue(settings);
       if (closingIssue !== null) {
         throw new ConflictError(closingIssue);
+      }
+      const windowIssue = schedulingWindowIssue(settings);
+      if (windowIssue !== null) {
+        throw new ConflictError(windowIssue);
       }
       await this.deps.settings.save(settings);
     }

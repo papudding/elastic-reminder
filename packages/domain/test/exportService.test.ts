@@ -13,7 +13,7 @@ describe('exportAll（NFR-06）', () => {
     const bundle = await harness.exportService.exportAll();
 
     expect(bundle.version).toBe(1);
-    expect(bundle.exportedAt).toBe('2026-12-11T09:00:00.000Z');
+    expect(bundle.exportedAt).toBe('2026-12-11T01:00:00.000Z');
     expect(bundle.tasks.map((task) => task.title).sort()).toEqual(['写报告', '第一章', '读厚书'].sort());
     expect(bundle.tasks.find((task) => task.title === '写报告')?.progress).toBe(40);
     expect(bundle.tasks.find((task) => task.title === '读厚书')?.progress).toBe(100);

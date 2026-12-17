@@ -7,7 +7,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-01 | P0 | `domain/src/services/taskPoolService.ts`、`server/src/routes/tasks.ts`、`web/src/components/PoolTaskCard.tsx` | 已实现 |
-| FR-02 | P0 | `taskPoolService.addSubtask / toggleSubtask / removeSubtask` | 已实现（拆错了可在子任务行上「撤销」；动过的子任务不给删，提示走归档） |
+| FR-02 | P0 | `taskPoolService.addSubtask / toggleSubtask / removeSubtask`、`web/src/components/PoolTaskCard.tsx`、`web/src/components/TodayCard.tsx` | 已实现（任务库与今日卡片都能直接拆子任务；拆错了可在子任务行上「撤销」，动过的子任务不给删，提示走归档） |
 | FR-03 | P0 | `taskPoolService.setProgress`、`domain/src/rules/progress.ts` | 已实现 |
 | FR-04 | P0 | `model/task.ts`（`tags` / `weight`）、快速加任务与编辑表单 | 已实现 |
 | FR-05 | P1 | `model/task.ts`（`estimatedMinutes`）、快速加任务与编辑表单录入、卡片展示 | 已实现 |
@@ -31,7 +31,7 @@
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
 | FR-20 | P0 | `domain/src/services/todayService.ts`（`getToday`） | 已实现 |
-| FR-21 | P0 | `todayService.recycleUnfinished`、`dailyFlowService.closeDay` | 已实现 |
+| FR-21 | P0 | `todayService.recycleUnfinished`、`dailyFlowService.closeDay`、`todayService.syncTodayStatus`（清单与任务状态双向对账） | 已实现（「今天」却不在清单的放回库；清单里有条目却还写着「在库」的归位成今天，任务库徽标与「放进今日」不再和今日清单打架） |
 | FR-22 | P0 | `todayService.returnToPool` | 已实现 |
 | FR-23 | P0 | `rules/progress.deriveProgress` | 已实现 |
 | FR-24 | P0 | `todayService.completeEntry`、`rules/status.ts`、`taskPoolService.archiveTask / restoreTask` | 已实现（归档可在任务库查看并放回库里，进度归零） |
@@ -72,10 +72,10 @@
 
 | 编号 | 优先级 | 落点 | 状态 |
 | --- | --- | --- | --- |
-| FR-70 | P1 | `drawService.draw`（AI 分支）、`apps/server/src/ai/suggestionMap.ts`（提示词 + 输出校验）、`packages/domain/src/rules/history.ts`（近 7 天完成情况）、`today_entries.ai_reason`、今日卡片「AI：…」 | 已实现（提示词含候选、当天约束与近期完成情况；换掉/放回会写 `tasks.rejected_at`，下次提示词点名「别再推荐」） |
+| FR-70 | P1 | `drawService.draw`（AI 分支）、`apps/server/src/ai/suggestionMap.ts`（提示词 + 输出校验）、`packages/domain/src/rules/history.ts`（近 7 天完成情况）、`today_entries.ai_reason`、今日卡片「AI：…」 | 已实现（提示词含候选、当天忙碌时段、可排空档、午休、当前时间与近期完成情况；换掉/放回会写 `tasks.rejected_at`，下次提示词点名「别再推荐」） |
 | FR-71 | P1 | `packages/domain/src/rules/rhythm.ts`、`apps/server/src/ai/suggestionMap.ts`（节奏提醒段落）、`apps/web/src/data/httpAdvisor.ts` | 已实现（口径：近 90 天、样本 ≥3、完成率 <50% 才提醒避开；只统计排过建议时段的弹性条目，提醒只进 AI 提示词） |
 | FR-72 | P1 | `drawService.applySuggestions`（非法 id 丢弃、名额截断、强制一条轻量）+ 既有「换一条 / 放进今日」作为人工纠偏 | 已实现 |
-| FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`、`domain/src/rules/durationBias.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略、设置页「排布校准」 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；习惯学习按「排布原值 vs 用户改成的时长」学一个全局倍数：近 14 天 ≥3 条调整才生效、夹在 0.5～2 倍、排布时把 `suggested_slot` 一起落库，自动排进去的不算调整；拖拽改为点选调整） |
+| FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`（`freeSchedulingWindows` / `slotFitsWindows`）、`domain/src/rules/durationBias.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略、设置页「排布校准」 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；从工作日 / 周末各自的起点到终点（工作日默认 17:00，周末默认 22:00）扣掉午休、忙碌与已占用时段；AI 建议时段落库前按同一套空档校验，不合格的丢掉再走规则补位；习惯学习按「排布原值 vs 用户改成的时长」学一个全局倍数：近 14 天 ≥3 条调整才生效、夹在 0.5～2 倍、排布时把 `suggested_slot` 一起落库，自动排进去的不算调整；拖拽改为点选调整） |
 | FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/ChatSheet.tsx`（已把「说一句」并入 AI 对话） | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期已支持） |
 | FR-76 | P2 | `apps/server/src/routes/external.ts`、`POST /api/external/tasks`、`PATCH /api/external/tasks/:id`、`DELETE /api/external/tasks/:id` | 已实现（只允许在库弹性任务的标题 / 备注 / 标签 / 轻重 / 预估耗时） |
 
@@ -125,7 +125,8 @@
 | --- | --- | --- |
 | 今日时间线视图 | `apps/web/src/app/timeline.ts`（纯函数：窗口、分道、时刻线）、`apps/web/src/components/DayTimeline.tsx`、今日页「列表 / 时间线」切换（`elastic-reminder.today-view`） | 已实现，10 项单测；点块回列表并定位卡片；固定项按周期着色 |
 | 语音输入的可用性提示 | `apps/web/src/app/voice.ts`（`voiceAvailability` / `voiceHint`）、AI 对话 | 已实现，4 项单测；http 打开提示换 https，无接口的浏览器提示改打字；语音只在 https 或 localhost 生效（Web Speech 的硬限制） |
-| 固定项到点确认提醒（FR-52 增补） | `apps/server/src/ack/scheduler.ts`（到点推送 / 3 分钟重试 / 5 次放弃）、`ack/store.ts`（`routine_acks` 表）、`ack/token.ts`（HMAC 签名链接）、`routes/ack.ts`（`GET /ack/:date/:entryId` 确认页 + `/api/ack` 状态与确认接口）、清单页「已开始 / 已提醒 n/5 / 本次没开始」 | 已实现，14 项单测（调度 7、路由 7）；Bark 推送带 `url`，点开即确认；确认后不再提醒，5 次没确认记 `abandoned` |
+| 固定项到点确认提醒（FR-52 增补） | `apps/server/src/ack/scheduler.ts`（到点推送 / 3 分钟重试 / 5 次放弃 / 到点时间取条目当日时段）、`ack/store.ts`（`routine_acks` 表）、`ack/token.ts`（HMAC 签名链接）、`routes/ack.ts`（`GET /ack/:date/:entryId` 确认页 + `/api/ack` 状态与确认接口）、清单页「已开始 / 已提醒 n/5 / 本次没开始」 | 已实现，18 项单测（调度 10、路由 8）；Bark 推送带 `url`，点开即确认；到点时间跟条目当天实际排的时段走，挪过时段就按新时段提醒；确认后不再提醒，5 次没确认记 `abandoned`；页面开着每 20 秒对一次 `/api/ack`，切回前台补一次整页读，「确认开始」不用切页签才出现（真实浏览器验证过） |
+| 弹性任务开始前提醒（FR-52 增补） | `apps/server/src/reminders/taskStartScheduler.ts`、`settings.taskRemindMinutes`、设置页「任务开始前提醒」 | 已实现，7 项单测；按今日条目实际时段提前 N 分钟推 Bark（默认 10 分钟，可关），挪时段后按新时段再提醒；到点前才排进来的任务会按剩余分钟补一条，开始后 5 分钟内还补最后一条；固定项不重复推，仍走到点确认提醒 |
 | 固定项的固定时间 | `task.fixedTime`（`HH:mm`）、`suggestSlots` 的 `fixedStart`、`RoutineService.setFixedTime`、固定项页的时间输入 | 已实现；SQLite 加 `fixed_time` 列（SCHEMA_VERSION 7），排布钉点、当天立即挪位，8 项单测（规则 3、服务 3、迁移 2） |
 
 

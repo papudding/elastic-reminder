@@ -1,4 +1,10 @@
-import { toMinutes, type BusyBlock, type CreateBusyBlockInput } from '@elastic-reminder/domain';
+import {
+  toMinutes,
+  type BusyBlock,
+  type CreateBusyBlockInput,
+  type DayType,
+  type SchedulingSettings,
+} from '@elastic-reminder/domain';
 
 export interface SlotBlock {
   key: string;
@@ -7,21 +13,41 @@ export interface SlotBlock {
   end: string;
 }
 
-/** FR-42：抽取前勾选「今天哪几个时段有空」，块划分与一天窗口 09:00–22:00 对齐。 */
-export const SLOT_BLOCKS: readonly SlotBlock[] = [
-  { key: 'morning', label: '上午', start: '09:00', end: '12:00' },
-  // 12:00–14:00 是固定午休，不排任务，所以不再提供「午间」这一块。
-  { key: 'afternoon', label: '下午', start: '14:00', end: '18:00' },
-  { key: 'evening', label: '晚上', start: '18:00', end: '22:00' },
-];
+/** FR-42：按排布窗口与午休切块；午休本身不提供「有空」选项。 */
+export function slotBlocks(
+  settings?: SchedulingSettings,
+  dayType: DayType = 'workday',
+): SlotBlock[] {
+  const weekend = dayType === 'weekend';
+  const start = weekend
+    ? settings?.windowStartWeekend ?? '10:00'
+    : settings?.windowStartWorkday ?? '09:00';
+  const end = weekend
+    ? settings?.windowEndWeekend ?? '22:00'
+    : settings?.windowEndWorkday ?? '17:00';
+  const lunchStart = settings?.lunchStart ?? '12:00';
+  const lunchEnd = settings?.lunchEnd ?? '14:00';
+  const eveningStart = lunchEnd > '18:00' ? lunchEnd : '18:00';
+  const capAtEnd = (time: string): string => (toMinutes(time) < toMinutes(end) ? time : end);
+  return [
+    { key: 'morning', label: '上午', start, end: capAtEnd(lunchStart) },
+    { key: 'afternoon', label: '下午', start: lunchEnd, end: capAtEnd('18:00') },
+    { key: 'evening', label: '晚上', start: eveningStart, end },
+  ].filter((block) => toMinutes(block.start) < toMinutes(block.end));
+}
+
+export const SLOT_BLOCKS: readonly SlotBlock[] = slotBlocks();
 
 export interface SlotChoice extends SlotBlock {
   /** 已有忙碌时段压着的块不可勾选。 */
   occupied: boolean;
 }
 
-export function slotChoices(busyBlocks: readonly BusyBlock[]): SlotChoice[] {
-  return SLOT_BLOCKS.map((block) => ({
+export function slotChoices(
+  busyBlocks: readonly BusyBlock[],
+  options: { settings?: SchedulingSettings; dayType?: DayType } = {},
+): SlotChoice[] {
+  return slotBlocks(options.settings, options.dayType).map((block) => ({
     ...block,
     occupied: busyBlocks.some(
       (busy) => toMinutes(busy.start) < toMinutes(block.end) && toMinutes(busy.end) > toMinutes(block.start),

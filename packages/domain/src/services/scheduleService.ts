@@ -1,4 +1,4 @@
-import { todayEntrySchema, type DayPlan } from '../model/index.js';
+import { todayEntrySchema, type DayContext, type DayPlan } from '../model/index.js';
 import type {
   Clock,
   DayContextRepository,
@@ -18,6 +18,7 @@ import {
   toMinutes,
   withLunchBreak,
   type SchedulableItem,
+  type SchedulingSettings,
 } from '../rules/index.js';
 
 export interface ScheduleServiceDeps {
@@ -97,13 +98,91 @@ export class ScheduleService {
     return next;
   }
 
+  /**
+   * 自动排出来的时段如果压到午休或跑出排布窗口，说明设置已经变了（或 AI 当初排错），
+   * 清掉后按当前设置重排。手动调整过的时段不动：suggestedSlot 对不上就视为用户改过。
+   */
+  private async clearInvalidAutoSlots(
+    date: string,
+    plan: DayPlan,
+    context: DayContext,
+    settings: SchedulingSettings,
+  ): Promise<DayPlan> {
+    const range = schedulingWindow(context.dayType, settings);
+    const rangeStart = toMinutes(range.start);
+    const rangeEnd = toMinutes(range.end);
+    const lunchStart = toMinutes(settings.lunchStart);
+    const lunchEnd = toMinutes(settings.lunchEnd);
+    const busy = context.busyBlocks
+      .filter((block) => !block.allDay)
+      .map((block) => ({ start: toMinutes(block.start), end: toMinutes(block.end) }));
+    const entries = [];
+    let changed = false;
+    for (const entry of plan.entries) {
+      const slot = entry.recommendedSlot;
+      if (slot === null || entry.completedAt !== null || entry.skippedAt !== null) {
+        entries.push(entry);
+        continue;
+      }
+      const task = await this.deps.tasks.get(entry.taskId);
+      if (task === null || task.kind !== 'flexible') {
+        entries.push(entry);
+        continue;
+      }
+      const autoSlot =
+        entry.suggestedSlot !== null &&
+        entry.suggestedSlot.start === slot.start &&
+        entry.suggestedSlot.end === slot.end;
+      const aiSlot = entry.suggestedSlot === null && entry.aiReason !== '';
+      if (!autoSlot && !aiSlot) {
+        // 用户手动改过的时段保留，哪怕压在午休上。
+        entries.push(entry);
+        continue;
+      }
+      const start = toMinutes(slot.start);
+      const end = toMinutes(slot.end);
+      const others = plan.entries
+        .filter(
+          (other) =>
+            other.id !== entry.id &&
+            other.recommendedSlot !== null &&
+            other.completedAt === null &&
+            other.skippedAt === null,
+        )
+        .map((other) => ({
+          start: toMinutes(other.recommendedSlot?.start ?? '00:00'),
+          end: toMinutes(other.recommendedSlot?.end ?? '00:00'),
+        }));
+      const collides = [...busy, ...others].some((block) => start < block.end && block.start < end);
+      const invalid =
+        start >= end ||
+        start < rangeStart ||
+        end > rangeEnd ||
+        (start < lunchEnd && lunchStart < end) ||
+        collides;
+      if (invalid) {
+        entries.push({ ...entry, recommendedSlot: null });
+        changed = true;
+        continue;
+      }
+      entries.push(entry);
+    }
+    const next: DayPlan = { date, entries };
+    if (changed) {
+      await this.deps.dayPlans.save(next);
+    }
+    return next;
+  }
+
   async recommendSlots(date: string, options: { replan?: boolean } = {}): Promise<DayPlan> {
     let plan = await this.deps.dayPlans.get(date);
     plan = await this.stripUntimedRoutineSlots(date, plan);
+    const context = (await this.deps.dayContexts.get(date)) ?? defaultDayContext(date);
+    const scheduling = await this.deps.settings.get();
+    plan = await this.clearInvalidAutoSlots(date, plan, context, scheduling);
     if (options.replan === true) {
       plan = await this.clearUntouchedSlots(date, plan);
     }
-    const context = (await this.deps.dayContexts.get(date)) ?? defaultDayContext(date);
 
     const pending: SchedulableItem[] = [];
     const occupied = plan.entries
@@ -144,7 +223,6 @@ export class ScheduleService {
     const { ratio } = await this.biasFor(date);
 
     // 窗口起点与午休都可配置（设置 → 排布窗口）。
-    const scheduling = await this.deps.settings.get();
     const range = effectiveSchedulingRange(
       date,
       schedulingWindow(context.dayType, scheduling),

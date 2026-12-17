@@ -11,6 +11,11 @@ import type {
   TaskWeight,
   TimeSlot,
 } from '@elastic-reminder/domain';
+import {
+  freeSchedulingWindows,
+  schedulingWindow,
+  type SchedulingSettings,
+} from '@elastic-reminder/domain';
 
 export interface RawSuggestion {
   taskId: string;
@@ -115,11 +120,34 @@ export function buildDrawPrompt(input: {
   count: number;
   history?: HistorySummary | null;
   rhythm?: readonly RhythmHint[] | null;
+  /** 排布窗口与午休；给了才把可排空档写进提示词。 */
+  scheduling?: SchedulingSettings;
+  /** 当前时间；今天会用它把已经过去的空档去掉。 */
+  now?: Date;
 }): string {
+  const now = input.now ?? new Date();
   const busy =
     input.context.busyBlocks.length === 0
       ? '无'
       : input.context.busyBlocks.map((block) => `${block.start}–${block.end}`).join('、');
+  const scheduling = input.scheduling;
+  const range = scheduling === undefined ? null : schedulingWindow(input.context.dayType, scheduling);
+  const windows =
+    scheduling === undefined
+      ? null
+      : freeSchedulingWindows({
+          date: input.date,
+          dayType: input.context.dayType,
+          busyBlocks: input.context.busyBlocks,
+          settings: scheduling,
+          now,
+        });
+  const windowText =
+    windows === null
+      ? ''
+      : windows.length === 0
+        ? '没有空档'
+        : windows.map((window) => `${window.start}–${window.end}`).join('、');
   const rejected = input.candidates
     .filter((candidate) => candidate.rejectedToday === true)
     .map((candidate) => `「${candidate.title}」`);
@@ -132,6 +160,13 @@ export function buildDrawPrompt(input: {
   return [
     `你是弹性任务清单的抽取助手。日期 ${input.date}，日类型 ${input.context.dayType}。`,
     `当天忙碌时段：${busy}。`,
+    ...(windows === null || scheduling === undefined || range === null
+      ? []
+      : [
+          `现在是 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}；` +
+            `当天能排的空档只有：${windowText}。`,
+          `午休 ${scheduling.lunchStart}–${scheduling.lunchEnd}、排布窗口 ${range.start}–${range.end} 之外都不能安排。`,
+        ]),
     ...(input.history === undefined || input.history === null ? [] : historyLines(input.history)),
     ...(input.rhythm === undefined || input.rhythm === null || input.rhythm.length === 0
       ? []
@@ -140,7 +175,9 @@ export function buildDrawPrompt(input: {
     `请从下面候选里挑出最适合今天的 ${input.count} 条，兼顾轻重与标签多样性，` +
       '碎片时间优先轻量任务，需要专注的任务放在较长的空闲段。',
     '只能推荐下面列出的 id，不要发明任务。每条给一句简短中文理由；' +
-      '能为某条安排时段时给 slot（HH:mm，必须落在空闲段内），否则 slot 置 null。',
+      (windows === null
+        ? '能为某条安排时段时给 slot（HH:mm，必须落在空闲段内），否则 slot 置 null。'
+        : 'slot 必须完整落在上面某一条空档内，不能早于现在；放不下或会跨午休就把 slot 置 null。'),
     '候选：',
     ...lines,
   ].join('\n');

@@ -204,7 +204,7 @@ describe('returnToPool', () => {
 
     await harness.today.returnToPool(DATE, drawn.entries[0]?.id ?? '');
 
-    expect((await harness.tasks.get(task.id))?.lastRejectedAt).toBe('2026-12-11T09:00:00.000Z');
+    expect((await harness.tasks.get(task.id))?.lastRejectedAt).toBe('2026-12-11T01:00:00.000Z');
   });
 });
 
@@ -237,7 +237,7 @@ describe('replaceEntry', () => {
 
     await harness.today.replaceEntry(DATE, entry?.id ?? '', inPool.id);
 
-    expect((await harness.tasks.get(inToday.id))?.lastRejectedAt).toBe('2026-12-11T09:00:00.000Z');
+    expect((await harness.tasks.get(inToday.id))?.lastRejectedAt).toBe('2026-12-11T01:00:00.000Z');
     expect((await harness.tasks.get(inPool.id))?.lastRejectedAt).toBeNull();
   });
 

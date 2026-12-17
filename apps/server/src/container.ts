@@ -122,6 +122,13 @@ export function createContainer(
           baseURL: config.deepseek.baseURL,
         });
   const resolveAdvisor: AdvisorResolver = options.resolveAdvisor ?? (() => advisor);
+  const schedule = new ScheduleService({
+    dayPlans: repositories.dayPlans,
+    dayContexts: repositories.dayContexts,
+    tasks: repositories.tasks,
+    settings: repositories.settings,
+    clock: systemClock,
+  });
   const draw = new DrawService({
     tasks: repositories.tasks,
     dayPlans: repositories.dayPlans,
@@ -131,6 +138,7 @@ export function createContainer(
     ids: uuidGenerator,
     random: systemRandom,
     advisor,
+    schedule,
   });
   const routines = new RoutineService({
     taskPool,
@@ -201,13 +209,7 @@ export function createContainer(
         dayContexts: repositories.dayContexts,
         clock: systemClock,
       }),
-      schedule: new ScheduleService({
-        dayPlans: repositories.dayPlans,
-        dayContexts: repositories.dayContexts,
-        tasks: repositories.tasks,
-        settings: repositories.settings,
-        clock: systemClock,
-      }),
+      schedule,
     },
   };
 

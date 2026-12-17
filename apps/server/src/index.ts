@@ -9,6 +9,7 @@ import { createFileReviewRunStore } from './review/reviewRunStore.js';
 import { createNodeScheduler } from './review/nodeScheduler.js';
 import { createAckScheduler } from './ack/scheduler.js';
 import { createBusyScheduler } from './reminders/busyScheduler.js';
+import { createTaskStartScheduler } from './reminders/taskStartScheduler.js';
 import { createOverdueScheduler } from './overdue/overdueScheduler.js';
 import { createDueNoticeScheduler } from './due/dueNoticeScheduler.js';
 import { createDueDigestScheduler } from './due/dueDigestScheduler.js';
@@ -53,6 +54,15 @@ const busyScheduler = createBusyScheduler({
   clock: { now: () => new Date() },
 });
 
+// 弹性任务开始前提醒：按今日条目实际排的时段提前 N 分钟推一条；固定项仍走到点确认提醒。
+const taskStartScheduler = createTaskStartScheduler({
+  today: container.services.today,
+  settings: container.repositories.settings,
+  sender: bark,
+  clock: { now: () => new Date() },
+  publicUrl: config.publicUrl,
+});
+
 const app = createApp(container, {
   token: config.token,
   externalToken: config.externalToken,
@@ -83,4 +93,5 @@ overdueScheduler.start();
   }).start();
   ackScheduler.start();
   busyScheduler.start();
+  taskStartScheduler.start();
 });

@@ -72,7 +72,8 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
 
   function row(item: TodayItem) {
         const ack = acks.get(item.entry.id) ?? null;
-        const time = item.task.fixedTime ?? (item.entry.recommendedSlot ? '今天之内' : '今天之内');
+        // 跟「到点提醒」同一个口径：今天挪过时段就显示新时段，没排时段才退回固定时间。
+        const time = item.entry.recommendedSlot?.start ?? item.task.fixedTime ?? '今天之内';
         const meta =
           ack?.status === 'confirmed'
             ? `已开始 ${clockOf(ack.confirmedAt)}`

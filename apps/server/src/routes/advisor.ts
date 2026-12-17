@@ -89,6 +89,8 @@ export function advisorRouter(container: ServerContainer): Router {
       res.status(503).json({ error: '未配置 AI 服务：服务端没有 DEEPSEEK_API_KEY，抽取走规则' });
       return;
     }
+    // 排布窗口和午休由服务端设置补齐：页面只传当天忙碌时段，不再自己猜窗口。
+    const scheduling = await settings.getSettings();
     let suggestions: DrawSuggestion[];
     try {
       suggestions = await advisor.recommendFromCandidates({
@@ -103,6 +105,8 @@ export function advisorRouter(container: ServerContainer): Router {
         count: body.count,
         history: body.history,
         rhythm: body.rhythm,
+        scheduling,
+        now: new Date(),
       });
     } catch (error) {
       res.status(502).json({ error: `AI 服务调用失败：${error instanceof Error ? error.message : '未知错误'}` });

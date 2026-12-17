@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import {
   CLOSING_NODE,
+  DAY_WINDOW_END_WEEKEND,
+  DAY_WINDOW_END_WORKDAY,
+  DAY_WINDOW_START_WEEKEND,
+  DAY_WINDOW_START_WORKDAY,
   DRAW_COUNT_MAX,
   DRAW_COUNT_MIN,
   REVIEW_NODES,
   SKIP_SUGGEST_THRESHOLD,
   STALE_FREEZE_DAYS,
   STALE_REMIND_DAYS,
+  TASK_REMIND_MINUTES,
 } from '../constants.js';
 import { hhmmSchema } from './common.js';
 
@@ -29,14 +34,24 @@ export const settingsSchema = z.object({
   drawEngine: drawEngineSchema.default('rule'),
   workdayTagRatio: tagRatioSchema.default({ work: 0.7, personal: 0.3 }),
   weekendTagRatio: tagRatioSchema.default({ work: 0.3, personal: 0.7 }),
-  /** 排布窗口：工作日起点、周末起点、午休起止，都可以在设置里改。 */
-  windowStartWorkday: hhmmSchema.default('09:00'),
-  windowStartWeekend: hhmmSchema.default('10:00'),
+  /** 排布窗口：工作日/周末各自的起点与终点、午休起止，都可以在设置里改。 */
+  windowStartWorkday: hhmmSchema.default(DAY_WINDOW_START_WORKDAY),
+  windowEndWorkday: hhmmSchema.default(DAY_WINDOW_END_WORKDAY),
+  windowStartWeekend: hhmmSchema.default(DAY_WINDOW_START_WEEKEND),
+  windowEndWeekend: hhmmSchema.default(DAY_WINDOW_END_WEEKEND),
   lunchStart: hhmmSchema.default('12:00'),
   lunchEnd: hhmmSchema.default('14:00'),
   reviewNodes: z.array(hhmmSchema).default([...REVIEW_NODES]),
   /** 收官时间：到点把未完成的全部留库、没打卡的固定项收起。 */
   closingTime: hhmmSchema.default(CLOSING_NODE),
+  /** 弹性任务开始前几分钟推 Bark；null = 不提醒，0 = 到点提醒。 */
+  taskRemindMinutes: z
+    .number({ error: '提前分钟需在 0～120 之间' })
+    .int('提前分钟需在 0～120 之间')
+    .min(0, '提前分钟需在 0～120 之间')
+    .max(120, '提前分钟需在 0～120 之间')
+    .nullable()
+    .default(TASK_REMIND_MINUTES),
   notificationsEnabled: z.boolean().default(true),
   staleRemindDays: z.number().int().positive().default(STALE_REMIND_DAYS),
   staleFreezeDays: z.number().int().positive().default(STALE_FREEZE_DAYS),
@@ -92,6 +107,17 @@ export function closingTimeIssue(settings: Settings): string | null {
   }
   if (settings.reviewNodes.some((node) => node >= settings.closingTime)) {
     return '收官时间要晚于所有回顾节点';
+  }
+  return null;
+}
+
+/** 排布窗口的终点必须晚于同一天的起点；返回 null 表示合法。 */
+export function schedulingWindowIssue(settings: Settings): string | null {
+  if (settings.windowEndWorkday <= settings.windowStartWorkday) {
+    return '工作日终点要晚于工作日起点';
+  }
+  if (settings.windowEndWeekend <= settings.windowStartWeekend) {
+    return '周末终点要晚于周末起点';
   }
   return null;
 }

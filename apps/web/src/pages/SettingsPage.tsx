@@ -225,7 +225,7 @@ export function SettingsPage() {
       </label>
 
       <h3 className="section-title">排布窗口</h3>
-      <p className="muted">排任务和抽取都按这套窗口走：起点之前、午休之间不安排。</p>
+      <p className="muted">排任务和抽取都按这套窗口走：起点之前、终点之后、午休之间不安排。</p>
 
       <label className="field">
         <span>工作日起点</span>
@@ -238,12 +238,32 @@ export function SettingsPage() {
       </label>
 
       <label className="field">
+        <span>工作日终点</span>
+        <input
+          className="input input-slot-time"
+          type="time"
+          value={settings.windowEndWorkday}
+          onChange={(event) => void save({ windowEndWorkday: event.target.value })}
+        />
+      </label>
+
+      <label className="field">
         <span>周末起点</span>
         <input
           className="input input-slot-time"
           type="time"
           value={settings.windowStartWeekend}
           onChange={(event) => void save({ windowStartWeekend: event.target.value })}
+        />
+      </label>
+
+      <label className="field">
+        <span>周末终点</span>
+        <input
+          className="input input-slot-time"
+          type="time"
+          value={settings.windowEndWeekend}
+          onChange={(event) => void save({ windowEndWeekend: event.target.value })}
         />
       </label>
 
@@ -342,6 +362,28 @@ export function SettingsPage() {
       <p className="muted">
         要晚于最后一个回顾节点。默认 22:00；想留到更晚就改成 23:59，到点才收起没打卡的固定项。
       </p>
+
+      <h3 className="section-title">任务开始提醒</h3>
+      <p className="muted">
+        弹性任务按今日实际排的时段提前推一条 Bark；固定项仍走上面的到点确认提醒。
+      </p>
+      <label className="field">
+        <span>任务开始前提醒</span>
+        <select
+          className="input"
+          value={settings.taskRemindMinutes === null ? '' : String(settings.taskRemindMinutes)}
+          onChange={(event) => {
+            const value = event.target.value;
+            void save({ taskRemindMinutes: value === '' ? null : Number(value) });
+          }}
+        >
+          <option value="">不提醒</option>
+          <option value="0">到点提醒</option>
+          <option value="5">提前 5 分钟</option>
+          <option value="10">提前 10 分钟</option>
+          <option value="30">提前 30 分钟</option>
+        </select>
+      </label>
 
       <p className="muted">
         {reminder === null

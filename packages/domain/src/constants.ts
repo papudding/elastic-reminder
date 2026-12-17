@@ -8,12 +8,15 @@ export const REVIEW_NODES = ['09:00', '14:00', '17:00'] as const;
 /** 默认收官时间：把未完成的全部留库，不补抽；设置里可改。 */
 export const CLOSING_NODE = '22:00';
 
-/** 可安排任务的一天窗口，与首尾回顾节点对齐。 */
-export const DAY_WINDOW_START = '09:00';
+/** 弹性任务开始前默认提前 10 分钟推一条 Bark；设置里可改，null = 不提醒。 */
+export const TASK_REMIND_MINUTES = 10;
+
+/** 可安排任务的一天窗口：工作日 17:00 收尾，周末 22:00；设置里可改。 */
 export const DAY_WINDOW_START_WORKDAY = '09:00';
 /** 周末起得晚：不安排 10:00 之前的事。 */
 export const DAY_WINDOW_START_WEEKEND = '10:00';
-export const DAY_WINDOW_END = '22:00';
+export const DAY_WINDOW_END_WORKDAY = '17:00';
+export const DAY_WINDOW_END_WEEKEND = '22:00';
 
 /** 午休：每天 12:00–14:00 不排任务。 */
 export const LUNCH_START = '12:00';

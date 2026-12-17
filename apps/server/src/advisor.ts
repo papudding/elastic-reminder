@@ -3,6 +3,7 @@ import type {
   DrawSuggestion,
   HistorySummary,
   RhythmHint,
+  Settings,
   TaskIntent,
   TaskRef,
 } from '@elastic-reminder/domain';
@@ -17,6 +18,8 @@ export interface DrawAdvisor {
     count: number;
     history?: HistorySummary | null;
     rhythm?: readonly RhythmHint[] | null;
+    scheduling?: Settings;
+    now?: Date;
   }): Promise<DrawSuggestion[]>;
 
   parseInstruction(input: { text: string; tasks: readonly TaskRef[] }): Promise<TaskIntent[]>;

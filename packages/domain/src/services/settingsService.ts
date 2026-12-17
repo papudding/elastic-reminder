@@ -1,5 +1,10 @@
 import { ConflictError } from '../errors.js';
-import { closingTimeIssue, settingsSchema, type Settings } from '../model/index.js';
+import {
+  closingTimeIssue,
+  schedulingWindowIssue,
+  settingsSchema,
+  type Settings,
+} from '../model/index.js';
 import type { SettingsRepository } from '../ports/index.js';
 
 export interface SettingsServiceDeps {
@@ -27,6 +32,10 @@ export class SettingsService {
     const closingIssue = closingTimeIssue(next);
     if (closingIssue !== null) {
       throw new ConflictError(closingIssue);
+    }
+    const windowIssue = schedulingWindowIssue(next);
+    if (windowIssue !== null) {
+      throw new ConflictError(windowIssue);
     }
     await this.deps.settings.save(next);
     return next;

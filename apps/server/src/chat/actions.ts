@@ -677,7 +677,7 @@ export function createChatActions(container: ServerContainer): ChatActions {
       execute: async () => {
         const settings = await services.settings.getSettings();
         return {
-          summary: `每天抽 ${settings.drawCountMin}–${settings.drawCountMax} 条；排布 ${settings.windowStartWorkday}–${settings.lunchStart}、${settings.lunchEnd} 之后；午休 ${settings.lunchStart}–${settings.lunchEnd}；收官 ${settings.closingTime}`,
+          summary: `每天抽 ${settings.drawCountMin}–${settings.drawCountMax} 条；排布 工作日 ${settings.windowStartWorkday}–${settings.windowEndWorkday}、周末 ${settings.windowStartWeekend}–${settings.windowEndWeekend}；午休 ${settings.lunchStart}–${settings.lunchEnd}；任务提醒 ${settings.taskRemindMinutes === null ? '关' : `提前 ${settings.taskRemindMinutes} 分钟`}；收官 ${settings.closingTime}`,
           data: settings,
         };
       },
@@ -686,7 +686,7 @@ export function createChatActions(container: ServerContainer): ChatActions {
     settings_update: {
       name: 'settings_update',
       description:
-        '改设置：每天抽几条（drawCountMin/Max）、排布窗口（windowStartWorkday/WindowStartWeekend）、午休起止（lunchStart/lunchEnd）、回顾节点（reviewNodes HH:MM 数组）、收官时间（closingTime HH:MM，要晚于所有回顾节点）。',
+        '改设置：每天抽几条（drawCountMin/Max）、排布窗口（windowStartWorkday/windowEndWorkday、windowStartWeekend/windowEndWeekend）、午休起止（lunchStart/lunchEnd）、回顾节点（reviewNodes HH:MM 数组）、收官时间（closingTime HH:MM，要晚于所有回顾节点）、弹性任务开始前提醒（taskRemindMinutes，0～120 或 null）。',
       inputSchema: z.object({
         drawCountMin: z.number().int().min(1).max(5).optional(),
         drawCountMax: z.number().int().min(1).max(5).optional(),
@@ -694,7 +694,15 @@ export function createChatActions(container: ServerContainer): ChatActions {
           .string()
           .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
           .optional(),
+        windowEndWorkday: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
         windowStartWeekend: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        windowEndWeekend: z
           .string()
           .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
           .optional(),
@@ -714,6 +722,7 @@ export function createChatActions(container: ServerContainer): ChatActions {
           .string()
           .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
           .optional(),
+        taskRemindMinutes: z.number().int().min(0).max(120).nullable().optional(),
         workdayWorkPercent: z.number().min(0).max(100).optional(),
         weekendWorkPercent: z.number().min(0).max(100).optional(),
       }),
@@ -722,11 +731,14 @@ export function createChatActions(container: ServerContainer): ChatActions {
           drawCountMin?: number;
           drawCountMax?: number;
           windowStartWorkday?: string;
+          windowEndWorkday?: string;
           windowStartWeekend?: string;
+          windowEndWeekend?: string;
           lunchStart?: string;
           lunchEnd?: string;
           reviewNodes?: string[];
           closingTime?: string;
+          taskRemindMinutes?: number | null;
           workdayWorkPercent?: number;
           weekendWorkPercent?: number;
         };
@@ -747,7 +759,7 @@ export function createChatActions(container: ServerContainer): ChatActions {
         }
         const settings = await services.settings.updateSettings(patch);
         return {
-          summary: `已更新：每天 ${settings.drawCountMin}–${settings.drawCountMax} 条，窗口 ${settings.windowStartWorkday}/${settings.windowStartWeekend}，午休 ${settings.lunchStart}–${settings.lunchEnd}`,
+          summary: `已更新：每天 ${settings.drawCountMin}–${settings.drawCountMax} 条，窗口 工作日 ${settings.windowStartWorkday}–${settings.windowEndWorkday}、周末 ${settings.windowStartWeekend}–${settings.windowEndWeekend}，午休 ${settings.lunchStart}–${settings.lunchEnd}`,
           data: settings,
         };
       },

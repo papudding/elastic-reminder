@@ -25,12 +25,11 @@ import {
   assertTransition,
   collectCandidates,
   defaultDayContext,
-  freeWindows,
+  freeSchedulingWindows,
   isDrawable,
-  schedulingWindow,
   selectDraw,
+  slotFitsWindows,
   toMinutes,
-  withLunchBreak,
   type DrawCandidate,
 } from '../rules/index.js';
 
@@ -76,6 +75,8 @@ export interface DrawServiceDeps {
   random: RandomSource;
   /** FR-17：仅当 settings.drawEngine = 'ai' 时使用；缺省即纯规则。 */
   advisor?: AiAdvisor;
+  /** FR-73：抽完后把没时段或时段不合格的条目交给规则排布。 */
+  schedule?: { recommendSlots(date: string): Promise<DayPlan> };
 }
 
 export class DrawService {
@@ -109,10 +110,13 @@ export class DrawService {
     const settings = await this.deps.settings.get();
 
     // FR-41：忙碌时段把当天窗口全占满时没有可安排的空档，今天不抽任务。
-    const windows = freeWindows(
-      schedulingWindow(context.dayType, settings),
-      withLunchBreak(context.busyBlocks, settings),
-    );
+    const windows = freeSchedulingWindows({
+      date,
+      dayType: context.dayType,
+      busyBlocks: context.busyBlocks,
+      settings,
+      now: this.deps.clock.now(),
+    });
     if (windows.length === 0) {
       return { plan, context, settings, fitting: [], fragmented: false, skipReason: '当天没有空闲时段，今天不抽任务' };
     }
@@ -223,13 +227,42 @@ export class DrawService {
       picked = selectDraw(fitting, count, () => this.deps.random.next(), { tagRatio, fragmented });
     }
 
-    const now = this.deps.clock.now().toISOString();
+    const nowDate = this.deps.clock.now();
+    const now = nowDate.toISOString();
+    // FR-73：AI 给的时段先按当天真实空档校验；午休、窗口外、忙碌时段或已占用时段一律作废。
+    const allowedWindows = freeSchedulingWindows({
+      date,
+      dayType: context.dayType,
+      busyBlocks: context.busyBlocks,
+      occupied: plan.entries
+        .map((entry) => entry.recommendedSlot)
+        .filter((slot): slot is TimeSlot => slot !== null),
+      settings,
+      now: nowDate,
+    });
+    const acceptedSlots: TimeSlot[] = [];
+    const checkedSlot = (slot: TimeSlot | null): TimeSlot | null => {
+      if (slot === null || !slotFitsWindows(slot, allowedWindows)) {
+        return null;
+      }
+      const start = toMinutes(slot.start);
+      const end = toMinutes(slot.end);
+      const collides = acceptedSlots.some(
+        (other) => start < toMinutes(other.end) && toMinutes(other.start) < end,
+      );
+      if (collides) {
+        return null;
+      }
+      acceptedSlots.push(slot);
+      return slot;
+    };
     const entries: TodayEntry[] = [];
     for (const [index, candidate] of picked.entries()) {
       assertTransition(candidate.task.status, 'today');
       await this.deps.tasks.update(
         taskSchema.parse({ ...candidate.task, status: 'today', lastTouchedAt: now, updatedAt: now }),
       );
+      const slot = checkedSlot(slots.get(candidate.task.id) ?? null);
       entries.push(
         todayEntrySchema.parse({
           id: this.deps.ids.next(),
@@ -237,7 +270,9 @@ export class DrawService {
           taskId: candidate.task.id,
           source: 'draw',
           order: index,
-          recommendedSlot: slots.get(candidate.task.id) ?? null,
+          recommendedSlot: slot,
+          // 跟规则排布一样记下「自动给的时段」；用户之后手动改，才分得清是不是改过。
+          suggestedSlot: slot,
           aiReason: aiReasons.get(candidate.task.id) ?? '',
           completedAt: null,
           createdAt: now,
@@ -245,9 +280,20 @@ export class DrawService {
       );
     }
 
-    const nextPlan: DayPlan = { date, entries: [...plan.entries, ...entries] };
+    let nextPlan: DayPlan = { date, entries: [...plan.entries, ...entries] };
     if (entries.length > 0) {
       await this.deps.dayPlans.save(nextPlan);
+      if (this.deps.schedule !== undefined) {
+        try {
+          nextPlan = await this.deps.schedule.recommendSlots(date);
+          const byId = new Map(nextPlan.entries.map((entry) => [entry.id, entry]));
+          for (const [index, entry] of entries.entries()) {
+            entries[index] = byId.get(entry.id) ?? entry;
+          }
+        } catch {
+          // 排时段失败不影响已经抽中的条目，页面下次打开还会再排一次。
+        }
+      }
     }
     return { entries, plan: nextPlan, reasons };
   }

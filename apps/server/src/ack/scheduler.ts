@@ -56,7 +56,11 @@ export function createAckScheduler(deps: AckSchedulerDeps): AckScheduler {
       if (routine === undefined || routine.fixedTime === null) {
         continue;
       }
-      if (minutesNow < toMinutes(routine.fixedTime)) {
+      // 提醒跟条目今天实际排的时段走：在今日页把固定项挪到新时段后，到点提醒也顺延，
+      // 不然「挪到空闲」只改了卡片上的时间，Bark 还是按原来那个固定时间响。
+      // 还没排时段（页面没打开过）时退回固定时间。
+      const remindAt = entry.recommendedSlot?.start ?? routine.fixedTime;
+      if (minutesNow < toMinutes(remindAt)) {
         continue;
       }
       let record = deps.store.get(entry.id);
@@ -88,7 +92,7 @@ export function createAckScheduler(deps: AckSchedulerDeps): AckScheduler {
         body: `点一下确认开始（第 ${record.attempts + 1}/${maxAttempts} 次）。不理它每 ${
           Math.round(retryMs / 60_000)
         } 分钟再提醒，${maxAttempts} 次没确认就算这轮没开始。`,
-        node: routine.fixedTime,
+        node: remindAt,
         url,
       });
       if (!ok) {

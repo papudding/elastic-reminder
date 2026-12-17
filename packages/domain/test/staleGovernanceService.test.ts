@@ -29,7 +29,7 @@ describe('scanStale（FR-60）', () => {
 
   it('恰好到阈值的天数算滞留', async () => {
     const harness = createHarness();
-    await harness.tasks.insert(staleTask('boundary', '2025-12-11T09:00:00.000Z'));
+    await harness.tasks.insert(staleTask('boundary', '2025-12-11T01:00:00.000Z'));
 
     const stale = await harness.stale.scanStale(365);
 

@@ -121,7 +121,7 @@ export class FakeSettingsRepository implements SettingsRepository {
 export class FixedClock implements Clock {
   private current: Date;
 
-  constructor(iso = '2026-12-11T09:00:00.000Z') {
+  constructor(iso = '2026-12-11T01:00:00.000Z') {
     this.current = new Date(iso);
   }
 

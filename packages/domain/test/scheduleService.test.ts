@@ -30,7 +30,7 @@ async function seedTwo(harness: Harness): Promise<void> {
 
 describe('recommendSlots（FR-73）', () => {
   it('今天已经过了窗口起点时，新排时段不落到过去', async () => {
-    const now = new Date(2026, 11, 11, 16, 57);
+    const now = new Date(2026, 11, 11, 16, 0);
     const harness = createHarness([0], undefined, { clockIso: now.toISOString() });
     const today = localDateOf(now);
     await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'medium' });
@@ -39,20 +39,43 @@ describe('recommendSlots（FR-73）', () => {
     const plan = await harness.schedule.recommendSlots(today);
 
     const drawn = plan.entries.find((entry) => entry.source === 'draw');
-    expect(drawn?.recommendedSlot).toEqual({ start: '16:57', end: '17:27' });
+    expect(drawn?.recommendedSlot).toEqual({ start: '16:00', end: '16:30' });
+  });
+
+  it('工作日默认 17:00 收尾，剩下的空档放不下就不排', async () => {
+    const harness = createHarness();
+    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'heavy' });
+    await harness.dayContext.addBusyBlock(DATE, { start: '09:00', end: '16:30', label: '开会' });
+    await harness.draw.draw(DATE);
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    const heavy = await entryIdOf(harness, '写报告');
+    // 16:30–17:00 只剩 30 分钟，重任务默认要 60 分钟。
+    expect(plan.entries.find((entry) => entry.id === heavy)?.recommendedSlot).toBeNull();
   });
 
   it('今天排布窗口已经结束时，不再给弹性任务安排过去的时段', async () => {
     const now = new Date(2026, 11, 11, 22, 30);
     const harness = createHarness([0], undefined, { clockIso: now.toISOString() });
     const today = localDateOf(now);
-    await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'medium' });
-    await harness.draw.draw(today);
+    const task = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'medium' });
+    await harness.dayPlans.save({
+      date: today,
+      entries: [
+        todayEntrySchema.parse({
+          id: 'late-entry',
+          date: today,
+          taskId: task.id,
+          source: 'draw',
+          createdAt: '2026-12-11T00:00:00.000Z',
+        }),
+      ],
+    });
 
     const plan = await harness.schedule.recommendSlots(today);
 
-    const drawn = plan.entries.find((entry) => entry.source === 'draw');
-    expect(drawn?.recommendedSlot).toBeNull();
+    expect(plan.entries.find((entry) => entry.id === 'late-entry')?.recommendedSlot).toBeNull();
   });
 
   it('给今日条目写入建议时段', async () => {
@@ -139,6 +162,59 @@ describe('recommendSlots（FR-73）', () => {
     expect(plan.entries.find((entry) => entry.id === heavy)?.recommendedSlot).toEqual({
       start: '10:30',
       end: '11:30',
+    });
+  });
+
+  it('AI 留下的午休时段会被清掉并按当前设置重排', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'medium' });
+    await harness.dayPlans.save({
+      date: DATE,
+      entries: [
+        todayEntrySchema.parse({
+          id: 'ai-lunch',
+          date: DATE,
+          taskId: task.id,
+          source: 'draw',
+          recommendedSlot: { start: '13:00', end: '14:00' },
+          aiReason: '午后较长空闲段',
+          createdAt: '2026-12-14T00:00:00.000Z',
+        }),
+      ],
+    });
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+    const slot = plan.entries.find((entry) => entry.id === 'ai-lunch')?.recommendedSlot ?? null;
+
+    expect(slot).not.toBeNull();
+    if (slot !== null) {
+      expect(slot.start >= '14:00' || slot.end <= '12:00').toBe(true);
+    }
+  });
+
+  it('用户手动改到午休的时段保留，不自动清掉', async () => {
+    const harness = createHarness();
+    const task = await harness.taskPool.createTask({ title: '写报告', kind: 'flexible', weight: 'medium' });
+    await harness.dayPlans.save({
+      date: DATE,
+      entries: [
+        todayEntrySchema.parse({
+          id: 'manual-lunch',
+          date: DATE,
+          taskId: task.id,
+          source: 'draw',
+          recommendedSlot: { start: '13:00', end: '14:00' },
+          suggestedSlot: { start: '09:00', end: '09:30' },
+          createdAt: '2026-12-14T00:00:00.000Z',
+        }),
+      ],
+    });
+
+    const plan = await harness.schedule.recommendSlots(DATE);
+
+    expect(plan.entries.find((entry) => entry.id === 'manual-lunch')?.recommendedSlot).toEqual({
+      start: '13:00',
+      end: '14:00',
     });
   });
 

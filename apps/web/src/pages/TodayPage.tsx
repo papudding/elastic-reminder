@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Cycle, DayContext, DayType, DrawCandidate, Task, TodayItem } from '@elastic-reminder/domain';
-import { toUserMessage } from '@elastic-reminder/domain';
+import type { Cycle, DayContext, DayType, DrawCandidate, Settings, Task, TodayItem } from '@elastic-reminder/domain';
+import {
+  effectiveSchedulingRange,
+  formatMinutes,
+  schedulingWindow,
+  SLOT_DEFAULT_MINUTES,
+  toUserMessage,
+  withLunchBreak,
+} from '@elastic-reminder/domain';
 import { slotChoices, unselectedToBusyBlocks } from '../app/freeSlots';
 import { isRoutineTaskActive } from '../app/routineVisibility';
 import { useContainer } from '../app/ContainerContext';
@@ -62,6 +69,7 @@ export function TodayPage() {
   const [date] = useState(() => localDate());
   const [items, setItems] = useState<TodayItem[]>([]);
   const [context, setContext] = useState<DayContext | null>(null);
+  const [scheduling, setScheduling] = useState<Settings | null>(null);
   const [children, setChildren] = useState<Record<string, Task[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [overdue, setOverdue] = useState<{ date: string; countedToday: number } | null>(null);
@@ -137,6 +145,7 @@ export function TodayPage() {
       ),
     );
     setContext(dayContext);
+    setScheduling((page.settings as Settings | null | undefined) ?? null);
     setChildren(groupChildren(allTasks));
     setReady(true);
   }, [container, date]);
@@ -190,6 +199,45 @@ export function TodayPage() {
     window.addEventListener('app:tab-shown', onShown);
     return () => window.removeEventListener('app:tab-shown', onShown);
   }, [load]);
+
+  // 页面保活后从后台回来（手机切回 App、浏览器页签重新可见）不会自己重读；
+  // 到点提醒是服务端在后台落的账，回来时补一次读，别等切页签才看到「确认开始」。
+  const lastVisibleRefresh = useRef(0);
+  useEffect(() => {
+    function refreshWhenVisible(): void {
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+      const nowMs = Date.now();
+      // visibilitychange 和 focus 经常前后脚触发，5 秒内只补一次。
+      if (nowMs - lastVisibleRefresh.current < 5_000) {
+        return;
+      }
+      lastVisibleRefresh.current = nowMs;
+      void load().catch(() => undefined);
+    }
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('focus', refreshWhenVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.removeEventListener('focus', refreshWhenVisible);
+    };
+  }, [load]);
+
+  // 页面一直开着时，提醒到点后服务端才写确认账本；这里每 20 秒对一次账本，
+  // 「已提醒 n/5」和「确认开始」不用等下一次切页签或重新打开。
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+      void container.ack
+        .list(date)
+        .then((list) => setAcks(new Map(list.map((record) => [record.entryId, record]))))
+        .catch(() => undefined);
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [container, date]);
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
@@ -281,7 +329,7 @@ export function TodayPage() {
   const freeSlotLabels =
     context === null
       ? []
-      : slotChoices(context.busyBlocks)
+      : slotChoices(context.busyBlocks, { settings: scheduling ?? undefined, dayType: context.dayType })
           .filter((choice) => !choice.occupied)
           .map((choice) => choice.label);
   const cycleLabel =
@@ -362,9 +410,12 @@ export function TodayPage() {
 
   // 冲突：与忙碌时段或其它条目（含另一个约期）重叠就算。
   const busyBlocks = context?.busyBlocks ?? [];
+  // 午休是设置里的隐形忙碌时段：冲突判断、时间线和「挪到空闲」都要绕开。
+  const scheduleBusy =
+    scheduling === null ? busyBlocks : withLunchBreak(busyBlocks, scheduling);
   const conflictSet = conflictIds(
     items.map((item) => ({ id: item.entry.id, slot: item.entry.recommendedSlot })),
-    busyBlocks,
+    scheduleBusy,
   );
   // 已结束的忙碌时段只从列表里收起来；冲突判断和时间线仍用完整的 busyBlocks。
   const visibleBusyBlocks =
@@ -374,21 +425,34 @@ export function TodayPage() {
   const hiddenBusyCount = busyBlocks.length - visibleBusyBlocks.length;
 
   async function moveToFree(item: TodayItem): Promise<void> {
-    const duration = item.task.estimatedMinutes ?? 30;
+    // 挪动时保留当前时段的长度（用户可能手动改过），没时段再按预估/轻重兜底。
+    const current = item.entry.recommendedSlot;
+    const currentMinutes = current === null ? 0 : minutesOf(current.end) - minutesOf(current.start);
+    const duration =
+      currentMinutes > 0
+        ? currentMinutes
+        : item.task.estimatedMinutes ?? SLOT_DEFAULT_MINUTES[item.task.weight];
     const avoid = [
-      ...busyBlocks.map((block) => ({ start: block.start, end: block.end })),
+      ...scheduleBusy.map((block) => ({ start: block.start, end: block.end })),
       ...items
         .filter((other) => other.entry.id !== item.entry.id && other.entry.recommendedSlot !== null)
         .map((other) => other.entry.recommendedSlot as { start: string; end: string }),
     ];
-    const start = nextFreeStart(duration, avoid);
+    // 起点不能早于现在：点一下就把事挪到早上已经过去的空档里，等于没挪。
+    const range =
+      context === null || scheduling === null
+        ? undefined
+        : effectiveSchedulingRange(
+            date,
+            schedulingWindow(context.dayType, scheduling),
+            new Date(),
+          );
+    const start = nextFreeStart(duration, avoid, { from: currentTime(), range });
     if (start === null) {
-      setError('今天排不下了：所有空档都放不下这条');
+      setError('今天剩下的时间排不下了：所有空档都放不下这条');
       return;
     }
-    const [hh = '0', mm = '0'] = start.split(':');
-    const endMin = Number(hh) * 60 + Number(mm) + duration;
-    const end = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
+    const end = formatMinutes(minutesOf(start) + duration);
     await run(() => container.today.setEntrySlot(date, item.entry.id, { start, end }));
   }
 
@@ -446,7 +510,7 @@ export function TodayPage() {
 
             <div className="row">
               <span className="muted">今天哪几个时段有空</span>
-              {slotChoices(context.busyBlocks).map((choice) => {
+              {slotChoices(context.busyBlocks, { settings: scheduling ?? undefined, dayType: context.dayType }).map((choice) => {
                 const selected = slotSelection === null ? !choice.occupied : slotSelection.has(choice.key);
                 return (
                   <button
@@ -458,7 +522,10 @@ export function TodayPage() {
                       setSlotSelection((current) => {
                         const next = new Set(
                           current ??
-                            slotChoices(context.busyBlocks)
+                            slotChoices(context.busyBlocks, {
+                              settings: scheduling ?? undefined,
+                              dayType: context.dayType,
+                            })
                               .filter((item) => !item.occupied)
                               .map((item) => item.key),
                         );
@@ -482,7 +549,10 @@ export function TodayPage() {
                   className="btn btn-primary"
                   onClick={() =>
                     void run(async () => {
-                      const choices = slotChoices(context.busyBlocks);
+                      const choices = slotChoices(context.busyBlocks, {
+                        settings: scheduling ?? undefined,
+                        dayType: context.dayType,
+                      });
                       for (const block of unselectedToBusyBlocks(choices, slotSelection)) {
                         await container.dayContext.addBusyBlock(date, block);
                       }
@@ -585,7 +655,7 @@ export function TodayPage() {
       {items.length > 0 && view === 'timeline' && (
         <DayTimeline
           entries={timelineEntries}
-          busy={context?.busyBlocks ?? []}
+          busy={scheduleBusy}
           now={now}
           onMoveEntry={(entryId, start, end) =>
             void run(() => container.today.setEntrySlot(date, entryId, { start, end }))

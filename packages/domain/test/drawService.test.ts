@@ -130,7 +130,7 @@ describe('draw 标签比例（FR-16）', () => {
 
 describe('draw 空闲缝隙（FR-42）', () => {
   it('预估耗时放不进缝隙的任务不进入抽取', async () => {
-    const harness = createHarness();
+    const harness = createHarness([0], undefined, { clockIso: '2026-12-11T08:45:00+08:00' });
     await harness.taskPool.createTask({
       title: '写长文',
       kind: 'flexible',
@@ -152,7 +152,7 @@ describe('draw 空闲缝隙（FR-42）', () => {
   });
 
   it('没填预估耗时的任务不受缝隙长度限制', async () => {
-    const harness = createHarness();
+    const harness = createHarness([0], undefined, { clockIso: '2026-12-11T08:45:00+08:00' });
     await harness.taskPool.createTask({ title: '写长文', kind: 'flexible', weight: 'heavy' });
     await harness.dayContext.addBusyBlock('2026-12-11', { start: '09:30', end: '22:00', label: '外出' });
 
@@ -162,7 +162,7 @@ describe('draw 空闲缝隙（FR-42）', () => {
   });
 
   it('缝隙碎片化时优先轻量与中等任务', async () => {
-    const harness = createHarness();
+    const harness = createHarness([0], undefined, { clockIso: '2026-12-11T08:45:00+08:00' });
     await harness.taskPool.createTask({ title: '中等活', kind: 'flexible', weight: 'medium' });
     await harness.taskPool.createTask({ title: '小活', kind: 'flexible', weight: 'light' });
     await harness.taskPool.createTask({ title: '硬骨头', kind: 'flexible', weight: 'heavy' });
@@ -175,7 +175,7 @@ describe('draw 空闲缝隙（FR-42）', () => {
   });
 
   it('所有任务都放不进缝隙时说明原因', async () => {
-    const harness = createHarness();
+    const harness = createHarness([0], undefined, { clockIso: '2026-12-11T08:45:00+08:00' });
     await harness.taskPool.createTask({
       title: '写长文',
       kind: 'flexible',
@@ -325,7 +325,7 @@ describe('AI 抽取引擎（FR-17 / FR-70 / FR-72）', () => {
 
   it('建议带时段时写入今日条目', async () => {
     const advisor = new FakeAdvisor();
-    const harness = createHarness([0], advisor);
+    const harness = createHarness([0], advisor, { clockIso: '2026-12-11T08:00:00+08:00' });
     await harness.settingsService.updateSettings({ drawEngine: 'ai' });
     const a = await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'medium' });
     advisor.suggestions = [{ taskId: a.id, reason: '上午精神好', recommendedSlot: { start: '09:00', end: '10:00' } }];
@@ -333,6 +333,40 @@ describe('AI 抽取引擎（FR-17 / FR-70 / FR-72）', () => {
     const result = await harness.draw.draw('2026-12-11', { count: 1 });
 
     expect(result.entries[0]?.recommendedSlot).toEqual({ start: '09:00', end: '10:00' });
+  });
+
+  it('AI 把时段排进午休时丢掉，交给规则排布', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor, { clockIso: '2026-12-11T08:00:00+08:00' });
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    const a = await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'medium' });
+    advisor.suggestions = [
+      { taskId: a.id, reason: '午后专注', recommendedSlot: { start: '13:00', end: '14:00' } },
+    ];
+
+    const entry = (await harness.draw.draw('2026-12-11', { count: 1 })).entries[0];
+    const slot = entry?.recommendedSlot ?? null;
+
+    expect(slot).not.toBeNull();
+    if (slot !== null) {
+      expect(slot.start >= '14:00' || slot.end <= '12:00').toBe(true);
+    }
+    expect(entry?.aiReason).toBe('午后专注');
+  });
+
+  it('AI 把时段排到窗口起点之前或已经过去的时刻也丢掉', async () => {
+    const advisor = new FakeAdvisor();
+    const harness = createHarness([0], advisor, { clockIso: '2026-12-11T10:30:00+08:00' });
+    await harness.settingsService.updateSettings({ drawEngine: 'ai' });
+    const a = await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'medium' });
+    advisor.suggestions = [
+      { taskId: a.id, reason: '早上做', recommendedSlot: { start: '08:00', end: '09:00' } },
+    ];
+
+    const entry = (await harness.draw.draw('2026-12-11', { count: 1 })).entries[0];
+    const slot = entry?.recommendedSlot ?? null;
+
+    expect(slot?.start).toBe('10:30');
   });
 
   it('AI 调用失败时退回规则抽取', async () => {
@@ -419,7 +453,7 @@ describe('prepareAiInput（把 AI 调用挪出写入队列）', () => {
     await harness.draw.drawSpecific('2026-12-11', inToday.id);
     const fits = await harness.taskPool.createTask({ title: '放得下', kind: 'flexible', estimatedMinutes: 30 });
     await harness.taskPool.createTask({ title: '放不下', kind: 'flexible', estimatedMinutes: 600 });
-    await harness.dayContext.addBusyBlock('2026-12-11', { start: '09:00', end: '21:00' });
+    await harness.dayContext.addBusyBlock('2026-12-11', { start: '09:00', end: '16:00' });
 
     const input = await harness.draw.prepareAiInput('2026-12-11');
 
@@ -452,7 +486,7 @@ describe('prepareAiInput（把 AI 调用挪出写入队列）', () => {
 describe('draw 接受外部传入的建议', () => {
   it('给了建议就不再调顾问，理由照样落库', async () => {
     const advisor = new FakeAdvisor();
-    const harness = createHarness([0], advisor);
+    const harness = createHarness([0], advisor, { clockIso: '2026-12-11T08:00:00+08:00' });
     await harness.settingsService.updateSettings({ drawEngine: 'ai' });
     await harness.taskPool.createTask({ title: 'A', kind: 'flexible', weight: 'light' });
     const b = await harness.taskPool.createTask({ title: 'B', kind: 'flexible', weight: 'medium' });

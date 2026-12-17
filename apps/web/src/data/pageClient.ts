@@ -20,6 +20,7 @@ export interface TodayPageData {
   tasks: unknown[];
   doneToday: number;
   acks: unknown[];
+  settings: unknown;
 }
 
 /** 今日整页数据：排布 → 今日列表 → 上下文 → 任务 → 统计 → 确认账本，一次往返。 */

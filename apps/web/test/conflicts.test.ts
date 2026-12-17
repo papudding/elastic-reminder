@@ -35,4 +35,19 @@ describe('找空档', () => {
   it('排不下返回 null', () => {
     expect(nextFreeStart(120, [slot('07:00', '21:00')])).toBeNull();
   });
+  it('不挪到过去：起点夹到当前时间', () => {
+    expect(nextFreeStart(30, [], { from: '11:36' })).toBe('11:36');
+  });
+  it('今天早些时候的空档不再算空档', () => {
+    expect(nextFreeStart(30, [slot('07:00', '08:00')], { from: '11:36' })).toBe('11:36');
+  });
+  it('当前时间压在忙碌时段里，从它结束后开始找', () => {
+    expect(nextFreeStart(30, [slot('11:00', '12:00')], { from: '11:36' })).toBe('12:00');
+  });
+  it('剩下的时间放不下就返回 null', () => {
+    expect(nextFreeStart(120, [], { from: '20:30' })).toBeNull();
+  });
+  it('当前时间早于窗口起点时按窗口起点算', () => {
+    expect(nextFreeStart(30, [], { from: '06:00' })).toBe('07:00');
+  });
 });

@@ -22,13 +22,14 @@ describe('runNode 09:00（FR-50）', () => {
 
 describe('runNode 14:00 / 17:00（FR-51 / FR-52）', () => {
   it('回收未完成条目（带进度）并补抽', async () => {
-    const harness = createHarness();
+    const harness = createHarness([0], undefined, { clockIso: '2026-12-11T09:00:00+08:00' });
     for (const title of ['任务一', '任务二', '任务三', '任务四']) {
       await harness.taskPool.createTask({ title, kind: 'flexible' });
     }
     const drawn = await harness.draw.draw(DATE);
     const first = drawn.entries[0]?.taskId ?? '';
     await harness.taskPool.setProgress(first, 50);
+    harness.clock.advance(5 * 60);
 
     const result = await harness.reviewNode.runNode('14:00', DATE);
 

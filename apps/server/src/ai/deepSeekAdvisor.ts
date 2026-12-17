@@ -80,6 +80,8 @@ export class DeepSeekAdvisor implements AiAdvisor {
       candidates: input.candidates.map(toPromptCandidate),
       context: input.context,
       count: Math.max(input.settings.drawCountMin, 1),
+      scheduling: input.settings,
+      now: new Date(),
     });
   }
 
@@ -94,6 +96,8 @@ export class DeepSeekAdvisor implements AiAdvisor {
     count: number;
     history?: HistorySummary | null;
     rhythm?: readonly RhythmHint[] | null;
+    scheduling?: Settings;
+    now?: Date;
   }): Promise<DrawSuggestion[]> {
     const result = await generateObject({
       model: this.provider(this.model),
@@ -105,6 +109,8 @@ export class DeepSeekAdvisor implements AiAdvisor {
         count: input.count,
         history: input.history,
         rhythm: input.rhythm,
+        scheduling: input.scheduling,
+        now: input.now,
       }),
       // 护栏：generateObject 不接受 timeout 选项，用 AbortSignal 卡 30 秒总预算
       // （含一次重试）；超时或失败由调用方退回规则抽取。

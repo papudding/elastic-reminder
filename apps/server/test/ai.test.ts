@@ -74,6 +74,54 @@ describe('buildDrawPrompt（FR-70）', () => {
     expect(prompt).toContain('workday');
     expect(prompt).toContain('2');
   });
+
+  it('给了排布设置时，把可排空档、午休和当前时间写进提示词', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-14',
+      candidates: [
+        { id: 'a', title: '写周报', weight: 'heavy', tags: ['work'], estimatedMinutes: 60, progress: 20 },
+      ],
+      context: defaultDayContext('2026-12-14'),
+      count: 2,
+      scheduling: {
+        windowStartWorkday: '09:00',
+        windowEndWorkday: '17:00',
+        windowStartWeekend: '10:00',
+        windowEndWeekend: '22:00',
+        lunchStart: '12:00',
+        lunchEnd: '14:00',
+      },
+      now: new Date('2026-12-14T08:00:00+08:00'),
+    });
+
+    expect(prompt).toContain('现在是 08:00');
+    expect(prompt).toContain('当天能排的空档只有：09:00–12:00、14:00–17:00');
+    expect(prompt).toContain('午休 12:00–14:00');
+    expect(prompt).toContain('排布窗口 09:00–17:00');
+    expect(prompt).toContain('不能早于现在');
+  });
+
+  it('今天已经过了上午时，提示词里只剩剩下的空档', () => {
+    const prompt = buildDrawPrompt({
+      date: '2026-12-14',
+      candidates: [
+        { id: 'a', title: '写周报', weight: 'heavy', tags: [], estimatedMinutes: 60, progress: 0 },
+      ],
+      context: defaultDayContext('2026-12-14'),
+      count: 1,
+      scheduling: {
+        windowStartWorkday: '09:00',
+        windowEndWorkday: '17:00',
+        windowStartWeekend: '10:00',
+        windowEndWeekend: '22:00',
+        lunchStart: '12:00',
+        lunchEnd: '14:00',
+      },
+      now: new Date('2026-12-14T15:20:00+08:00'),
+    });
+
+    expect(prompt).toContain('当天能排的空档只有：15:20–17:00');
+  });
 });
 describe('buildDrawPrompt 带负反馈（FR-70）', () => {
   it('今天被换掉过的候选会被点名，只点这些', () => {
