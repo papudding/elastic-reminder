@@ -11,8 +11,10 @@ interface Point {
 
 function clamp(point: Point): Point {
   const size = 52;
+  // 76 是旧的底部 Tab 高度；胶囊栏改成 95px 后要跟着抬。
+  const bottomReserve = 95;
   const maxX = Math.max(8, window.innerWidth - size - 8);
-  const maxY = Math.max(8, window.innerHeight - size - 76);
+  const maxY = Math.max(8, window.innerHeight - size - bottomReserve);
   return {
     x: Math.min(Math.max(8, point.x), maxX),
     y: Math.min(Math.max(8, point.y), maxY),

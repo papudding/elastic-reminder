@@ -146,7 +146,8 @@ select {
 .fab {
   position: fixed;
   right: max(20px, calc(50% - var(--shell) / 2 + 20px));
-  bottom: calc(76px + env(safe-area-inset-bottom) + 16px);
+  /* 底部胶囊栏 95px（12 + 62 + 21），快加要浮在它上面。 */
+  bottom: calc(95px + env(safe-area-inset-bottom) + 16px);
   /* 压到弹层下面：对话框/抽屉打开时不该有颗 + 浮在上面。 */
   z-index: 4;
   display: flex;
@@ -973,6 +974,67 @@ select.input {
 
 /* ---------- 空态与提示 ---------- */
 
+.today-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.skeleton-block {
+  border-radius: 6px;
+  background: var(--paper-deep);
+}
+
+.skeleton-title {
+  width: 148px;
+  height: 34px;
+}
+
+.skeleton-sub {
+  width: 112px;
+  height: 12px;
+}
+
+.skeleton-strip {
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-row {
+  display: flex;
+  gap: 8px;
+}
+
+.skeleton-tag {
+  width: 56px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.skeleton-meta {
+  width: 48px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.skeleton-line {
+  width: 100%;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.skeleton-line-short {
+  width: 68%;
+}
+
 .page-meta {
   margin: 2px 0 18px;
   color: var(--muted);
@@ -985,23 +1047,28 @@ select.input {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 44px 18px;
+  gap: 12px;
+  padding: 96px 18px 0;
+  text-align: center;
+}
+
+.empty-day-icon {
+  color: var(--accent);
 }
 
 .empty-title {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-serif);
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-size: var(--type-subtitle);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .empty-day .muted {
   margin: 0;
   max-width: 30ch;
-  font-size: 13px;
+  font-size: var(--type-body);
   line-height: 1.7;
 }
 
@@ -2376,11 +2443,17 @@ select.input {
 
 /* ---------- 底部反馈 ---------- */
 
+.toast-region {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
 .toast {
   position: fixed;
   left: 50%;
   bottom: calc(112px + env(safe-area-inset-bottom));
-  z-index: 6;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2402,6 +2475,11 @@ select.input {
 }
 
 .toast-action {
+  display: inline-flex;
+  align-items: center;
+  /* 触控下限 30px；负 margin 保住胶囊原高。 */
+  min-height: 30px;
+  margin: -8px 0;
   border: none;
   background: none;
   color: var(--accent-soft);

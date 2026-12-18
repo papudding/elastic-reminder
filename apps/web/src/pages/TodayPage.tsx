@@ -28,6 +28,7 @@ import { DayTimeline } from '../components/DayTimeline';
 import { BusyBlockForm } from '../components/BusyBlockForm';
 import { RoutineChecklist } from '../components/RoutineChecklist';
 import { TodayCard } from '../components/TodayCard';
+import { TodaySkeleton } from '../components/TodaySkeleton';
 import type { TimelineEntry } from '../app/timeline';
 
 const CYCLE_OPTIONS: { value: Cycle | null; label: string }[] = [
@@ -688,12 +689,17 @@ export function TodayPage() {
       )}
       {error !== null && <p className="notice notice-error">{error}</p>}
 
-      {!ready && items.length === 0 && <p className="muted">正在排今天的清单…</p>}
+      {!ready && items.length === 0 && <TodaySkeleton />}
 
       {ready && items.length === 0 && (
-        <div className="empty-state empty-day">
-          <p className="empty-title">今天还空着</p>
-          <p className="muted">从库里抽一条开始，或者点右下角的「+」记件新事。</p>
+        <div className="empty-day">
+          <svg className="empty-day-icon" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true" fill="none">
+            <rect x="9" y="20" width="38" height="26" rx="5" stroke="var(--accent)" strokeWidth="1.4" />
+            <path d="M9 33h10l3 5h12l3-5h10" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M18 20l4-9h12l4 9" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
+          </svg>
+          <h3 className="empty-title">今天一条没剩</h3>
+          <p className="muted">从任务库里挑一条最想做的开始，或者点右下角快速记一条。</p>
           {drawButton}
         </div>
       )}
