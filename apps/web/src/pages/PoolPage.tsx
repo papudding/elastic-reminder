@@ -433,11 +433,7 @@ export function PoolPage() {
             </button>
           </div>
         </form>
-      ) : (
-        <button type="button" className="btn btn-primary add-trigger" onClick={() => setFormOpen(true)}>
-          新增任务
-        </button>
-      )}
+      ) : null}
 
       {error !== null && (
         <ErrorPanel

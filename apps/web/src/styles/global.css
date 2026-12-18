@@ -606,10 +606,6 @@ select.input {
 }
 
 /* 任务库新增：收起来是一个按钮，展开就是一张完整表单卡。 */
-.add-trigger {
-  width: 100%;
-}
-
 .add-form {
   margin-top: 16px;
 }
@@ -845,34 +841,6 @@ select.input {
 }
 
 /* ---------- 进度 ---------- */
-
-.progress-ring {
-  position: relative;
-  order: 99;
-  flex: none;
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.progress-ring svg {
-  position: absolute;
-  inset: 0;
-}
-
-.progress-ring-arc {
-  transition: stroke-dashoffset 0.35s ease;
-}
-
-.progress-ring-text {
-  position: relative;
-  color: var(--muted);
-  font-size: 8.5px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
 
 .progress {
   position: relative;
