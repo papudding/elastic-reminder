@@ -780,8 +780,15 @@ export function TodayPage() {
               onReturn={() => void run(() => container.today.returnToPool(date, item.entry.id))}
               onReplace={() => void openReplacePicker(item.entry.id)}
               onQuickSwap={() => void quickSwap(item.entry.id)}
-              // 进度是防抖后台保存：卡片已经乐观更新，再转圈反而像“卡在最后”。
-              onProgress={(value) => void container.taskPool.setProgress(item.task.id, value).catch(() => undefined)}
+              // 进度是防抖后台保存：卡片已经乐观更新，再转圈反而像“卡在最后”。失败交给卡片就地提示。
+              onProgress={async (value) => {
+                try {
+                  await container.taskPool.setProgress(item.task.id, value);
+                  return true;
+                } catch {
+                  return false;
+                }
+              }}
               onToggleSubtask={(subtaskId, done) =>
                 void run(() => container.taskPool.toggleSubtask(subtaskId, done))
               }

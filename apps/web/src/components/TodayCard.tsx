@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Task, TimeSlot, TodayItem } from '@elastic-reminder/domain';
 import { completeMode } from '../app/completion';
+import { clampProgress, progressToast, saveFailureMessage } from '../app/progressFeedback';
 import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
 import { canRemoveSubtask } from '../app/tasks';
+import { useToast } from '../app/ToastContext';
 import type { AckInfo } from '../data/ackClient';
 
 const SOURCE_LABEL: Record<TodayItem['entry']['source'], string> = {
@@ -29,7 +31,8 @@ interface TodayCardProps {
   onRequestComplete: (progress: number) => void;
   onReturn: () => void;
   onReplace: () => void;
-  onProgress: (value: number) => void;
+  /** 落库成功返回 true；失败时卡片自己转「未保存」。 */
+  onProgress: (value: number) => Promise<boolean>;
   onToggleSubtask: (subtaskId: string, done: boolean) => void;
   /** 在今日卡片里直接拆一步；返回是否成功，失败时保留输入内容。 */
   onAddSubtask: (title: string) => Promise<boolean>;
@@ -84,6 +87,8 @@ export function TodayCard({
   const progressRef = useRef(task.progress);
   const pendingProgress = useRef(false);
   const flushTimer = useRef<number | null>(null);
+  const { show } = useToast();
+  const [unsaved, setUnsaved] = useState<{ delta: number; previous: number } | null>(null);
 
   useEffect(() => {
     if (!pendingProgress.current) {
@@ -108,22 +113,29 @@ export function TodayCard({
       ? '先勾完子任务'
       : '子任务都勾完了但进度没同步，取消再勾一次任一子任务';
 
-  function flushProgress(): void {
+  async function flushProgress(): Promise<boolean> {
     if (!pendingProgress.current) {
-      return;
+      return unsaved === null;
     }
     pendingProgress.current = false;
     if (flushTimer.current !== null) {
       window.clearTimeout(flushTimer.current);
       flushTimer.current = null;
     }
-    onProgress(progressRef.current);
+    const ok = await onProgress(progressRef.current);
+    if (ok) {
+      setUnsaved(null);
+      return true;
+    }
+    setUnsaved({ delta: 0, previous: unsaved?.previous ?? progressRef.current });
+    return false;
   }
 
   function bumpProgress(delta: number): void {
     // 用 ref 累加：同一帧里连点两次也能各算一次，不依赖上一次渲染的 state。
-    const next = Math.min(100, Math.max(0, progressRef.current + delta));
-    if (next === progressRef.current) {
+    const previous = progressRef.current;
+    const next = clampProgress(previous, delta);
+    if (next === previous) {
       return;
     }
     progressRef.current = next;
@@ -133,28 +145,56 @@ export function TodayCard({
       window.clearTimeout(flushTimer.current);
     }
     flushTimer.current = window.setTimeout(() => {
-      pendingProgress.current = false;
       flushTimer.current = null;
-      onProgress(progressRef.current);
+      pendingProgress.current = false;
+      void persist(next, delta, previous);
     }, 260);
   }
 
-  /** 先播完离场动画再真正提交，列表不会突然跳一下。 */
+  async function persist(next: number, delta: number, previous: number): Promise<void> {
+    const ok = await onProgress(next);
+    if (ok) {
+      setUnsaved(null);
+      if (delta !== 0) {
+        const toast = progressToast(delta);
+        show({
+          text: toast.text,
+          actionLabel: toast.actionLabel,
+          onAction: () => {
+            progressRef.current = previous;
+            setProgress(previous);
+            void onProgress(previous);
+          },
+        });
+      }
+      return;
+    }
+    setUnsaved({ delta, previous });
+  }
+
+  /** 先播完离场动画再真正提交；写入失败就留下，等用户点重试。 */
   function finish(): void {
     if (closing) {
       return;
     }
-    flushProgress();
-    setClosing(true);
-    window.setTimeout(onComplete, 200);
+    void (async () => {
+      const ok = await flushProgress();
+      if (!ok) {
+        return;
+      }
+      setClosing(true);
+      window.setTimeout(onComplete, 200);
+    })();
   }
 
-  /** 进度未满：先把手上的进度落库，再交给页面弹确认。 */
-  function requestComplete(): void {
+  async function requestComplete(): Promise<void> {
     if (closing) {
       return;
     }
-    flushProgress();
+    const ok = await flushProgress();
+    if (!ok) {
+      return;
+    }
     onRequestComplete(progressRef.current);
   }
 
@@ -204,7 +244,7 @@ export function TodayCard({
     if (title === '' || savingSubtask) {
       return;
     }
-    flushProgress();
+    await flushProgress();
     setSavingSubtask(true);
     const ok = await onAddSubtask(title);
     setSavingSubtask(false);
@@ -220,6 +260,7 @@ export function TodayCard({
         overdue ? 'card-overdue' : '',
         closing ? 'card-closing' : '',
         pull > 0 ? 'card-pulling' : '',
+        unsaved !== null ? 'card-unsaved' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -280,6 +321,21 @@ export function TodayCard({
           <span className="progress-line-track">
             <span className="progress-line-fill" style={{ width: `${progress}%` }} />
           </span>
+        </div>
+      )}
+
+      {unsaved !== null && (
+        <div className="save-strip" role="alert">
+          <span className="save-strip-text">{saveFailureMessage(unsaved.delta)}</span>
+          <button
+            type="button"
+            className="save-strip-retry"
+            onClick={() => {
+              void persist(progressRef.current, unsaved.delta, unsaved.previous);
+            }}
+          >
+            重试
+          </button>
         </div>
       )}
 
@@ -405,7 +461,7 @@ export function TodayCard({
           调整时段
         </button>
         {isRoutine ? (
-          <button type="button" className="btn btn-primary" onClick={finish}>
+          <button type="button" className="btn btn-primary" onClick={() => void finish()}>
             打卡
           </button>
         ) : (
@@ -425,7 +481,7 @@ export function TodayCard({
               className="btn btn-primary"
               disabled={closing || mode === 'blocked'}
               title={mode === 'blocked' ? blockedTitle : undefined}
-              onClick={mode === 'confirm-fill' ? requestComplete : finish}
+              onClick={mode === 'confirm-fill' ? () => void requestComplete() : () => void finish()}
             >
               完成
             </button>

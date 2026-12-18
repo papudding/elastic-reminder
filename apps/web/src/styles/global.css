@@ -684,6 +684,39 @@ select.input {
   font-size: var(--type-meta);
 }
 
+.save-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--type-meta);
+  line-height: 1.45;
+}
+
+.save-strip-text {
+  flex: 1;
+  min-width: 0;
+  color: color-mix(in srgb, var(--danger) 82%, var(--ink));
+}
+
+.save-strip-retry {
+  min-height: 24px;
+  border: none;
+  background: none;
+  color: var(--danger);
+  font-size: var(--type-meta);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card-unsaved {
+  border-color: var(--danger-soft);
+}
+
 .badge {
   padding: 2px 7px;
   border: 1px solid var(--line-strong);
