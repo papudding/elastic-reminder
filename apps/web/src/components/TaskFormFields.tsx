@@ -1,27 +1,22 @@
-import type { TaskWeight } from '@elastic-reminder/domain';
+import { TAG_MAX_COUNT, type TaskWeight } from '@elastic-reminder/domain';
 import type { TaskDraft } from '../app/taskDraft';
-
-const TAGS = [
-  { key: 'work', label: '工作' },
-  { key: 'personal', label: '个人' },
-];
+import { TagInput } from './TagInput';
 
 interface TaskFormFieldsProps {
   value: TaskDraft;
   onChange: (patch: Partial<TaskDraft>) => void;
   autoFocusTitle?: boolean;
+  /** 库里已有的标签，按常用度排好；不传就不显示建议。 */
+  tagSuggestions?: string[];
 }
 
 /** 新增与编辑共用同一套字段：任务库内联、快速加任务、卡片编辑都渲染这里。 */
-export function TaskFormFields({ value, onChange, autoFocusTitle = false }: TaskFormFieldsProps) {
-  function toggleTag(tag: string): void {
-    onChange({
-      tags: value.tags.includes(tag)
-        ? value.tags.filter((item) => item !== tag)
-        : [...value.tags, tag],
-    });
-  }
-
+export function TaskFormFields({
+  value,
+  onChange,
+  autoFocusTitle = false,
+  tagSuggestions = [],
+}: TaskFormFieldsProps) {
   return (
     <>
       <input
@@ -33,17 +28,17 @@ export function TaskFormFields({ value, onChange, autoFocusTitle = false }: Task
         onChange={(event) => onChange({ title: event.target.value })}
       />
 
+      <div className="field">
+        <span>标签（最多 {TAG_MAX_COUNT} 个，回车添加）</span>
+        <TagInput
+          value={value.tags}
+          suggestions={tagSuggestions}
+          onChange={(tags) => onChange({ tags })}
+        />
+      </div>
+
       <div className="row">
-        {TAGS.map((tag) => (
-          <button
-            key={tag.key}
-            type="button"
-            className={value.tags.includes(tag.key) ? 'chip chip-on' : 'chip'}
-            onClick={() => toggleTag(tag.key)}
-          >
-            {tag.label}
-          </button>
-        ))}
+        <span className="muted">轻重</span>
         <select
           className="input"
           value={value.weight}

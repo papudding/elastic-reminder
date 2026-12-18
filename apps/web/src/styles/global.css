@@ -291,6 +291,57 @@ select.input {
   padding-right: 28px;
 }
 
+/* ---------- 标签编辑器 ---------- */
+
+.tag-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tag-editor:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.tag-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tag-input {
+  flex: 1;
+  min-width: 120px;
+  min-height: 30px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  font-size: 16px;
+}
+
+.tag-input:focus {
+  outline: none;
+}
+
+.tag-hint {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* ---------- 按钮 ---------- */
 
 .btn {
@@ -389,6 +440,23 @@ select.input {
   opacity: 0.45;
   text-decoration: line-through;
   cursor: not-allowed;
+}
+
+.chip-count {
+  margin-left: 6px;
+  font-size: 11px;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 放在 .chip 之后，避免基础 chip 的 min-height / padding 覆盖 */
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 9px;
+  font-size: 12.5px;
 }
 
 /* ---------- 今日页折叠的日程设置 ---------- */
@@ -707,6 +775,23 @@ select.input {
   flex: none;
 }
 
+/* ---------- 任务库标签栏 ---------- */
+
+.tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.tag-bar-label {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
 .empty-state .btn {
   margin-top: 12px;
 }
@@ -841,72 +926,6 @@ select.input {
     opacity: 0;
     transform: translateY(-3px);
   }
-}
-
-/* ---------- 任务库分组 ---------- */
-
-.group {
-  margin-top: 20px;
-  border-top: 1px solid var(--line);
-}
-
-.group > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 0 10px;
-  color: var(--ink);
-  cursor: pointer;
-  list-style: none;
-}
-
-.group > summary::-webkit-details-marker {
-  display: none;
-}
-
-.group > summary::before {
-  content: '›';
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1;
-  transition: transform 160ms ease;
-}
-
-.group[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.group-name {
-  font-family: var(--font-serif);
-  font-size: 15px;
-  letter-spacing: 0.08em;
-}
-
-.group-count {
-  color: var(--muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
-}
-
-.group-count::after {
-  content: ' 条';
-  letter-spacing: 0.04em;
-}
-
-.group > summary .group-hint {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-}
-
-.group[open] > summary .group-hint::after {
-  content: '收起';
-}
-
-.group:not([open]) > summary .group-hint::after {
-  content: '展开';
 }
 
 /* ---------- 空态与提示 ---------- */

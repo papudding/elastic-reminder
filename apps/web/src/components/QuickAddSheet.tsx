@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
+import { collectTagStats } from '../app/tags';
 import { draftToCreateTaskInput, emptyTaskDraft, type TaskDraft } from '../app/taskDraft';
 import { TaskFormFields } from './TaskFormFields';
 
@@ -16,6 +17,25 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
   const { bump } = useRefresh();
   const [draft, setDraft] = useState<TaskDraft>(emptyTaskDraft);
   const [error, setError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    let cancelled = false;
+    container.taskPool
+      .listPool()
+      .then((all) => {
+        if (!cancelled) {
+          setSuggestions(collectTagStats(all).map((stat) => stat.tag));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [open, container]);
 
   if (!open) {
     return null;
@@ -41,6 +61,7 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
         <TaskFormFields
           value={draft}
           autoFocusTitle
+          tagSuggestions={suggestions}
           onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
         />
 

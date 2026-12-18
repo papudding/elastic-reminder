@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ProgressRing } from './ProgressRing';
-import type { Task, TaskWeight } from '@elastic-reminder/domain';
-import { toUserMessage } from '@elastic-reminder/domain';
+import { tagLabel, toUserMessage, type Task, type TaskWeight } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { localDate } from '../app/format';
 import { canRemoveSubtask } from '../app/tasks';
@@ -15,6 +14,7 @@ interface PoolTaskCardProps {
   onChanged: () => void;
   /** 归档视图只读：不给编辑、拆分、删除等动作。 */
   readOnly?: boolean;
+  tagSuggestions?: string[];
 }
 
 const WEIGHT_LABEL: Record<TaskWeight, string> = { light: '轻量', medium: '中等', heavy: '硬骨头' };
@@ -28,7 +28,13 @@ const STATUS_HINT: Record<Task['status'], string> = {
   frozen: '太久没动，被冷冻了',
 };
 
-export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: PoolTaskCardProps) {
+export function PoolTaskCard({
+  task,
+  subtasks,
+  onChanged,
+  readOnly = false,
+  tagSuggestions = [],
+}: PoolTaskCardProps) {
   const container = useContainer();
   const [expanded, setExpanded] = useState(false);
   // 子任务默认收起：有子任务的卡片本来就很长。
@@ -79,7 +85,7 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
         ) : null}
         {task.tags.map((tag) => (
           <span key={tag} className="muted">
-            #{tag === 'work' ? '工作' : tag === 'personal' ? '个人' : tag}
+            #{tagLabel(tag)}
           </span>
         ))}
         {task.archivedAt !== null ? (
@@ -96,6 +102,7 @@ export function PoolTaskCard({ task, subtasks, onChanged, readOnly = false }: Po
       {editing ? (
         <TaskFormFields
           value={draft}
+          tagSuggestions={tagSuggestions}
           onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
         />
       ) : (

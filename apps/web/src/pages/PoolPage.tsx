@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Task } from '@elastic-reminder/domain';
-import { toUserMessage } from '@elastic-reminder/domain';
+import { tagLabel, toUserMessage, type Task } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { fetchPoolPage } from '../data/pageClient';
 import { localDate } from '../app/format';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren, matchesFilter, type PoolFilter } from '../app/tasks';
+import { collectTagStats, matchesTagFilter, type TagFilter } from '../app/tags';
 import {
   draftToCreateTaskInput,
   emptyTaskDraft,
@@ -17,66 +17,26 @@ import { TaskFormFields } from '../components/TaskFormFields';
 
 const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'all', label: '全部' },
-  { key: 'work', label: '工作' },
-  { key: 'personal', label: '个人' },
   { key: 'light', label: '轻量' },
   { key: 'stale', label: '滞留' },
   { key: 'frozen', label: '冷冻区' },
   { key: 'archived', label: '已归档' },
 ];
 
-const GROUPS: { key: string; label: string; test: (task: Task) => boolean }[] = [
-  { key: 'work', label: '工作', test: (task) => task.tags.includes('work') },
-  {
-    key: 'personal',
-    label: '个人',
-    test: (task) => !task.tags.includes('work') && task.tags.includes('personal'),
-  },
-  {
-    key: 'none',
-    label: '未分类',
-    test: (task) => !task.tags.includes('work') && !task.tags.includes('personal'),
-  },
-];
-
-const TAG_LABEL: Record<string, string> = { work: '工作', personal: '个人' };
-
-/** 标题、标签、子任务标题都参与搜索，免得只记得子任务名就搜不到。 */
+/** 标题、标签 key / 中文名、子任务标题都参与搜索，免得只记得子任务名就搜不到。 */
 function matchesKeyword(task: Task, keyword: string, subtasks: Task[]): boolean {
   if (task.title.toLowerCase().includes(keyword)) {
     return true;
   }
-  if (task.tags.some((tag) => (TAG_LABEL[tag] ?? tag).toLowerCase().includes(keyword))) {
+  if (
+    task.tags.some(
+      (tag) =>
+        tag.toLowerCase().includes(keyword) || tagLabel(tag).toLowerCase().includes(keyword),
+    )
+  ) {
     return true;
   }
   return subtasks.some((subtask) => subtask.title.toLowerCase().includes(keyword));
-}
-
-const COLLAPSE_KEY = 'elastic-reminder.pool-collapsed';
-
-/** 折叠状态存本地；读不到就当没设置过，走默认策略。 */
-function readCollapsed(): Set<string> | null {
-  try {
-    const raw = window.localStorage.getItem(COLLAPSE_KEY);
-    if (raw === null) {
-      return null;
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return null;
-    }
-    return new Set(parsed.filter((value): value is string => typeof value === 'string'));
-  } catch {
-    return null;
-  }
-}
-
-function writeCollapsed(keys: Set<string>): void {
-  try {
-    window.localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...keys]));
-  } catch {
-    // 隐私模式等场景存不下，忽略即可，不影响本次操作
-  }
 }
 
 const RECENT_KEY = 'elastic-reminder.pool-recent';
@@ -108,8 +68,6 @@ function writeRecents(values: string[]): void {
 
 const EMPTY_TEXT: Record<PoolFilter, string> = {
   all: '库里还没有任务',
-  work: '没有工作类任务',
-  personal: '没有个人类任务',
   light: '没有轻量任务',
   stale: '没有滞留任务',
   frozen: '冷冻区是空的',
@@ -131,7 +89,7 @@ export function PoolPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [closedGroups, setClosedGroups] = useState<Set<string> | null>(readCollapsed);
+  const [tagFilter, setTagFilter] = useState<TagFilter | null>(null);
   const [query, setQuery] = useState('');
   const [recents, setRecents] = useState<string[]>(readRecents);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -258,28 +216,42 @@ export function PoolPage() {
     visible.sort((a, b) => a.lastTouchedAt.localeCompare(b.lastTouchedAt));
   }
 
+  // 标签栏只看状态筛选后的任务；计数不受关键词影响，点一下就知道会剩下多少。
+  const tagStats = collectTagStats(visible);
+  const untaggedCount = visible.filter((task) => task.tags.length === 0).length;
+  const tagSuggestions = collectTagStats(tasks).map((stat) => stat.tag);
+
+  useEffect(() => {
+    if (tagFilter === null) {
+      return;
+    }
+    const exists =
+      tagFilter.kind === 'untagged'
+        ? visible.some((task) => task.tags.length === 0)
+        : tagStats.some((stat) => stat.tag === tagFilter.tag);
+    if (!exists) {
+      setTagFilter(null);
+    }
+  }, [tagFilter, tagStats, visible]);
+
+  function toggleTag(next: TagFilter): void {
+    setTagFilter((current) => {
+      if (current === null) {
+        return next;
+      }
+      if (current.kind === 'untagged') {
+        return next.kind === 'untagged' ? null : next;
+      }
+      return next.kind === 'tag' && current.tag === next.tag ? null : next;
+    });
+  }
+
   const keyword = query.trim().toLowerCase();
+  const tagScoped = visible.filter((task) => matchesTagFilter(task, tagFilter));
   const matched =
     keyword === ''
-      ? visible
-      : visible.filter((task) => matchesKeyword(task, keyword, children[task.id] ?? []));
-
-  // 有带标签的任务时，「未分类」默认收起；只有它一条路时不能收，否则首屏是空的。
-  const hasLabelled = matched.some((task) =>
-    GROUPS.slice(0, 2).some((group) => group.test(task)),
-  );
-  const closed = closedGroups ?? new Set(hasLabelled ? ['none'] : []);
-
-  function toggleGroup(key: string, open: boolean): void {
-    const next = new Set(closed);
-    if (open) {
-      next.delete(key);
-    } else {
-      next.add(key);
-    }
-    setClosedGroups(next);
-    writeCollapsed(next);
-  }
+      ? tagScoped
+      : tagScoped.filter((task) => matchesKeyword(task, keyword, children[task.id] ?? []));
 
   return (
     <section className="page">
@@ -289,7 +261,14 @@ export function PoolPage() {
       {staleIds.size > 0 && filter !== 'stale' && filter !== 'archived' && (
         <p className="notice">
           {staleIds.size} 条任务超过一年没触动，这事儿还想去吗？
-          <button type="button" className="btn" onClick={() => setFilter('stale')}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setFilter('stale');
+              setTagFilter(null);
+            }}
+          >
             只看滞留
           </button>
         </p>
@@ -343,13 +322,48 @@ export function PoolPage() {
         </div>
       )}
 
+      {tagStats.length > 0 && (
+        <div className="tag-bar" role="group" aria-label="按标签筛选">
+          <span className="tag-bar-label">标签</span>
+          {tagStats.map(({ tag, count }) => {
+            const active = tagFilter !== null && tagFilter.kind === 'tag' && tagFilter.tag === tag;
+            return (
+              <button
+                key={tag}
+                type="button"
+                className={active ? 'chip chip-sm chip-on' : 'chip chip-sm'}
+                aria-pressed={active}
+                onClick={() => toggleTag({ kind: 'tag', tag })}
+              >
+                #{tagLabel(tag)}
+                <span className="chip-count">{count}</span>
+              </button>
+            );
+          })}
+          {untaggedCount > 0 && (
+            <button
+              type="button"
+              className={tagFilter?.kind === 'untagged' ? 'chip chip-sm chip-on' : 'chip chip-sm'}
+              aria-pressed={tagFilter?.kind === 'untagged'}
+              onClick={() => toggleTag({ kind: 'untagged' })}
+            >
+              无标签
+              <span className="chip-count">{untaggedCount}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="row">
         {FILTERS.map((item) => (
           <button
             key={item.key}
             type="button"
             className={filter === item.key ? 'chip chip-on' : 'chip'}
-            onClick={() => setFilter(item.key)}
+            onClick={() => {
+              setFilter(item.key);
+              setTagFilter(null);
+            }}
           >
             {item.label}
           </button>
@@ -386,6 +400,7 @@ export function PoolPage() {
           <TaskFormFields
             value={draft}
             autoFocusTitle
+            tagSuggestions={tagSuggestions}
             onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
           />
           <div className="card-actions">
@@ -421,52 +436,28 @@ export function PoolPage() {
 
       {visible.length > 0 && matched.length === 0 && (
         <div className="empty-state">
-          没有匹配「{query.trim()}」的任务
-          <button type="button" className="btn" onClick={() => setQuery('')}>
-            清除搜索
-          </button>
+          {query.trim() === '' ? '这个标签下没有任务' : `没有匹配「${query.trim()}」的任务`}
+          {query !== '' && (
+            <button type="button" className="btn" onClick={() => setQuery('')}>
+              清除搜索
+            </button>
+          )}
         </div>
       )}
 
-      {GROUPS.map((group) => {
-        const groupTasks = matched.filter(group.test);
-        if (groupTasks.length === 0) {
-          return null;
-        }
-        return (
-          <details
-            key={group.key}
-            className="group"
-            open={!closed.has(group.key)}
-            onToggle={(event) => {
-              // React 回写 open 属性也会触发 toggle，和期望值一致时忽略，别当成用户操作存盘。
-              const nextOpen = event.currentTarget.open;
-              if (nextOpen === !closed.has(group.key)) {
-                return;
-              }
-              toggleGroup(group.key, nextOpen);
-            }}
-          >
-            <summary>
-              <span className="group-name">{group.label}</span>
-              <span className="group-count">{groupTasks.length}</span>
-              <span className="group-hint" />
-            </summary>
-            {groupTasks.map((task) => (
-              <PoolTaskCard
-                key={task.id}
-                task={task}
-                subtasks={children[task.id] ?? []}
-                readOnly={task.status === 'archived'}
-                onChanged={() => {
-                  void load();
-                  bump();
-                }}
-              />
-            ))}
-          </details>
-        );
-      })}
+      {matched.map((task) => (
+        <PoolTaskCard
+          key={task.id}
+          task={task}
+          subtasks={children[task.id] ?? []}
+          readOnly={task.status === 'archived'}
+          tagSuggestions={tagSuggestions}
+          onChanged={() => {
+            void load();
+            bump();
+          }}
+        />
+      ))}
     </section>
   );
 }

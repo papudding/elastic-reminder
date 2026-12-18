@@ -43,9 +43,10 @@ describe('matchesFilter', () => {
     expect(matchesFilter(makeTask({ status: 'frozen' }), 'all', stale)).toBe(false);
   });
 
-  it('标签与轻重筛选照旧', () => {
-    expect(matchesFilter(makeTask({ tags: ['work'] }), 'work', stale)).toBe(true);
-    expect(matchesFilter(makeTask({ tags: ['personal'] }), 'work', stale)).toBe(false);
+  it('轻量与冷冻筛选照旧', () => {
     expect(matchesFilter(makeTask({ weight: 'light' }), 'light', stale)).toBe(true);
+    expect(matchesFilter(makeTask({ weight: 'medium' }), 'light', stale)).toBe(false);
+    expect(matchesFilter(makeTask({ status: 'frozen' }), 'frozen', stale)).toBe(true);
+    expect(matchesFilter(makeTask({ status: 'pool' }), 'frozen', stale)).toBe(false);
   });
 });
