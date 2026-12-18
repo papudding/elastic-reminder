@@ -125,7 +125,7 @@
 | --- | --- | --- |
 | 今日时间线视图 | `apps/web/src/app/timeline.ts`（纯函数：窗口、分道、时刻线）、`apps/web/src/components/DayTimeline.tsx`、今日页「列表 / 时间线」切换（`elastic-reminder.today-view`） | 已实现，10 项单测；点块回列表并定位卡片；固定项按周期着色 |
 | 语音输入的可用性提示 | `apps/web/src/app/voice.ts`（`voiceAvailability` / `voiceHint`）、AI 对话 | 已实现，4 项单测；http 打开提示换 https，无接口的浏览器提示改打字；语音只在 https 或 localhost 生效（Web Speech 的硬限制） |
-| 固定项到点确认提醒（FR-52 增补） | `apps/server/src/ack/scheduler.ts`（到点推送 / 3 分钟重试 / 5 次放弃 / 到点时间取条目当日时段）、`ack/store.ts`（`routine_acks` 表）、`ack/token.ts`（HMAC 签名链接）、`routes/ack.ts`（`GET /ack/:date/:entryId` 确认页 + `/api/ack` 状态与确认接口）、清单页「已开始 / 已提醒 n/5 / 本次没开始」 | 已实现，18 项单测（调度 10、路由 8）；Bark 推送带 `url`，点开即确认；到点时间跟条目当天实际排的时段走，挪过时段就按新时段提醒；确认后不再提醒，5 次没确认记 `abandoned`；页面开着每 20 秒对一次 `/api/ack`，切回前台补一次整页读，「确认开始」不用切页签才出现（真实浏览器验证过） |
+| 固定项到点确认提醒（FR-52 增补） | `apps/server/src/ack/scheduler.ts`（到点推送 / 3 分钟重试 / 5 次放弃 / 到点时间取条目当日时段）、`ack/store.ts`（`routine_acks` 表）、`ack/token.ts`（HMAC 签名链接）、`routes/ack.ts`（`GET /ack/:date/:entryId` 确认页 + `/api/ack` 状态与确认接口）、`apps/web/src/app/routineOrder.ts`（置顶拆分）、`RoutineChecklist.tsx` 清单页「已开始 / 已提醒 n/5 / 本次没开始」 | 已实现，23 项单测（调度 10、路由 8、清单置顶 5）；Bark 推送带 `url`，点开即确认；到点时间跟条目当天实际排的时段走，挪过时段就按新时段提醒；确认后不再提醒，5 次没确认记 `abandoned`；页面开着每 20 秒对一次 `/api/ack`，切回前台补一次整页读，「确认开始」不用切页签才出现（真实浏览器验证过）；清单里要确认的条目单独顶到分类之上（分类折叠也挡不住），确认后回自己的分类 |
 | 弹性任务开始前提醒（FR-52 增补） | `apps/server/src/reminders/taskStartScheduler.ts`、`settings.taskRemindMinutes`、设置页「任务开始前提醒」 | 已实现，7 项单测；按今日条目实际时段提前 N 分钟推 Bark（默认 10 分钟，可关），挪时段后按新时段再提醒；到点前才排进来的任务会按剩余分钟补一条，开始后 5 分钟内还补最后一条；固定项不重复推，仍走到点确认提醒 |
 | 固定项的固定时间 | `task.fixedTime`（`HH:mm`）、`suggestSlots` 的 `fixedStart`、`RoutineService.setFixedTime`、固定项页的时间输入 | 已实现；SQLite 加 `fixed_time` 列（SCHEMA_VERSION 7），排布钉点、当天立即挪位，8 项单测（规则 3、服务 3、迁移 2） |
 

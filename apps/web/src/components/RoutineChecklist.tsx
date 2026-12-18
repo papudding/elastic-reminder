@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { TodayItem } from '@elastic-reminder/domain';
 import type { AckInfo } from '../data/ackClient';
+import { needsStartConfirm, splitStartConfirm } from '../app/routineOrder';
 
 interface RoutineChecklistProps {
   items: TodayItem[];
@@ -54,10 +55,13 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
   }
   if (items.length === 0) return null;
 
+  // 到点提醒等着确认的条目先摘出来：分类再深、再折叠也挡不住它。
+  const { pending, rest } = splitStartConfirm(items, acks);
+
   const groups: { name: string; list: TodayItem[] }[] = [];
   if (group) {
     const byName = new Map<string, TodayItem[]>();
-    for (const item of items) {
+    for (const item of rest) {
       const name = item.task.category ?? '';
       const list = byName.get(name) ?? [];
       list.push(item);
@@ -67,20 +71,20 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
       groups.push({ name: name === '' ? '未分类' : name, list });
     }
   } else {
-    groups.push({ name: '', list: items });
+    groups.push({ name: '', list: rest });
   }
 
   function row(item: TodayItem) {
         const ack = acks.get(item.entry.id) ?? null;
         // 跟「到点提醒」同一个口径：今天挪过时段就显示新时段，没排时段才退回固定时间。
         const time = item.entry.recommendedSlot?.start ?? item.task.fixedTime ?? '今天之内';
+        const showConfirm = needsStartConfirm(ack);
         const meta =
           ack?.status === 'confirmed'
             ? `已开始 ${clockOf(ack.confirmedAt)}`
-            : ack?.status === 'pending' && ack.attempts > 0
+            : showConfirm && ack !== null
               ? `已提醒 ${ack.attempts}/5`
               : time;
-        const showConfirm = ack?.status === 'pending' && ack.attempts > 0;
         const end = endMinuteOf(item);
         const now = new Date();
         const overdue =
@@ -146,6 +150,15 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
 
   return (
     <div className="routine-check">
+      {pending.length > 0 && (
+        <section className="routine-group routine-group-confirm">
+          <div className="routine-group-head">
+            <span>待确认开始</span>
+            <span className="muted">{pending.length}</span>
+          </div>
+          {pending.map(row)}
+        </section>
+      )}
       {groups.map((entry) => (
         <section key={entry.name} className="routine-group">
           {entry.name !== '' ? (

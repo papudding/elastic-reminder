@@ -2134,6 +2134,22 @@ select.input {
   margin-top: 10px;
 }
 
+/* 到点提醒等着确认的条目：整段顶到分类之前，确认后回到自己的分类。 */
+.routine-group-confirm {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.routine-group-confirm .routine-group-head {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.routine-group-confirm + .routine-group {
+  margin-top: 0;
+}
+
 .routine-group-toggle {
   width: 100%;
   padding: 0;
