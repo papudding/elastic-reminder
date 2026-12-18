@@ -255,11 +255,7 @@ export function SchedulePage() {
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
-      {!formOpen && editingId === null ? (
-        <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
-          添加日程段
-        </button>
-      ) : (
+      {formOpen || editingId !== null ? (
       <div className="card" ref={formRef}>
         <div className="card-head">
           <span className="badge">{editingId === null ? '加一段' : '编辑中'}</span>
@@ -418,7 +414,7 @@ export function SchedulePage() {
           )}
         </div>
       </div>
-      )}
+      ) : null}
 
       {blocks.length > 0 && (
         <article className="card">
