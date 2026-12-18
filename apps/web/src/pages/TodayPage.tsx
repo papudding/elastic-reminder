@@ -29,6 +29,7 @@ import { BusyBlockForm } from '../components/BusyBlockForm';
 import { RoutineChecklist } from '../components/RoutineChecklist';
 import { TodayCard } from '../components/TodayCard';
 import { TodaySkeleton } from '../components/TodaySkeleton';
+import { DrawingCard } from '../components/DrawingCard';
 import type { TimelineEntry } from '../app/timeline';
 
 const CYCLE_OPTIONS: { value: Cycle | null; label: string }[] = [
@@ -90,6 +91,8 @@ export function TodayPage() {
     progress: number;
   } | null>(null);
   const [drawing, setDrawing] = useState(false);
+  const [drawStartedAt, setDrawStartedAt] = useState<number | null>(null);
+  const [drawElapsed, setDrawElapsed] = useState(0);
   const [confirmClose, setConfirmClose] = useState(false);
   const [summary, setSummary] = useState<{ drawn: number; completed: number; returned: number } | null>(
     null,
@@ -340,6 +343,15 @@ export function TodayPage() {
     return () => window.clearTimeout(timer);
   }, [summary]);
 
+  // 抽取等待：250ms 一次算已过时间，阶段条和进度条靠它推进。
+  useEffect(() => {
+    if (drawStartedAt === null) {
+      return;
+    }
+    const timer = window.setInterval(() => setDrawElapsed(Date.now() - drawStartedAt), 250);
+    return () => window.clearInterval(timer);
+  }, [drawStartedAt]);
+
   const freeSlotLabels =
     context === null
       ? []
@@ -438,11 +450,14 @@ export function TodayPage() {
         void run(async () => {
           // AI 问模型在队列外，最长 15 秒；期间给反馈并挡住重复点击。
           setDrawing(true);
+          setDrawStartedAt(Date.now());
           try {
             const result = await container.draw.draw(date);
             setDrawNotice(result.reasons[date] ?? result.reasons.fallback ?? null);
           } finally {
             setDrawing(false);
+            setDrawStartedAt(null);
+            setDrawElapsed(0);
           }
         })
       }
@@ -688,6 +703,8 @@ export function TodayPage() {
         </div>
       )}
       {error !== null && <p className="notice notice-error">{error}</p>}
+
+      {drawing && <DrawingCard elapsedMs={drawElapsed} onCancel={() => setDrawing(false)} />}
 
       {!ready && items.length === 0 && (
         <>

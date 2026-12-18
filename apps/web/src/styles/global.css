@@ -489,6 +489,11 @@ select.input {
   line-height: 1.3;
 }
 
+.tag-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .section-title {
   display: flex;
   align-items: baseline;
@@ -695,6 +700,49 @@ select.input {
 .card-actions-secondary .btn {
   min-height: 30px;
   font-size: var(--type-meta);
+}
+
+/* ---------- 抽取等待卡 ---------- */
+
+.drawing-eta {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.drawing-copy {
+  margin: 8px 0 2px;
+  line-height: 1.6;
+}
+
+.drawing-steps {
+  display: flex;
+  gap: 14px;
+  margin: 6px 0 8px;
+}
+
+.drawing-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--type-label);
+}
+
+.drawing-step.is-on {
+  color: var(--accent);
+}
+
+.drawing-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+
+.drawing-step.is-on .drawing-dot {
+  background: var(--accent);
 }
 
 .save-strip {
