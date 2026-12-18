@@ -25,6 +25,18 @@
   --radius: 6px;
   --shadow: 0 1px 0 rgb(31 27 21 / 4%), 0 6px 18px -12px rgb(31 27 21 / 22%);
 
+  /* 重设计：纸感清单·精炼版 */
+  --radius-card: 10px;
+  --radius-pill: 32px;
+  --ok-soft: #dfe6d8;
+  --danger-soft: #f3ded9;
+  --type-title: 34px;
+  --type-subtitle: 20px;
+  --type-card-title: 17px;
+  --type-body: 12px;
+  --type-meta: 11px;
+  --type-label: 10px;
+
   --font-serif: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'Source Han Serif CN', Georgia, serif;
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue', sans-serif;
 }
@@ -1560,6 +1572,8 @@ select.input {
     --accent-soft: #3a2a20;
     --ok: #8aa77f;
     --danger: #e07b63;
+    --ok-soft: #2f3a2b;
+    --danger-soft: #3b2620;
     --shadow: 0 1px 0 rgb(0 0 0 / 25%), 0 8px 24px -16px rgb(0 0 0 / 70%);
   }
 
