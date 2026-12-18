@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { hhmmSchema, isoTimestampSchema, localDateSchema } from './common.js';
+import { storedTagsSchema, tagsInputSchema } from './tags.js';
 
 export const taskKindSchema = z.enum(['flexible', 'routine']);
 export type TaskKind = z.infer<typeof taskKindSchema>;
@@ -45,7 +46,7 @@ export const taskSchema = z.object({
   /** 固定项的参考链接（仪表盘、打卡页）。 */
   url: httpUrlSchema.nullable().optional(),
   kind: taskKindSchema,
-  tags: z.array(z.string().min(1)).default([]),
+  tags: storedTagsSchema.default([]),
   weight: taskWeightSchema.default('medium'),
   progress: z.number().int().min(0).max(100).default(0),
   status: taskStatusSchema.default('pool'),
@@ -90,7 +91,7 @@ export const createTaskInputSchema = z.object({
   note: z.string().default(''),
   url: httpUrlSchema.nullable().optional(),
   kind: taskKindSchema,
-  tags: z.array(z.string().min(1)).default([]),
+  tags: tagsInputSchema.default([]),
   weight: taskWeightSchema.default('medium'),
   cycle: cycleSchema.nullable().default(null),
   cycleWeekday: cycleWeekdaySchema.nullable().default(null),
@@ -107,7 +108,7 @@ export const updateTaskInputSchema = z.object({
   title: z.string().min(1, '标题不能为空').max(200, '标题最多 200 字').optional(),
   note: z.string().optional(),
   url: httpUrlSchema.nullable().optional(),
-  tags: z.array(z.string().min(1)).optional(),
+  tags: tagsInputSchema.optional(),
   weight: taskWeightSchema.optional(),
   cycle: cycleSchema.nullable().optional(),
   cycleWeekday: cycleWeekdaySchema.nullable().optional(),

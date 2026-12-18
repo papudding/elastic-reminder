@@ -1,5 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { NotFoundError, taskSchema, type Task, type TaskFilter, type TaskRepository } from '@elastic-reminder/domain';
+import {
+  NotFoundError,
+  normalizeTag,
+  taskSchema,
+  type Task,
+  type TaskFilter,
+  type TaskRepository,
+} from '@elastic-reminder/domain';
 
 const COLUMNS =
   'id, parent_id, title, note, url, kind, tags, weight, progress, status, cycle, cycle_weekday, cycle_weekdays, estimated_minutes, fixed_time, category, due_date, due_time, overdue_count, overdue_counted_on, "order", last_touched_at, rejected_at, created_at, updated_at, archived_at';
@@ -137,7 +144,7 @@ export class SqliteTaskRepository implements TaskRepository {
     }
     if (filter?.tag !== undefined) {
       conditions.push('EXISTS (SELECT 1 FROM json_each(tags) WHERE value = ?)');
-      params.push(filter.tag);
+      params.push(normalizeTag(filter.tag) ?? filter.tag);
     }
     if (filter?.parentId !== undefined) {
       if (filter.parentId === null) {

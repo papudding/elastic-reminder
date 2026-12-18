@@ -1,5 +1,6 @@
 import {
   NotFoundError,
+  normalizeTag,
   settingsSchema,
   type Clock,
   type DayContext,
@@ -47,7 +48,8 @@ export class FakeTaskRepository implements TaskRepository {
       result = result.filter((task) => task.kind === filter.kind);
     }
     if (filter?.tag !== undefined) {
-      result = result.filter((task) => task.tags.includes(filter.tag as string));
+      const tag = normalizeTag(filter.tag);
+      result = result.filter((task) => task.tags.some((item) => normalizeTag(item) === tag));
     }
     if (filter?.parentId !== undefined) {
       result = result.filter((task) => task.parentId === filter.parentId);
