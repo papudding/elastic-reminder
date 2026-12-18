@@ -500,7 +500,7 @@ export function TodayPage() {
   }
 
   return (
-    <section className="page">
+    <section className="page" aria-busy={!ready}>
       <div className="page-head">
         <div className="page-head-main">
           <h2 className="page-title">今日</h2>
@@ -689,7 +689,12 @@ export function TodayPage() {
       )}
       {error !== null && <p className="notice notice-error">{error}</p>}
 
-      {!ready && items.length === 0 && <TodaySkeleton />}
+      {!ready && items.length === 0 && (
+        <>
+          <p className="sr-only">正在排今天的清单…</p>
+          <TodaySkeleton />
+        </>
+      )}
 
       {ready && items.length === 0 && (
         <div className="empty-day">
