@@ -540,6 +540,11 @@ select.input {
   background: var(--accent);
 }
 
+/* 卡片头里的进度条：独占一行铺满，别挤在元信息后面缩成一小截。 */
+.card-head .progress-line {
+  flex: 1 1 100%;
+}
+
 /* ---------- 今日页折叠的日程设置 ---------- */
 
 .day-context {
@@ -925,11 +930,17 @@ select.input {
 .search-row {
   display: flex;
   gap: 8px;
-  margin: 2px 0 12px;
+  margin: 10px 0 8px;
 }
 
 .search-input {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
   padding-left: 34px;
+  font-size: var(--type-body);
+  /* 放大镜图标：写在 background 简写之后，免得被简写重置掉 */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238b8172' stroke-width='1.4' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.4'/%3E%3Cpath d='M10.4 10.4 14 14'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: 11px center;
@@ -938,6 +949,15 @@ select.input {
 
 .search-clear {
   flex: none;
+}
+
+/* ---------- 筛选条 ---------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 4px;
 }
 
 /* ---------- 任务库标签栏 ---------- */
@@ -955,6 +975,21 @@ select.input {
   color: var(--muted);
   font-size: 12px;
   letter-spacing: 0.08em;
+}
+
+/* 标签条用纸深小方片，跟下面的筛选 pill 区分开。 */
+.tag-bar .chip {
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: var(--paper-deep);
+  border-color: transparent;
+}
+
+.tag-bar .chip-on {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
 }
 
 .empty-state .btn {
@@ -1908,6 +1943,11 @@ select.input {
     font-size: 16px;
   }
 
+  /* .search-input 自己定了 12px，类选择器比元素选择器优先，这里单独兜回 16px */
+  .search-input {
+    font-size: 16px;
+  }
+
   .chip {
     min-height: 36px;
     padding-top: 7px;
@@ -2171,7 +2211,7 @@ select.input {
 }
 
 .item-tabs {
-  margin: 10px 0 4px;
+  margin: 2px 0 8px;
 }
 
 .form-inline {

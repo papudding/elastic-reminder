@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ProgressRing } from './ProgressRing';
 import { tagLabel, toUserMessage, type Task, type TaskWeight } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { localDate } from '../app/format';
@@ -93,7 +92,13 @@ export function PoolTaskCard({
         ) : (
           <span className="muted">触动于 {task.lastTouchedAt.slice(0, 10)}</span>
         )}
-        <ProgressRing value={task.progress} />
+        <div className="progress-line">
+          <span className="progress-line-label">进度</span>
+          <span className="progress-line-value">{task.progress}%</span>
+          <span className="progress-line-track">
+            <span className="progress-line-fill" style={{ width: `${task.progress}%` }} />
+          </span>
+        </div>
         {task.lastRejectedAt !== null && localDate(new Date(task.lastRejectedAt)) === localDate() && (
           <span className="muted">今天换掉过</span>
         )}
