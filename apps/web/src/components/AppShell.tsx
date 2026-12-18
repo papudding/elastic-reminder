@@ -3,6 +3,7 @@ import { useReminderSync } from '../app/useReminderSync';
 import { DraggableFab } from './DraggableFab';
 import { ChatSheet } from './ChatSheet';
 import { QuickAddSheet } from './QuickAddSheet';
+import { TAB_ICONS } from './TabIcons';
 
 export type TabKey = 'today' | 'pool' | 'schedule' | 'routines' | 'stats' | 'settings' | 'admin';
 
@@ -52,17 +53,20 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
       />
 
       <nav className="app-tabs" aria-label="主导航">
-        {TABS.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            className={tab.key === activeTab ? 'tab tab-active' : 'tab'}
-            aria-current={tab.key === activeTab ? 'page' : undefined}
-            onClick={() => onSelect(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
+        <div className="app-tabs-pill">
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              className={tab.key === activeTab ? 'tab tab-active' : 'tab'}
+              aria-current={tab.key === activeTab ? 'page' : undefined}
+              onClick={() => onSelect(tab.key)}
+            >
+              <span className="tab-icon">{TAB_ICONS[tab.key]}</span>
+              <span className="tab-label">{tab.label}</span>
+            </button>
+          ))}
+        </div>
       </nav>
 
       <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
