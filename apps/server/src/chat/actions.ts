@@ -779,8 +779,13 @@ export function createChatActions(container: ServerContainer): ChatActions {
 
     day_context_set: {
       name: 'day_context_set',
-      description: '改今天的设定：日类型 workday/weekend、周期跟随（natural/workday/weekend），或加一段忙碌时段。',
+      description:
+        '改某天的设定（默认今天）：日类型 workday/weekend、周期跟随（natural/workday/weekend），或加一段忙碌时段。给别的日子加要传 date（YYYY-MM-DD）。',
       inputSchema: z.object({
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
         dayType: z.enum(['workday', 'weekend']).optional(),
         cycle: z.enum(['daily', 'weekday', 'weekend', 'weekly']).nullable().optional(),
         busyStart: z
@@ -795,13 +800,14 @@ export function createChatActions(container: ServerContainer): ChatActions {
       }),
       execute: async (raw) => {
         const input = raw as {
+          date?: string;
           dayType?: 'workday' | 'weekend';
           cycle?: 'daily' | 'weekday' | 'weekend' | 'weekly' | null;
           busyStart?: string;
           busyEnd?: string;
           busyLabel?: string;
         };
-        const date = today();
+        const date = input.date ?? today();
         const done: string[] = [];
         if (input.dayType !== undefined) {
           await services.dayContext.setDayType(date, input.dayType);
@@ -817,12 +823,14 @@ export function createChatActions(container: ServerContainer): ChatActions {
             end: input.busyEnd,
             label: input.busyLabel ?? '忙碌',
           });
-          done.push(`加了忙碌时段 ${input.busyStart}–${input.busyEnd}`);
+          const label = input.busyLabel === undefined ? '' : `「${input.busyLabel}」`;
+          done.push(`加了忙碌时段 ${input.busyStart}–${input.busyEnd}${label}`);
         }
         if (done.length === 0) {
           throw new Error('没有给出要改的项');
         }
-        return { summary: done.join('，') };
+        const summary = done.join('，');
+        return { summary: date === today() ? summary : `${date} ${summary}` };
       },
     },
 

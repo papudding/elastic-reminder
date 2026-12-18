@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createChatActions } from '../src/chat/actions.js';
 import { createContainer, type ServerContainer } from '../src/container.js';
-import { useFixedDate, useRealDate } from './fixedTime.js';
+import { TEST_DATE, useFixedDate, useRealDate } from './fixedTime.js';
 
 /**
  * 覆盖度检查：每个聊天动作都要能被调通。
@@ -104,6 +104,21 @@ describe('聊天动作覆盖度', () => {
     const date = new Date().toLocaleDateString('en-CA');
     const context = await container.services.dayContext.getContext(date);
     expect(context.busyBlocks.some((block) => block.label === '评审')).toBe(true);
+  });
+
+  it('day_context_set 能给别的日子加日程段', async () => {
+    const result = await actions.day_context_set.execute({
+      date: '2026-12-20',
+      busyStart: '10:00',
+      busyEnd: '10:45',
+      busyLabel: '德语1v1',
+    });
+    expect(result.summary).toContain('2026-12-20');
+    const context = await container.services.dayContext.getContext('2026-12-20');
+    expect(context.busyBlocks).toHaveLength(1);
+    expect(context.busyBlocks[0]).toMatchObject({ start: '10:00', end: '10:45', label: '德语1v1' });
+    // 不传 date 的老用法仍然只动今天，不能被带脏。
+    expect((await container.services.dayContext.getContext(TEST_DATE)).busyBlocks).toHaveLength(0);
   });
 
   it('pool_archive / pool_restore', async () => {
