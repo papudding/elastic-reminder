@@ -959,7 +959,7 @@ export function TodayPage() {
         }}
       />
 
-      <h3 className="section-title">忙碌时段</h3>
+      {(ready || error !== null) && <h3 className="section-title">忙碌时段</h3>}
       {context !== null && visibleBusyBlocks.length === 0 && (
         <p className="muted">
           {hiddenBusyCount > 0 ? '今天剩下的时间没有忙碌时段，抽取不受限' : '今天没有忙碌时段，抽取不受限'}
