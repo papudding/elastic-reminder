@@ -2373,20 +2373,83 @@ select.input {
   font-size: 13px;
 }
 
+/* ---------- 日程页：一周日期条 ---------- */
+
+.date-strip {
+  display: flex;
+  gap: 7px;
+  margin: 10px 0 12px;
+}
+
+.date-cell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.date-cell-week {
+  color: var(--muted);
+  font-size: var(--type-label);
+}
+
+.date-cell-day {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-cell-on {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.date-cell-on .date-cell-week {
+  color: var(--accent);
+}
+
+/* 「接下来 7 天」的列表壳：行之间是发丝线，最后一行收掉 */
+.card-list {
+  padding: 2px 14px;
+}
+
 .upcoming-row {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 10px 2px;
+  min-height: 40px;
+  padding: 0;
   border: none;
   border-bottom: 1px solid var(--line);
   background: none;
-  color: var(--ink);
-  font: inherit;
+  color: var(--ink-2);
   font-size: 13px;
   text-align: left;
+  cursor: pointer;
 }
+
+.card-list .upcoming-row:last-child {
+  border-bottom: none;
+}
+
+.upcoming-row .muted {
+  margin-left: auto;
+}
+
+/* 时间线搬进卡片：DayTimeline 自带 .timeline-wrap，别让页面级的 20px 下边距把卡底撑开 */
+.card .timeline-wrap {
+  margin: 2px 0 2px;
+}
+
 
 .timeline-point {
   position: absolute;

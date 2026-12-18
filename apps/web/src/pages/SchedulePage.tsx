@@ -8,6 +8,7 @@ import { localDate } from '../app/format';
 import { splitEndedBlocks, upcomingRows } from '../app/ended';
 import { WEEKDAY_LABELS, weekdayOf, weeklyOccurrences } from '../app/recurrence';
 import { DayTimeline } from '../components/DayTimeline';
+import { DateStrip } from '../components/DateStrip';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const UPCOMING_DAYS = 7;
@@ -90,6 +91,12 @@ export function SchedulePage() {
   const [error, setError] = useState<string | null>(null);
   const [dueTasks, setDueTasks] = useState<Task[]>([]);
 
+  // 「加一段」在表单收起时也能点：表单刚挂载时 ref 还是 null，展开后再把光标放进标题。
+  useEffect(() => {
+    if (!formOpen || editingId !== null) return;
+    titleRef.current?.focus({ preventScroll: true });
+  }, [formOpen, editingId]);
+
   const load = useCallback(async () => {
     const today = localDate();
     const range = await container.dayContext.listRange(today, shiftDate(today, UPCOMING_DAYS - 1));
@@ -124,6 +131,11 @@ export function SchedulePage() {
   // 今天的日程过了结束时间就收起来；翻到过去的日期时照常全显示。
   const { active: activeBlocks, ended: endedBlocks } = splitEndedBlocks(blocks, { date, today, now });
   const upcoming = upcomingRows(contexts, dueTasks, { today, now });
+  // 时间线卡片头右侧：这天所有忙碌时段的首末时刻。
+  const blockSpan =
+    blocks.length > 0
+      ? `${blocks.map((block) => block.start).sort()[0]} — ${blocks.map((block) => block.end).sort().at(-1)}`
+      : '';
 
   function beginEdit(block: BusyBlock): void {
     setEditingId(block.id);
@@ -215,21 +227,31 @@ export function SchedulePage() {
 
   return (
     <section className="page">
-      <h2 className="page-title">日程</h2>
-      <p className="page-description">会议、外出这类占时间的安排。这里维护，抽取和排布都会避开。</p>
-
-      <div className="row">
-        <input
-          type="date"
-          className="input input-date"
-          value={date}
-          aria-label="选择日期"
-          onChange={(event) => setDate(event.target.value === '' ? localDate() : event.target.value)}
-        />
-        <button type="button" className="btn" onClick={() => setDate(localDate())}>
-          今天
+      <div className="page-head">
+        <div className="page-head-main">
+          <h2 className="page-title">日程</h2>
+          <p className="page-sub">{dayLabel(date)} · {blocks.length} 段忙碌</p>
+        </div>
+        {date !== today && (
+          <button type="button" className="btn" onClick={() => setDate(today)}>
+            今天
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            // 表单收起时先展开，再让下面那个 effect 把光标放进标题。
+            setFormOpen(true);
+            titleRef.current?.focus();
+          }}
+        >
+          加一段
         </button>
       </div>
+      <p className="page-description">会议、外出这类占时间的安排。这里维护，抽取和排布都会避开。</p>
+
+      <DateStrip date={date} onChange={setDate} />
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
@@ -399,15 +421,20 @@ export function SchedulePage() {
       )}
 
       {blocks.length > 0 && (
-        <>
-          <h3 className="section-title">这天的时间线</h3>
-          <DayTimeline
-            entries={[]}
-            busy={blocks}
-            now={date === today ? now : undefined}
-            onSelect={() => {}}
-          />
-        </>
+        <article className="card">
+          <div className="card-head card-head-static">
+            <span className="muted">这天的时间线</span>
+            <span className="muted">{blockSpan}</span>
+          </div>
+          <div className="timeline-wrap">
+            <DayTimeline
+              entries={[]}
+              busy={blocks}
+              now={date === today ? now : undefined}
+              onSelect={() => {}}
+            />
+          </div>
+        </article>
       )}
 
       {blocks.length === 0 && <div className="empty-state">这天还没有安排</div>}
@@ -422,26 +449,30 @@ export function SchedulePage() {
 
       <h3 className="section-title">接下来 {UPCOMING_DAYS} 天</h3>
       {upcoming.length === 0 && <p className="muted">这几天都没有安排。</p>}
-      {upcoming.map((row) => {
-        const labels = [
-          ...row.blocks.map((block) => block.label || (block.allDay ? '全天' : block.start)),
-          ...row.due.map((task) => `约期·${task.title}${task.dueTime ? ` ${task.dueTime}` : ''}`),
-        ];
-        return (
-          <button
-            key={row.date}
-            type="button"
-            className="upcoming-row"
-            onClick={() => setDate(row.date)}
-          >
-            <span>{dayLabel(row.date)}</span>
-            <span className="muted">{labels.join('、')}</span>
-            <span className="muted">
-              {row.blocks.length} 段{row.due.length > 0 ? ` · ${row.due.length} 约期` : ''}
-            </span>
-          </button>
-        );
-      })}
+      {upcoming.length > 0 && (
+        <div className="card card-list">
+          {upcoming.map((row) => {
+            const labels = [
+              ...row.blocks.map((block) => block.label || (block.allDay ? '全天' : block.start)),
+              ...row.due.map((task) => `约期·${task.title}${task.dueTime ? ` ${task.dueTime}` : ''}`),
+            ];
+            return (
+              <button
+                key={row.date}
+                type="button"
+                className="upcoming-row"
+                onClick={() => setDate(row.date)}
+              >
+                <span>{dayLabel(row.date)}</span>
+                <span className="muted">{labels.join('、')}</span>
+                <span className="muted">
+                  {row.blocks.length} 段{row.due.length > 0 ? ` · ${row.due.length} 约期` : ''}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <ConfirmDialog
         open={pendingDelete !== null}
