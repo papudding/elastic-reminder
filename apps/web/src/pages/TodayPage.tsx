@@ -523,137 +523,142 @@ export function TodayPage() {
 
   return (
     <section className="page" aria-busy={!ready}>
-      <div className="page-head">
-        <div className="page-head-main">
-          <h2 className="page-title">今日</h2>
-          <p className="page-sub">{chineseDateLabel(date)}</p>
-        </div>
-        <button type="button" className="btn" onClick={() => setConfirmClose(true)}>
-          今日完成
-        </button>
-      </div>
-      <p className="page-meta">
-        待办 {items.length} 条 · 今日完成 {doneToday} 条 · 固定项 {fixedCount} 条
-      </p>
-
-      <div className="view-switch" role="group" aria-label="今日视图">
-        {(['list', 'timeline'] as TodayView[]).map((option) => (
-          <button
-            key={option}
-            type="button"
-            className={view === option ? 'chip chip-on' : 'chip'}
-            aria-pressed={view === option}
-            onClick={() => {
-              setView(option);
-              saveView(option);
-            }}
-          >
-            {option === 'list' ? '列表' : '时间线'}
-          </button>
-        ))}
-      </div>
-
-      {context !== null && (
-        <details className="day-context">
-          <summary>
-            <span>{DAY_TYPE_LABEL[context.dayType]}</span>
-            <span className="muted">{freeSlotLabels.length > 0 ? `有空 ${freeSlotLabels.join(' ')}` : '今天排满'}</span>
-            <span className="muted">· {cycleLabel}</span>
-            <span className="day-context-action">调整</span>
-          </summary>
-
-          <div className="day-context-body">
-            <div className="row">
-              <span className="muted">日类型</span>
-              {(['workday', 'weekend'] as DayType[]).map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  className={context.dayType === type ? 'chip chip-on' : 'chip'}
-                  onClick={() => void run(() => container.dayContext.setDayType(date, type))}
-                >
-                  {DAY_TYPE_LABEL[type]}
-                </button>
-              ))}
+      {/* 首屏还没就绪时骨架自带标题/摘要占位，真头部等有结果再出现，别两套叠着。 */}
+      {(ready || error !== null) && (
+        <>
+          <div className="page-head">
+            <div className="page-head-main">
+              <h2 className="page-title">今日</h2>
+              <p className="page-sub">{chineseDateLabel(date)}</p>
             </div>
-
-            <div className="row">
-              <span className="muted">今天哪几个时段有空</span>
-              {slotChoices(context.busyBlocks, { settings: scheduling ?? undefined, dayType: context.dayType }).map((choice) => {
-                const selected = slotSelection === null ? !choice.occupied : slotSelection.has(choice.key);
-                return (
-                  <button
-                    key={choice.key}
-                    type="button"
-                    className={selected ? 'chip chip-on' : 'chip'}
-                    disabled={choice.occupied}
-                    onClick={() =>
-                      setSlotSelection((current) => {
-                        const next = new Set(
-                          current ??
-                            slotChoices(context.busyBlocks, {
-                              settings: scheduling ?? undefined,
-                              dayType: context.dayType,
-                            })
-                              .filter((item) => !item.occupied)
-                              .map((item) => item.key),
-                        );
-                        if (next.has(choice.key)) {
-                          next.delete(choice.key);
-                        } else {
-                          next.add(choice.key);
-                        }
-                        return next;
-                      })
-                    }
-                  >
-                    {choice.label}
-                    {choice.occupied ? '（已占用）' : ''}
-                  </button>
-                );
-              })}
-              {slotSelection !== null && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() =>
-                    void run(async () => {
-                      const choices = slotChoices(context.busyBlocks, {
-                        settings: scheduling ?? undefined,
-                        dayType: context.dayType,
-                      });
-                      for (const block of unselectedToBusyBlocks(choices, slotSelection)) {
-                        await container.dayContext.addBusyBlock(date, block);
-                      }
-                      setSlotSelection(null);
-                    })
-                  }
-                >
-                  按勾选抽取
-                </button>
-              )}
-            </div>
-
-            <div className="row">
-              <span className="muted">周期</span>
-              {CYCLE_OPTIONS.map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  className={context.cycleOverride === option.value ? 'chip chip-on' : 'chip'}
-                  onClick={() =>
-                    void run(async () => {
-                      await container.dayContext.setCycleOverride(date, option.value);
-                      await container.routines.materializeForDate(date);
-                    })
-                  }
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <button type="button" className="btn" onClick={() => setConfirmClose(true)}>
+              今日完成
+            </button>
           </div>
-        </details>
+          <p className="page-meta">
+            待办 {items.length} 条 · 今日完成 {doneToday} 条 · 固定项 {fixedCount} 条
+          </p>
+
+          <div className="view-switch" role="group" aria-label="今日视图">
+            {(['list', 'timeline'] as TodayView[]).map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={view === option ? 'chip chip-on' : 'chip'}
+                aria-pressed={view === option}
+                onClick={() => {
+                  setView(option);
+                  saveView(option);
+                }}
+              >
+                {option === 'list' ? '列表' : '时间线'}
+              </button>
+            ))}
+          </div>
+
+          {context !== null && (
+            <details className="day-context">
+              <summary>
+                <span>{DAY_TYPE_LABEL[context.dayType]}</span>
+                <span className="muted">{freeSlotLabels.length > 0 ? `有空 ${freeSlotLabels.join(' ')}` : '今天排满'}</span>
+                <span className="muted">· {cycleLabel}</span>
+                <span className="day-context-action">调整</span>
+              </summary>
+
+              <div className="day-context-body">
+                <div className="row">
+                  <span className="muted">日类型</span>
+                  {(['workday', 'weekend'] as DayType[]).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      className={context.dayType === type ? 'chip chip-on' : 'chip'}
+                      onClick={() => void run(() => container.dayContext.setDayType(date, type))}
+                    >
+                      {DAY_TYPE_LABEL[type]}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="row">
+                  <span className="muted">今天哪几个时段有空</span>
+                  {slotChoices(context.busyBlocks, { settings: scheduling ?? undefined, dayType: context.dayType }).map((choice) => {
+                    const selected = slotSelection === null ? !choice.occupied : slotSelection.has(choice.key);
+                    return (
+                      <button
+                        key={choice.key}
+                        type="button"
+                        className={selected ? 'chip chip-on' : 'chip'}
+                        disabled={choice.occupied}
+                        onClick={() =>
+                          setSlotSelection((current) => {
+                            const next = new Set(
+                              current ??
+                                slotChoices(context.busyBlocks, {
+                                  settings: scheduling ?? undefined,
+                                  dayType: context.dayType,
+                                })
+                                  .filter((item) => !item.occupied)
+                                  .map((item) => item.key),
+                            );
+                            if (next.has(choice.key)) {
+                              next.delete(choice.key);
+                            } else {
+                              next.add(choice.key);
+                            }
+                            return next;
+                          })
+                        }
+                      >
+                        {choice.label}
+                        {choice.occupied ? '（已占用）' : ''}
+                      </button>
+                    );
+                  })}
+                  {slotSelection !== null && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() =>
+                        void run(async () => {
+                          const choices = slotChoices(context.busyBlocks, {
+                            settings: scheduling ?? undefined,
+                            dayType: context.dayType,
+                          });
+                          for (const block of unselectedToBusyBlocks(choices, slotSelection)) {
+                            await container.dayContext.addBusyBlock(date, block);
+                          }
+                          setSlotSelection(null);
+                        })
+                      }
+                    >
+                      按勾选抽取
+                    </button>
+                  )}
+                </div>
+
+                <div className="row">
+                  <span className="muted">周期</span>
+                  {CYCLE_OPTIONS.map((option) => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      className={context.cycleOverride === option.value ? 'chip chip-on' : 'chip'}
+                      onClick={() =>
+                        void run(async () => {
+                          await container.dayContext.setCycleOverride(date, option.value);
+                          await container.routines.materializeForDate(date);
+                        })
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </details>
+          )}
+        </>
       )}
 
       {summary !== null && (

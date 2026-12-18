@@ -17,6 +17,10 @@ docs              PRD 功能需求映射
 
 领域层不依赖任何端：页面与服务端共用同一组规则、服务与仓储端口；数据统一存在服务端 SQLite，页面用 HTTP 仓库实现这组端口。
 
+## 设计
+
+界面口径见 [docs/redesign/README.md](docs/redesign/README.md)，五个主屏与八张状态稿在 `docs/redesign/*.png`。颜色、圆角、字号一律取 `apps/web/src/styles/global.css` 的 `:root` 令牌；`apps/web/test/designTokens.test.ts` 会挡住令牌被改散。
+
 ## 命令
 
 需要 Node ≥ 22.5（使用内置 `node:sqlite`）。
