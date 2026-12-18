@@ -122,8 +122,9 @@ export function TodayCard({
       : '子任务都勾完了但进度没同步，取消再勾一次任一子任务';
 
   async function flushProgress(): Promise<boolean> {
-    const inFlight = lastWrite.current;
-    if (inFlight !== null) {
+    // 等完在途写入；等的同时可能又排了一次写，循环到没有为止（有上限防死循环）。
+    for (let round = 0; round < 3 && lastWrite.current !== null; round += 1) {
+      const inFlight = lastWrite.current;
       lastWrite.current = null;
       if (!(await inFlight)) {
         return false;

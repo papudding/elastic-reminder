@@ -93,6 +93,7 @@ export function TodayPage() {
   } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [drawStartedAt, setDrawStartedAt] = useState<number | null>(null);
+  const drawToken = useRef(0);
   const [drawElapsed, setDrawElapsed] = useState(0);
   const [confirmClose, setConfirmClose] = useState(false);
   const [summary, setSummary] = useState<{ drawn: number; completed: number; returned: number } | null>(
@@ -450,15 +451,20 @@ export function TodayPage() {
       onClick={() =>
         void run(async () => {
           // AI 问模型在队列外，最长 15 秒；期间给反馈并挡住重复点击。
+          // 取消只收卡片、不打断请求，所以可能同时有两个在途；收尾只认自己那一次。
+          const token = drawToken.current + 1;
+          drawToken.current = token;
           setDrawing(true);
           setDrawStartedAt(Date.now());
           try {
             const result = await container.draw.draw(date);
             setDrawNotice(result.reasons[date] ?? result.reasons.fallback ?? null);
           } finally {
-            setDrawing(false);
-            setDrawStartedAt(null);
-            setDrawElapsed(0);
+            if (drawToken.current === token) {
+              setDrawing(false);
+              setDrawStartedAt(null);
+              setDrawElapsed(0);
+            }
           }
         })
       }
