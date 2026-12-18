@@ -424,6 +424,7 @@ export function TodayPage() {
       bump();
       return true;
     } catch (reason: unknown) {
+      setErrorKind('action');
       setError(toUserMessage(reason));
       return false;
     }
