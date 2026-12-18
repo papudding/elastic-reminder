@@ -2363,3 +2363,44 @@ select.input {
   margin-left: 10px;
   vertical-align: middle;
 }
+
+
+/* ---------- 底部反馈 ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(112px + env(safe-area-inset-bottom));
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(100% - 40px, 320px);
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--type-body);
+  box-shadow: 0 8px 20px -6px rgb(0 0 0 / 30%);
+  transform: translateX(-50%);
+  animation: toast-in 160ms ease;
+}
+
+.toast-divider {
+  width: 1px;
+  height: 12px;
+  background: color-mix(in srgb, var(--paper) 30%, transparent);
+}
+
+.toast-action {
+  border: none;
+  background: none;
+  color: var(--accent-soft);
+  font-size: var(--type-body);
+  cursor: pointer;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

@@ -3,6 +3,7 @@ import { registerNavigate } from './app/nav';
 import { ContainerProvider } from './app/ContainerContext';
 import { LoadingProvider } from './app/LoadingContext';
 import { RefreshProvider } from './app/RefreshContext';
+import { ToastProvider } from './app/ToastContext';
 import { AppShell, type TabKey } from './components/AppShell';
 import { AdminPage } from './pages/AdminPage';
 import { PoolPage } from './pages/PoolPage';
@@ -45,17 +46,19 @@ export function App() {
     <ContainerProvider>
       <LoadingProvider>
       <RefreshProvider>
-        <AppShell activeTab={tab} onSelect={select}>
-          {mounted.map((key) => {
-            const Page = PAGES[key];
-            const active = key === tab;
-            return (
-              <div key={key} className={active ? 'page-slot is-active' : 'page-slot'} hidden={!active}>
-                <Page />
-              </div>
-            );
-          })}
-        </AppShell>
+        <ToastProvider>
+          <AppShell activeTab={tab} onSelect={select}>
+            {mounted.map((key) => {
+              const Page = PAGES[key];
+              const active = key === tab;
+              return (
+                <div key={key} className={active ? 'page-slot is-active' : 'page-slot'} hidden={!active}>
+                  <Page />
+                </div>
+              );
+            })}
+          </AppShell>
+        </ToastProvider>
       </RefreshProvider>
       </LoadingProvider>
     </ContainerProvider>
