@@ -706,7 +706,11 @@ export function TodayPage() {
       {error !== null && (
         <ErrorPanel
           message={error}
-          onRetry={() => void withLoading(load).catch((reason: unknown) => setError(toUserMessage(reason)))}
+          onRetry={() =>
+            void withLoading(load)
+              .then(() => setError(null))
+              .catch((reason: unknown) => setError(toUserMessage(reason)))
+          }
         />
       )}
 

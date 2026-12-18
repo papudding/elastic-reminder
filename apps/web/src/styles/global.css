@@ -682,8 +682,14 @@ select.input {
   font-size: 13px;
 }
 
+/* 30px 命中区：负 margin 抵掉多出来的高度，行高不变。 */
 .card-more {
-  margin-left: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 30px;
+  margin: -8px -4px -8px 8px;
   padding: 0 2px;
   border: none;
   background: none;
@@ -765,7 +771,8 @@ select.input {
 }
 
 .save-strip-retry {
-  min-height: 24px;
+  min-height: 30px;
+  margin: -3px 0;
   border: none;
   background: none;
   color: var(--danger);

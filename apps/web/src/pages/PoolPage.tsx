@@ -431,7 +431,16 @@ export function PoolPage() {
         </button>
       )}
 
-      {error !== null && <ErrorPanel message={error} onRetry={() => void load()} />}
+      {error !== null && (
+        <ErrorPanel
+          message={error}
+          onRetry={() =>
+            void load()
+              .then(() => setError(null))
+              .catch((reason: unknown) => setError(toUserMessage(reason)))
+          }
+        />
+      )}
 
       {visible.length === 0 && <div className="empty-state">{EMPTY_TEXT[filter]}</div>}
 

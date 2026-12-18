@@ -89,6 +89,14 @@ export function TodayCard({
   const flushTimer = useRef<number | null>(null);
   const { show } = useToast();
   const [unsaved, setUnsaved] = useState<{ delta: number; previous: number } | null>(null);
+  const unsavedRef = useRef<{ delta: number; previous: number } | null>(null);
+  /** 在途写入：完成/请求完成前要先等它落库，否则卡片先离场、库里还是旧值。 */
+  const lastWrite = useRef<Promise<boolean> | null>(null);
+
+  function markUnsaved(next: { delta: number; previous: number } | null): void {
+    unsavedRef.current = next;
+    setUnsaved(next);
+  }
 
   useEffect(() => {
     if (!pendingProgress.current) {
@@ -114,8 +122,15 @@ export function TodayCard({
       : '子任务都勾完了但进度没同步，取消再勾一次任一子任务';
 
   async function flushProgress(): Promise<boolean> {
+    const inFlight = lastWrite.current;
+    if (inFlight !== null) {
+      lastWrite.current = null;
+      if (!(await inFlight)) {
+        return false;
+      }
+    }
     if (!pendingProgress.current) {
-      return unsaved === null;
+      return unsavedRef.current === null;
     }
     pendingProgress.current = false;
     if (flushTimer.current !== null) {
@@ -124,10 +139,10 @@ export function TodayCard({
     }
     const ok = await onProgress(progressRef.current);
     if (ok) {
-      setUnsaved(null);
+      markUnsaved(null);
       return true;
     }
-    setUnsaved({ delta: 0, previous: unsaved?.previous ?? progressRef.current });
+    markUnsaved({ delta: 0, previous: unsavedRef.current?.previous ?? progressRef.current });
     return false;
   }
 
@@ -147,14 +162,14 @@ export function TodayCard({
     flushTimer.current = window.setTimeout(() => {
       flushTimer.current = null;
       pendingProgress.current = false;
-      void persist(next, delta, previous);
+      lastWrite.current = persist(next, delta, previous).catch(() => false);
     }, 260);
   }
 
-  async function persist(next: number, delta: number, previous: number): Promise<void> {
+  async function persist(next: number, delta: number, previous: number): Promise<boolean> {
     const ok = await onProgress(next);
     if (ok) {
-      setUnsaved(null);
+      markUnsaved(null);
       if (delta !== 0) {
         const toast = progressToast(delta);
         show({
@@ -167,9 +182,10 @@ export function TodayCard({
           },
         });
       }
-      return;
+      return true;
     }
-    setUnsaved({ delta, previous });
+    markUnsaved({ delta, previous });
+    return false;
   }
 
   /** 先播完离场动画再真正提交；写入失败就留下，等用户点重试。 */
