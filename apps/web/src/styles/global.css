@@ -887,6 +887,60 @@ select.input {
   margin: 14px 0 2px;
 }
 
+/* 统计页：每周完成量柱状图。最近一周柿色，其余纸深。 */
+.chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chart-total {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 150px;
+}
+
+.chart-bar-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.chart-bar {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  background: var(--paper-deep);
+}
+
+.chart-bar.is-current {
+  background: var(--accent);
+}
+
+.chart-bar-value {
+  color: var(--muted);
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-bar-label {
+  color: var(--muted);
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .input-time {
   flex: 0 0 96px;
   text-align: center;
@@ -1914,6 +1968,12 @@ select.input {
   /* .search-input 自己定了 12px，类选择器比元素选择器优先，这里单独兜回 16px */
   .search-input {
     font-size: 16px;
+  }
+
+  /* 近 12 周塞不进 358px：柱间距收紧；还放不下就让柱子横向滚，别溢到卡片外面去 */
+  .chart-bars {
+    gap: 4px;
+    overflow-x: auto;
   }
 
   .chip {

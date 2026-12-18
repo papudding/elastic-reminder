@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PoolHealth, TodayItem, WeeklyCompletion } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
+import { barHeight } from '../app/barGeometry';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
@@ -52,6 +53,9 @@ export function StatsPage() {
   useEffect(() => {
     void load().catch((reason: unknown) => setError(toUserMessage(reason)));
   }, [load, version]);
+
+  // 柱高按「每周完成量」定标：卡片的标题和总数都只看 completedCount，所以分母也取它。
+  const maxCompleted = Math.max(...weeks.map((week) => week.completedCount), 1);
 
   return (
     <section className="page">
@@ -147,23 +151,31 @@ export function StatsPage() {
 
       {weeks.length === 0 && <div className="empty-state">这段时间还没有记录</div>}
 
-      {weeks.map((week) => {
-        const ratio = week.drawnCount > 0 ? Math.round((week.completedCount / week.drawnCount) * 100) : null;
-        return (
-          <article key={week.weekStart} className="card">
-            <div className="card-head">
-              <span className="badge">{week.weekStart} 周</span>
-              {ratio !== null && <span className="muted">完成率 {ratio}%</span>}
-            </div>
-            <p className="stat-line">
-              <strong>{week.drawnCount}</strong> 条抽出 · <strong>{week.completedCount}</strong> 条完成
-            </p>
-            <div className="progress progress-slim">
-              <div className="progress-bar" style={{ width: `${Math.min(ratio ?? 0, 100)}%` }} />
-            </div>
-          </article>
-        );
-      })}
+      {weeks.length > 0 && (
+        <article className="card chart-card">
+          <div className="card-head card-head-static">
+            <span className="muted">每周完成量</span>
+            <span className="chart-total">
+              共 {weeks.reduce((sum, week) => sum + week.completedCount, 0)} 条
+            </span>
+          </div>
+          <div className="chart-bars">
+            {weeks.map((week, index) => {
+              const isLast = index === weeks.length - 1;
+              return (
+                <div key={week.weekStart} className="chart-bar-col">
+                  <span className="chart-bar-value">{week.completedCount}</span>
+                  <span
+                    className={isLast ? 'chart-bar is-current' : 'chart-bar'}
+                    style={{ height: barHeight(week.completedCount, maxCompleted) }}
+                  />
+                  <span className="chart-bar-label">{week.weekStart.slice(5)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </article>
+      )}
       </>
       )}
     </section>
