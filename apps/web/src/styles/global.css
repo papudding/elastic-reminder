@@ -1349,6 +1349,12 @@ select.input {
   box-shadow: 0 20px 40px -20px rgb(31 27 21 / 45%);
 }
 
+/* 确认弹窗是短句卡片，投影收一点，别像整页抽屉那样压人。 */
+.dialog {
+  border-radius: 12px;
+  box-shadow: 0 12px 28px -8px rgb(0 0 0 / 28%);
+}
+
 .dialog h3,
 .sheet h3 {
   margin: 0 0 12px;
@@ -1362,6 +1368,22 @@ select.input {
   margin: 0;
   color: var(--ink-2);
   font-size: 14px;
+}
+
+/* 收工前把没做完的条目逐条列出来，弹窗里就能看清遗留什么。 */
+.dialog-details {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--paper-deep);
+  color: var(--ink-2);
+  font-size: var(--type-meta);
+  line-height: 1.6;
+  list-style: none;
+}
+
+.dialog-details li + li {
+  margin-top: 4px;
 }
 
 .dialog-actions {

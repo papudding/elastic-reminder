@@ -2,6 +2,7 @@ interface ConfirmDialogProps {
   open: boolean;
   title: string;
   message: string;
+  details?: string[];
   confirmLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
@@ -12,6 +13,7 @@ export function ConfirmDialog({
   open,
   title,
   message,
+  details,
   confirmLabel = '确认',
   onConfirm,
   onCancel,
@@ -25,6 +27,13 @@ export function ConfirmDialog({
       <div className="dialog">
         <h3>{title}</h3>
         <p>{message}</p>
+        {details !== undefined && details.length > 0 && (
+          <ul className="dialog-details">
+            {details.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onCancel}>
             取消
