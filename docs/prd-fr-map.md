@@ -76,7 +76,7 @@
 | FR-71 | P1 | `packages/domain/src/rules/rhythm.ts`、`apps/server/src/ai/suggestionMap.ts`（节奏提醒段落）、`apps/web/src/data/httpAdvisor.ts` | 已实现（口径：近 90 天、样本 ≥3、完成率 <50% 才提醒避开；只统计排过建议时段的弹性条目，提醒只进 AI 提示词） |
 | FR-72 | P1 | `drawService.applySuggestions`（非法 id 丢弃、名额截断、强制一条轻量）+ 既有「换一条 / 放进今日」作为人工纠偏 | 已实现 |
 | FR-73～FR-74 | P1 | `domain/src/rules/schedule.ts`（`freeSchedulingWindows` / `slotFitsWindows`）、`domain/src/rules/durationBias.ts`、`domain/src/services/scheduleService.ts`、`todayService.setEntrySlot`、`POST /api/schedule/:date`、今日卡片建议时段与调整 / 忽略、设置页「排布校准」 | 已实现（规则版：固定项优先、重→轻、默认时长 15/30/60 分钟；从工作日 / 周末各自的起点到终点（工作日默认 17:00，周末默认 22:00）扣掉午休、忙碌与已占用时段；AI 建议时段落库前按同一套空档校验，不合格的丢掉再走规则补位；习惯学习按「排布原值 vs 用户改成的时长」学一个全局倍数：近 14 天 ≥3 条调整才生效、夹在 0.5～2 倍、排布时把 `suggested_slot` 一起落库，自动排进去的不算调整；拖拽改为点选调整） |
-| FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/ChatSheet.tsx`（已把「说一句」并入 AI 对话） | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期已支持） |
+| FR-75 | P1 | `domain/src/services/naturalLanguageService.ts`、`POST /api/advisor/parse`、`apps/server/src/ai/suggestionMap.ts`（`toTaskIntents`）、`apps/web/src/components/ChatSheet.tsx`（已把「说一句」并入 AI 对话） | 已实现（解析走服务端无状态端点；意图先预览、确认后落库，删除必须单独勾选；按星期几的周期已支持；AI 意图可带自由标签，落库归一化与手工一致） |
 | FR-76 | P2 | `apps/server/src/routes/external.ts`、`POST /api/external/tasks`、`PATCH /api/external/tasks/:id`、`DELETE /api/external/tasks/:id` | 已实现（只允许在库弹性任务的标题 / 备注 / 标签 / 轻重 / 预估耗时） |
 
 ## 4.9 统计与复盘

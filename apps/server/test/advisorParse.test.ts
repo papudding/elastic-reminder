@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { toTaskIntents } from '../src/ai/suggestionMap.js';
+import { buildParsePrompt, toTaskIntents } from '../src/ai/suggestionMap.js';
 import { createApp } from '../src/app.js';
 import { createContainer } from '../src/container.js';
 
@@ -125,6 +125,22 @@ describe('toTaskIntents（FR-75 落库前校验）', () => {
       tags: ['personal'],
       estimatedMinutes: 30,
     });
+  });
+
+  it('自由标签（中文 / # 写法）原样保留', () => {
+    const result = toTaskIntents(
+      [{ action: 'create', title: '下班跑步', tags: ['健康', '#运动'] }],
+      ids,
+    );
+
+    expect(result[0]?.tags).toEqual(['健康', '#运动']);
+  });
+
+  it('解析提示词要求用户提到标签时填 tags', () => {
+    const prompt = buildParsePrompt({ text: '加一条跑步 #健康', tasks: [] });
+
+    expect(prompt).toContain('必须按原话填进 tags');
+    expect(prompt).toContain('用户没提标签就不填');
   });
 
   it('每周意图保留周几（FR-75）', () => {

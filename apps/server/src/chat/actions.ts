@@ -114,7 +114,8 @@ export function createChatActions(container: ServerContainer): ChatActions {
 
     task_add: {
       name: 'task_add',
-      description: '新增一条弹性任务到任务库。类型 kind 取 flexible（弹性）或 routine（固定项需用 routine_create）。',
+      description:
+        '新增一条弹性任务到任务库，可带 tags：用户提到的分类、标签、#xxx 都要填进 tags，没提就不填。类型 kind 取 flexible（弹性）或 routine（固定项需用 routine_create）。',
       inputSchema: z.object({
         title: arg.title,
         weight: z.enum(['light', 'medium', 'heavy']).default('medium'),
@@ -144,7 +145,7 @@ export function createChatActions(container: ServerContainer): ChatActions {
     task_update: {
       name: 'task_update',
       description:
-        '改任务的标题、轻重、标签、预估分钟数、备注、链接、约期（dueDate YYYY-MM-DD、dueTime HH:MM）或固定时间（HH:MM，null 表示清掉）。',
+        '改任务的标题、轻重、标签、预估分钟数、备注、链接、约期（dueDate YYYY-MM-DD、dueTime HH:MM）或固定时间（HH:MM，null 表示清掉）。用户提到的分类、标签、#xxx 要写进 tags；没提标签就不要传 tags。',
       inputSchema: z.object({
         taskId: arg.taskId,
         title: arg.title.optional(),
