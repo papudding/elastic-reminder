@@ -226,7 +226,7 @@ git commit -m "chore: 忽略本地开发数据目录"
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('../../apps/web/src/styles/global.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
 
 function blockOf(selector: string): string {
   const start = css.indexOf(selector);
