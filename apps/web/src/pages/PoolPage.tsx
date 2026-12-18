@@ -261,9 +261,11 @@ export function PoolPage() {
           <h2 className="page-title">任务库</h2>
           <p className="page-sub">在库 {tasks.length} 条 · 滞留 {staleIds.size} 条</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
-          记一条
-        </button>
+        {!formOpen && (
+          <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
+            记一条
+          </button>
+        )}
       </div>
       <p className="page-description">弹性任务池：想做但不必今天做的事，抽取的唯一来源。</p>
 
