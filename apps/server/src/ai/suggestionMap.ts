@@ -288,7 +288,7 @@ export function buildParsePrompt(input: { text: string; tasks: readonly TaskRef[
     '- requiresConfirmation：删除必须为 true',
     '- kind：flexible（弹性任务）或 routine（每日固定项），不确定就省略',
     '- cycle：daily / weekday / weekend / weekly；weekly 必须同时给 cycleWeekday（0 = 周日，6 = 周六），「每周三」写成 cycle: weekly + cycleWeekday: 3',
-    '- weight：light / medium / heavy；tags：work / personal；estimatedMinutes：正整数',
+    '- weight：light / medium / heavy；tags：自由标签数组（常用 work / personal）；estimatedMinutes：正整数',
     '不要发明列表之外的 id，也不要输出多余说明。',
     '库里任务：',
     ...lines,

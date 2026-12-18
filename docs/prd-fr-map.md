@@ -9,9 +9,9 @@
 | FR-01 | P0 | `domain/src/services/taskPoolService.ts`、`server/src/routes/tasks.ts`、`web/src/components/PoolTaskCard.tsx` | 已实现 |
 | FR-02 | P0 | `taskPoolService.addSubtask / toggleSubtask / removeSubtask`、`services/parentProgress.ts`、`web/src/components/PoolTaskCard.tsx`、`web/src/components/TodayCard.tsx` | 已实现（任务库与今日卡片都能直接拆子任务；拆错了可在子任务行上「撤销」，动过的子任务不给删，提示走归档；新增、撤销、删除子任务后父进度按完成比例重算） |
 | FR-03 | P0 | `taskPoolService.setProgress`、`domain/src/rules/progress.ts` | 已实现 |
-| FR-04 | P0 | `model/task.ts`（`tags` / `weight`）、快速加任务与编辑表单 | 已实现 |
+| FR-04 | P0 | `model/task.ts`（`tags` / `weight`）、`model/tags.ts`、快速加任务与编辑表单 | 已实现（自由多标签，最多 10 个、单条 20 字；工作 / 个人为系统标签） |
 | FR-05 | P1 | `model/task.ts`（`estimatedMinutes`）、快速加任务与编辑表单录入、卡片展示 | 已实现 |
-| FR-06 | P1 | `ports/repositories.ts`（`TaskFilter`）、任务库筛选 chips（含「已归档」视图与「放回库里」） | 已实现 |
+| FR-06 | P1 | `ports/repositories.ts`（`TaskFilter`）、任务库筛选 chips 与顶部标签栏（含「已归档」视图与「放回库里」） | 已实现（状态筛选 + 派生标签栏单选，标签去重计数、可叠加搜索；「无标签」筛选；标签查询做归一化） |
 
 ## 4.2 每日抽取
 
