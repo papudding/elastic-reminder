@@ -16,6 +16,7 @@ import { useLoading } from '../app/LoadingContext';
 import { fetchTodayPage } from '../data/pageClient';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
+import { chineseDateLabel } from '../app/dateLabel';
 import { pickReplacement } from '../app/quickSwap';
 import type { AckInfo } from '../data/ackClient';
 import { useRefresh } from '../app/RefreshContext';
@@ -107,6 +108,9 @@ export function TodayPage() {
     }
   }
   const [now, setNow] = useState(currentTime);
+
+  // 摘要条上三个数字一眼看全：固定项和任务分开算。
+  const fixedCount = items.filter((item) => item.entry.source === 'routine').length;
 
   function minutesOf(hhmm: string): number {
     const [hour = 0, minute = 0] = hhmm.split(':').map(Number);
@@ -497,13 +501,16 @@ export function TodayPage() {
   return (
     <section className="page">
       <div className="page-head">
-        <h2 className="page-title">今日 · {date}</h2>
+        <div className="page-head-main">
+          <h2 className="page-title">今日</h2>
+          <p className="page-sub">{chineseDateLabel(date)}</p>
+        </div>
         <button type="button" className="btn" onClick={() => setConfirmClose(true)}>
           今日完成
         </button>
       </div>
       <p className="page-meta">
-        待办 {items.length} 条 · 今日完成 {doneToday} 条
+        待办 {items.length} 条 · 今日完成 {doneToday} 条 · 固定项 {fixedCount} 条
       </p>
 
       <div className="view-switch" role="group" aria-label="今日视图">
@@ -529,6 +536,7 @@ export function TodayPage() {
             <span>{DAY_TYPE_LABEL[context.dayType]}</span>
             <span className="muted">{freeSlotLabels.length > 0 ? `有空 ${freeSlotLabels.join(' ')}` : '今天排满'}</span>
             <span className="muted">· {cycleLabel}</span>
+            <span className="day-context-action">调整</span>
           </summary>
 
           <div className="day-context-body">

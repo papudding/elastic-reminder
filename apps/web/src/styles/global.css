@@ -180,7 +180,7 @@ select {
 
 .page-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 4px;
@@ -189,15 +189,27 @@ select {
 .page-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 26px;
+  font-size: var(--type-title);
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.25;
 }
 
-.page-head .page-title + .btn {
+.page-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.page-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.page-head .btn {
   flex: none;
-  margin-top: 4px;
 }
 
 .page-description {
@@ -512,52 +524,33 @@ select.input {
 /* ---------- 今日页折叠的日程设置 ---------- */
 
 .day-context {
-  margin: 16px 0 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--paper-deep) 42%, var(--surface));
+  margin: 6px 0 4px;
 }
 
 .day-context > summary {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 13px;
-  color: var(--ink-2);
-  font-size: 13px;
-  letter-spacing: 0.03em;
-  list-style: none;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--type-body);
   cursor: pointer;
+  list-style: none;
 }
 
 .day-context > summary::-webkit-details-marker {
   display: none;
 }
 
-.day-context > summary::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--muted);
-  border-bottom: 1.5px solid var(--muted);
-  transform: rotate(-45deg);
-  transition: transform 140ms ease;
-}
-
-.day-context[open] > summary::before {
-  transform: rotate(45deg);
-}
-
-.day-context > summary::after {
-  content: '调整';
+.day-context-action {
   margin-left: auto;
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-}
-
-.day-context[open] > summary::after {
-  content: '收起';
+  color: var(--accent);
+  font-size: var(--type-meta);
+  font-weight: 500;
 }
 
 .day-context-body {
@@ -1705,10 +1698,6 @@ select.input {
   .header-action {
     padding: 9px 2px 8px;
     font-size: 12.5px;
-  }
-
-  .page-title {
-    font-size: 24px;
   }
 
   .sheet {
