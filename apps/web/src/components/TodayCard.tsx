@@ -4,7 +4,6 @@ import { completeMode } from '../app/completion';
 import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
 import { canRemoveSubtask } from '../app/tasks';
 import type { AckInfo } from '../data/ackClient';
-import { ProgressRing } from './ProgressRing';
 
 const SOURCE_LABEL: Record<TodayItem['entry']['source'], string> = {
   routine: '固定项',
@@ -68,6 +67,7 @@ export function TodayCard({
   const { task, parent, stepIndex, entry } = item;
   const isRoutine = entry.source === 'routine';
   const [adjusting, setAdjusting] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [addingSubtask, setAddingSubtask] = useState(false);
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [savingSubtask, setSavingSubtask] = useState(false);
@@ -163,6 +163,10 @@ export function TodayCard({
     if (isRoutine || closing) {
       return;
     }
+    // 卡头里的按钮自己处理点击：一旦接管指针，pointer capture 会把 click 从按钮上抢走。
+    if (event.target instanceof Element && event.target.closest('button, a, input, select') !== null) {
+      return;
+    }
     dragStart.current = event.clientY;
     setPull(0);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -253,13 +257,31 @@ export function TodayCard({
             {parent.title} · 第 {stepIndex} 步
           </span>
         )}
-        {!isRoutine && <ProgressRing value={progress} />}
         {!isRoutine && (
           <span className="pull-hint" aria-hidden="true">
             {pull >= QUICK_SWAP_DISTANCE ? '松手换一条' : '下拉换一条'}
           </span>
         )}
+        <button
+          type="button"
+          className="card-more"
+          aria-label="更多操作"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((current) => !current)}
+        >
+          …
+        </button>
       </div>
+
+      {!isRoutine && (
+        <div className="progress-line">
+          <span className="progress-line-label">今日进度</span>
+          <span className="progress-line-value">{progress}%</span>
+          <span className="progress-line-track">
+            <span className="progress-line-fill" style={{ width: `${progress}%` }} />
+          </span>
+        </div>
+      )}
 
       <h3 className="card-title">{task.title}</h3>
 
@@ -378,29 +400,14 @@ export function TodayCard({
         </div>
       )}
 
-      <div className="card-actions">
-        {task.url !== null && task.url !== undefined && task.url !== '' && (
-          <a className="btn" href={task.url} target="_blank" rel="noreferrer noopener">
-            打开链接
-          </a>
-        )}
+      <div className="card-actions card-actions-primary">
         <button type="button" className="btn" onClick={openAdjust}>
           调整时段
         </button>
-        {!isRoutine && (
-          <button type="button" className="btn" onClick={() => setAddingSubtask((current) => !current)}>
-            {addingSubtask ? '收起拆分' : '拆子任务'}
-          </button>
-        )}
         {isRoutine ? (
-          <>
-            <button type="button" className="btn btn-primary" onClick={finish}>
-              打卡
-            </button>
-            <button type="button" className="btn" onClick={onSkip}>
-              今天隐藏
-            </button>
-          </>
+          <button type="button" className="btn btn-primary" onClick={finish}>
+            打卡
+          </button>
         ) : (
           <>
             {subtasks.length === 0 && (
@@ -422,15 +429,36 @@ export function TodayCard({
             >
               完成
             </button>
-            <button type="button" className="btn" onClick={onReplace}>
-              换一条
-            </button>
-            <button type="button" className="btn" onClick={onReturn}>
-              放回库里
-            </button>
           </>
         )}
       </div>
+
+      {moreOpen && (
+        <div className="card-actions card-actions-secondary">
+          {task.url !== null && task.url !== undefined && task.url !== '' && (
+            <a className="btn btn-sm" href={task.url} target="_blank" rel="noreferrer noopener">
+              打开链接
+            </a>
+          )}
+          {isRoutine ? (
+            <button type="button" className="btn btn-sm" onClick={onSkip}>
+              今天隐藏
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn btn-sm" onClick={() => setAddingSubtask((current) => !current)}>
+                {addingSubtask ? '收起拆分' : '拆子任务'}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={onReplace}>
+                换一条
+              </button>
+              <button type="button" className="btn btn-sm" onClick={onReturn}>
+                放回库里
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </article>
   );
 }
