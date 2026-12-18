@@ -865,7 +865,12 @@ export function TodayPage() {
         title="今日完成？"
         message="没做完的任务会带着进度回到任务库，今日列表会清空。"
         details={items
-          .filter((item) => item.task.progress < 100)
+          .filter(
+            (item) =>
+              item.entry.source !== 'routine' &&
+              item.entry.skippedAt === null &&
+              item.task.progress < 100,
+          )
           .map((item) => `${item.task.title} · ${item.task.progress}%`)}
         confirmLabel="确认收工"
         onConfirm={() => {

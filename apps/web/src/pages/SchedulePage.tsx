@@ -420,7 +420,7 @@ export function SchedulePage() {
         <article className="card">
           <div className="card-head card-head-static">
             <span className="muted">这天的时间线</span>
-            <span className="muted">{blockSpan}</span>
+            <span className="muted timeline-span">{blockSpan}</span>
           </div>
           <div className="timeline-wrap">
             <DayTimeline

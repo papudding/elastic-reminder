@@ -2475,6 +2475,10 @@ select.input {
 }
 
 /* 时间线搬进卡片：DayTimeline 自带 .timeline-wrap，别让页面级的 20px 下边距把卡底撑开 */
+.timeline-span {
+  margin-left: auto;
+}
+
 .card .timeline-wrap {
   margin: 2px 0 2px;
 }
