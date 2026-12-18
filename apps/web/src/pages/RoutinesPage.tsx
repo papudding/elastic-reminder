@@ -219,11 +219,12 @@ export function RoutinesPage() {
       )}
 
       {visibleRoutines.map((routine) => (
-        <article key={routine.id} className="card">
+        <article key={routine.id} className="card card-routine">
+          <h3 className="card-title">{routine.title}</h3>
           <div className="card-head">
-            <span className="badge">{routine.category ?? '未分类'}</span>
-            <span className="badge">{cycleText(routine)}</span>
-            {routine.fixedTime !== null && <span className="badge badge-time">{routine.fixedTime}</span>}
+            <span className="tag tag-accent">{cycleText(routine)}</span>
+            {routine.category !== null && <span className="tag">{routine.category}</span>}
+            {routine.fixedTime !== null && <span className="muted">建议 {routine.fixedTime}</span>}
             {routine.status === 'archived' && <span className="muted">已归档</span>}
             <div className="card-tools">
               <button
@@ -242,17 +243,16 @@ export function RoutinesPage() {
               </button>
             </div>
           </div>
-          <h3 className="card-title">{routine.title}</h3>
-          {skips[routine.id] !== undefined && (
-            <p className="muted">
-              近 {SKIP_WINDOW_DAYS} 天隐藏 {skips[routine.id]} 次
-            </p>
-          )}
-          {(skips[routine.id] ?? 0) >= threshold && (
-            <p className="notice">
-              这段时间经常隐藏它，要不要降级进弹性库，或者干脆删掉？
-            </p>
-          )}
+          <div className="routine-foot">
+            <span className="routine-skip">
+              近 {SKIP_WINDOW_DAYS} 天跳过 {skips[routine.id] ?? 0} 次
+            </span>
+            {(skips[routine.id] ?? 0) >= threshold && (
+              <button type="button" className="routine-demote" onClick={() => setPendingDemote(routine)}>
+                降级为弹性
+              </button>
+            )}
+          </div>
           {openCards[routine.id] === true && (
           <>
           <label className="routine-note">

@@ -2191,6 +2191,37 @@ select.input {
   white-space: nowrap;
 }
 
+/* 固定项卡片：标题在上，周期走柿浅小标签，底部一行跳过次数。 */
+.card-routine .card-title {
+  margin: 0 0 2px;
+  font-size: var(--type-card-title);
+}
+
+.card-routine .card-head {
+  gap: 6px;
+}
+
+.routine-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.routine-skip {
+  color: var(--muted);
+  font-size: var(--type-label);
+}
+
+.routine-demote {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: var(--type-label);
+  cursor: pointer;
+}
+
 .card-tools {
   display: flex;
   align-items: center;
@@ -2199,9 +2230,9 @@ select.input {
 }
 
 .card-tools .btn {
-  min-height: 0;
+  min-height: 30px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--type-meta);
   line-height: 1.2;
 }
 
