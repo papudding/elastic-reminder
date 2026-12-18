@@ -108,7 +108,7 @@ Expected: `{"status":"ok","service":"elastic-reminder-server"}`。
 ### 0.7 工具与权限
 
 - 截图：ego-browser，视口 390×844、DPR 2，存 PNG。
-- 图片处理：先 `load_workspace_dependencies` 拿 Python 路径，不要硬编码 `/Users/papudding/.dsh/...`。
+- 图片处理：先 `load_workspace_dependencies` 拿 Python 路径，不要硬编码某台机器上的绝对路径。
 - Ardot（Task 17）：先 `FetchFileInfo` 确认 `759320568519065` 可读，再 `Search` 确认组件 id 没变；MCP 未授权就先授权，别硬跑。
 
 ## 与设计稿的偏离（先看这节，别以为是漏做）
