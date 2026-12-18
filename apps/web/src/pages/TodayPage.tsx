@@ -30,6 +30,7 @@ import { RoutineChecklist } from '../components/RoutineChecklist';
 import { TodayCard } from '../components/TodayCard';
 import { TodaySkeleton } from '../components/TodaySkeleton';
 import { DrawingCard } from '../components/DrawingCard';
+import { ErrorPanel } from '../components/ErrorPanel';
 import type { TimelineEntry } from '../app/timeline';
 
 const CYCLE_OPTIONS: { value: Cycle | null; label: string }[] = [
@@ -702,7 +703,12 @@ export function TodayPage() {
             ))}
         </div>
       )}
-      {error !== null && <p className="notice notice-error">{error}</p>}
+      {error !== null && (
+        <ErrorPanel
+          message={error}
+          onRetry={() => void withLoading(load).catch((reason: unknown) => setError(toUserMessage(reason)))}
+        />
+      )}
 
       {drawing && <DrawingCard elapsedMs={drawElapsed} onCancel={() => setDrawing(false)} />}
 

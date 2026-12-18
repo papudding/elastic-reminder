@@ -1225,6 +1225,39 @@ select.input {
   color: var(--danger);
 }
 
+/* ---------- 可重试的失败面板 ---------- */
+
+.error-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--danger-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.error-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.error-panel-title {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.error-panel-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-body);
+  line-height: 1.6;
+}
+
 /* ---------- 弹层 ---------- */
 
 .overlay {

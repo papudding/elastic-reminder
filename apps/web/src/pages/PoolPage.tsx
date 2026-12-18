@@ -14,6 +14,7 @@ import {
 } from '../app/taskDraft';
 import { PoolTaskCard } from '../components/PoolTaskCard';
 import { TaskFormFields } from '../components/TaskFormFields';
+import { ErrorPanel } from '../components/ErrorPanel';
 
 const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -430,7 +431,7 @@ export function PoolPage() {
         </button>
       )}
 
-      {error !== null && <p className="notice notice-error">{error}</p>}
+      {error !== null && <ErrorPanel message={error} onRetry={() => void load()} />}
 
       {visible.length === 0 && <div className="empty-state">{EMPTY_TEXT[filter]}</div>}
 
