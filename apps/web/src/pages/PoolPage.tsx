@@ -90,6 +90,8 @@ export function PoolPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 读失败说「连不上服务端」，写失败只是这次没成功。 */
+  const [errorKind, setErrorKind] = useState<'load' | 'action'>('load');
   const [tagFilter, setTagFilter] = useState<TagFilter | null>(null);
   const [query, setQuery] = useState('');
   const [recents, setRecents] = useState<string[]>(readRecents);
@@ -145,7 +147,7 @@ export function PoolPage() {
   }, [container]);
 
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
+    void load().catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })());
   }, [load, version]);
 
   // 页签切回任务库时后台补一次读。
@@ -174,6 +176,7 @@ export function PoolPage() {
       await load();
       bump();
     } catch (reason: unknown) {
+      setErrorKind('action');
       setError(toUserMessage(reason));
     } finally {
       setSaving(false);
@@ -195,6 +198,7 @@ export function PoolPage() {
       });
       setError(null);
     } catch (reason: unknown) {
+      setErrorKind('action');
       setError(toUserMessage(reason));
     }
   }
@@ -206,6 +210,7 @@ export function PoolPage() {
       await load();
       bump();
     } catch (reason: unknown) {
+      setErrorKind('action');
       setError(toUserMessage(reason));
     }
   }
@@ -440,10 +445,11 @@ export function PoolPage() {
       {error !== null && (
         <ErrorPanel
           message={error}
+          title={errorKind === 'action' ? '这次操作没成功' : undefined}
           onRetry={() =>
             void load()
               .then(() => setError(null))
-              .catch((reason: unknown) => setError(toUserMessage(reason)))
+              .catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })())
           }
         />
       )}

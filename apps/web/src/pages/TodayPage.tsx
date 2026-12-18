@@ -77,6 +77,8 @@ export function TodayPage() {
   const [scheduling, setScheduling] = useState<Settings | null>(null);
   const [children, setChildren] = useState<Record<string, Task[]>>({});
   const [error, setError] = useState<string | null>(null);
+  /** 读失败说「连不上服务端」，写失败只是这次没成功，别混成一句。 */
+  const [errorKind, setErrorKind] = useState<'load' | 'action'>('load');
   const [overdue, setOverdue] = useState<{ date: string; countedToday: number } | null>(null);
   const [replaceTarget, setReplaceTarget] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<DrawCandidate[]>([]);
@@ -198,12 +200,12 @@ export function TodayPage() {
       return;
     }
     versionRef.current = version;
-    void withLoading(load).catch((reason: unknown) => setError(toUserMessage(reason)));
+    void withLoading(load).catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })());
   }, [version, load]);
 
   // 首次进入：服务端 /api/page/today 内部已经做完 openDay + 排布，一个来回就够。
   useEffect(() => {
-    void withLoading(load).catch((reason: unknown) => setError(toUserMessage(reason)));
+    void withLoading(load).catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })());
   }, [load]);
 
   // 页签切回今日时后台补一次读，界面先用旧数据顶着。
@@ -265,6 +267,7 @@ export function TodayPage() {
       await load();
       bump();
     } catch (reason: unknown) {
+      setErrorKind('action');
       setError(toUserMessage(reason));
     }
   }
@@ -275,6 +278,7 @@ export function TodayPage() {
       await container.ack.confirm(date, entryId);
       await load();
     } catch (reason: unknown) {
+      setErrorKind('action');
       setError(toUserMessage(reason));
     }
   }
@@ -514,6 +518,7 @@ export function TodayPage() {
           );
     const start = nextFreeStart(duration, avoid, { from: currentTime(), range });
     if (start === null) {
+      setErrorKind('action');
       setError('今天剩下的时间排不下了：所有空档都放不下这条');
       return;
     }
@@ -522,7 +527,7 @@ export function TodayPage() {
   }
 
   return (
-    <section className="page" aria-busy={!ready}>
+    <section className="page" aria-busy={!ready && error === null}>
       {/* 首屏还没就绪时骨架自带标题/摘要占位，真头部等有结果再出现，别两套叠着。 */}
       {(ready || error !== null) && (
         <>
@@ -717,17 +722,18 @@ export function TodayPage() {
       {error !== null && (
         <ErrorPanel
           message={error}
+          title={errorKind === 'action' ? '这次操作没成功' : undefined}
           onRetry={() =>
             void withLoading(load)
               .then(() => setError(null))
-              .catch((reason: unknown) => setError(toUserMessage(reason)))
+              .catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })())
           }
         />
       )}
 
       {drawing && <DrawingCard elapsedMs={drawElapsed} onCancel={() => setDrawing(false)} />}
 
-      {!ready && items.length === 0 && (
+      {!ready && error === null && items.length === 0 && (
         <>
           <p className="sr-only">正在排今天的清单…</p>
           <TodaySkeleton />
@@ -767,7 +773,7 @@ export function TodayPage() {
         />
       )}
 
-      {view === 'list' && (
+      {view === 'list' && (ready || error !== null) && (
         <div className="chips item-tabs" role="tablist" aria-label="今日分组">
           <button
             type="button"
@@ -975,6 +981,7 @@ export function TodayPage() {
         </div>
       ))}
 
+      {(ready || error !== null) && (
       <BusyBlockForm
         onAdd={(block) =>
           void run(async () => {
@@ -986,6 +993,7 @@ export function TodayPage() {
           })
         }
       />
+      )}
     </section>
   );
 }

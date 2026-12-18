@@ -666,7 +666,7 @@ select.input {
 .card-title {
   margin: 9px 0 4px;
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: var(--type-card-title);
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.01em;
@@ -2832,6 +2832,8 @@ select.input {
   gap: 10px;
   max-width: min(100% - 40px, 320px);
   padding: 10px 16px;
+  /* 外层 live region 是 pointer-events: none，撤销按钮得自己接住点击。 */
+  pointer-events: auto;
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--paper);

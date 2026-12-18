@@ -1,4 +1,12 @@
-export function ErrorPanel({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function ErrorPanel({
+  message,
+  onRetry,
+  title = '连不上服务端',
+}: {
+  message: string;
+  onRetry: () => void;
+  title?: string;
+}) {
   return (
     <div className="error-panel" role="alert">
       <div className="error-panel-head">
@@ -11,7 +19,7 @@ export function ErrorPanel({ message, onRetry }: { message: string; onRetry: () 
           />
           <path d="M3.6 20.6l16.8-17" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
-        <span className="error-panel-title">连不上服务端</span>
+        <span className="error-panel-title">{title}</span>
       </div>
       <p className="error-panel-copy">{message}</p>
       <button type="button" className="btn btn-primary" onClick={onRetry}>

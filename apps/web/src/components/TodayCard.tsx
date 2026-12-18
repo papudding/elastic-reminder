@@ -348,7 +348,8 @@ export function TodayCard({
             type="button"
             className="save-strip-retry"
             onClick={() => {
-              void persist(progressRef.current, unsaved.delta, unsaved.previous);
+              // 手动重试也是一次在途写入：完成/请求完成要先等它，别再读到上一次失败的 false。
+              lastWrite.current = persist(progressRef.current, unsaved.delta, unsaved.previous).catch(() => false);
             }}
           >
             重试

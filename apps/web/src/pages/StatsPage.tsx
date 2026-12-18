@@ -130,27 +130,6 @@ export function StatsPage() {
 
       {tab === 'stats' && (
       <>
-      {health !== null && (
-        <article className="card">
-          <div className="card-head">
-            <span className="badge">库健康度</span>
-            {health.totalCount > 0 && (
-              <span className="muted">滞留占比 {Math.round(health.staleRatio * 100)}%</span>
-            )}
-          </div>
-          <p className="stat-line">
-            <strong>{health.totalCount}</strong> 条在库 · 超过一年没触动 <strong>{health.staleCount}</strong> 条
-          </p>
-          {health.totalCount > 0 && (
-            <div className="progress progress-slim">
-              <div className="progress-bar" style={{ width: `${Math.min(health.staleRatio * 100, 100)}%` }} />
-            </div>
-          )}
-        </article>
-      )}
-
-      {weeks.length === 0 && <div className="empty-state">这段时间还没有记录</div>}
-
       {weeks.length > 0 && (
         <article className="card chart-card">
           <div className="card-head card-head-static">
@@ -176,6 +155,28 @@ export function StatsPage() {
           </div>
         </article>
       )}
+
+      {weeks.length === 0 && <div className="empty-state">这段时间还没有记录</div>}
+
+      {health !== null && (
+        <article className="card">
+          <div className="card-head">
+            <span className="badge">库健康度</span>
+            {health.totalCount > 0 && (
+              <span className="muted">滞留占比 {Math.round(health.staleRatio * 100)}%</span>
+            )}
+          </div>
+          <p className="stat-line">
+            <strong>{health.totalCount}</strong> 条在库 · 超过一年没触动 <strong>{health.staleCount}</strong> 条
+          </p>
+          {health.totalCount > 0 && (
+            <div className="progress progress-slim">
+              <div className="progress-bar" style={{ width: `${Math.min(health.staleRatio * 100, 100)}%` }} />
+            </div>
+          )}
+        </article>
+      )}
+
       </>
       )}
     </section>
