@@ -38,4 +38,21 @@ describe('设计令牌', () => {
   ])('%s = %s', (name, value) => {
     expect(root).toContain(`${name}: ${value};`);
   });
+
+  it('卡片无投影且圆角取自令牌', () => {
+    const card = blockOf('.card {');
+    expect(card).toContain('border: 1px solid var(--line);');
+    expect(card).toContain('border-radius: var(--radius-card);');
+    expect(card).toContain('box-shadow: none;');
+  });
+
+  it('主按钮用柿色', () => {
+    const primary = blockOf('.btn-primary {');
+    expect(primary).toContain('background: var(--accent);');
+  });
+
+  it('进度条是三像素发丝条', () => {
+    const track = blockOf('.progress-line-track {');
+    expect(track).toContain('height: 3px;');
+  });
 });
