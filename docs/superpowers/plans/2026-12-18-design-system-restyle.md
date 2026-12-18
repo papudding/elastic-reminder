@@ -22,6 +22,95 @@
 - 每个任务收尾跑：`npm test` 与 `npm run typecheck`（首次约 40s，因为 typecheck 会先 build 各 workspace）。
 - 提交信息用 `style(web):` / `feat(web):` 前缀，一个任务一个提交。
 
+## 执行前置（新会话先读这节）
+
+这份计划假设执行者没有本仓库的会话上下文。下面七件事不做，后面每一步都会卡。
+
+### 0.1 分支与基线
+
+- 从 `62ef3d2`（设计文档提交）切分支：`git checkout -b feat/paper-design`。
+- 认基线：`npm test` 应为 **89 个文件 / 719 通过 / 1 跳过**（本机实测 3.3s，加 domain build 约 15s）。数量对不上先停下来问，不要在本分支顺手修别人的红。
+- 每个 Phase 收口加一次 `npm run build -w @elastic-reminder/web`：tsc 查不出 CSS 与 `import.meta` 的构建期问题。
+
+### 0.2 数据目录必须落在工程内
+
+沙箱是 workspace-write，服务端默认数据目录是 `~/.elastic-reminder`（工程外），**起不来**。实测报错：
+
+```
+ERR_SQLITE_ERROR: attempt to write a readonly database
+```
+
+统一改用工程内目录，所有 dev 命令都带前缀：
+
+```bash
+ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev
+```
+
+并把它写进 `.gitignore`（现有规则只盖了 `*.db`，数据目录里还有 `ack-secret`、`review-runs.json`）：
+
+```
+# 本地开发数据目录
+.data/
+```
+
+端口：server `127.0.0.1:8787`，web `5173`（`/api` 代理到 8787）。自检：
+
+```bash
+curl -s http://127.0.0.1:8787/api/health
+```
+
+Expected: `{"status":"ok","service":"elastic-reminder-server"}`。
+
+### 0.3 造数据：空库验不了任何卡片
+
+仓库没有 seed 脚本，新库的今日页永远是空态。每次要验卡片前，先造出「3 条在库 + 至少 2 条今日 + 1 个固定项」：
+
+1. 开 `http://localhost:5173`，任务库点「记一条」，加三条：
+   - `整理浏览器导入的任务`，预估 15 分钟，标签 `工作`
+   - `回邮件`，预估 40 分钟，标签 `工作`
+   - `读《深度工作》第 4 章`，预估 30 分钟，标签 `个人`
+2. 前两条点「放进今日」；固定项页加 `每天喝水`，固定时间 `09:00`。
+3. 回今日页：应有 1 条固定项 + 2 张任务卡。
+
+要清空重来：停服务 → `rm -rf .data` → 重启。
+
+### 0.4 定位约定：行号会漂
+
+本文的 `file:line` 是 `62ef3d2` 的快照；Task 2 改完 CSS，后面的行号全作废。**以锚点为准**：
+
+- CSS 用选择器与注释锚点：`/* ---------- 卡片 ---------- */`、`.app-tabs {`、`.card {`。
+- TSX 用文案或 JSX 形状锚点：`<div className="page-head">`、`className="card-actions"`、`{weeks.map(`。
+- 找不到就 `grep -n "<锚点>" <file>`，不要硬按行号改。
+
+### 0.5 设计图的读法
+
+`docs/redesign/*.png` 是 2 倍图（780 × 1688）。**动手前先用读图工具看一遍**，按 390 宽换算：
+
+| 任务 | 必读 |
+| --- | --- |
+| Task 5 / 6 / 7 / 8 / 9 | `01-today.png` |
+| Task 11 | `03-pool.png` |
+| Task 12 | `04-routines.png` |
+| Task 13 | `05-stats.png` |
+| Task 14 | `02-schedule.png` |
+| Task 16 | 全部 + `states-*.png` |
+| Task 17 | `contact-sheet.png` |
+
+字号从 2 倍图量出来除以 2，别拿图上像素当 CSS 值。
+
+### 0.6 执行顺序：串行
+
+17 个任务全部改同一个 `global.css`，并行必冲突。规则：
+
+- 严格按 Task 0 → 17 顺序；Subagent 驱动时一个任务一个 subagent，**同一 Phase 内也不并行**。
+- 每个 Phase 收口由 lead 跑 `npm test`、`npm run typecheck`、`npm run build -w @elastic-reminder/web`，并手检本 Phase 覆盖的屏。
+
+### 0.7 工具与权限
+
+- 截图：ego-browser，视口 390×844、DPR 2，存 PNG。
+- 图片处理：先 `load_workspace_dependencies` 拿 Python 路径，不要硬编码 `/Users/papudding/.dsh/...`。
+- Ardot（Task 17）：先 `FetchFileInfo` 确认 `759320568519065` 可读，再 `Search` 确认组件 id 没变；MCP 未授权就先授权，别硬跑。
+
 ## 与设计稿的偏离（先看这节，别以为是漏做）
 
 1. **保留 6 个 Tab**（今日 / 任务库 / 日程 / 固定项 / 统计 / 设置），设计稿的 5 Tab 不落地——用户已确认。
@@ -61,7 +150,7 @@
 
 **修改**
 
-`apps/web/src/styles/global.css`（主战场）、`apps/web/src/App.tsx`（挂 Provider）、`apps/web/src/components/AppShell.tsx`（Tab 栏）、`apps/web/src/components/TodayCard.tsx`、`apps/web/src/components/PoolTaskCard.tsx`、`apps/web/src/components/ConfirmDialog.tsx`、`apps/web/src/pages/TodayPage.tsx`、`PoolPage.tsx`、`SchedulePage.tsx`、`RoutinesPage.tsx`、`StatsPage.tsx`。
+`.gitignore`（Task 0）、`apps/web/src/styles/global.css`（主战场）、`apps/web/src/App.tsx`（挂 Provider）、`apps/web/src/components/AppShell.tsx`（Tab 栏）、`apps/web/src/components/TodayCard.tsx`、`apps/web/src/components/PoolTaskCard.tsx`、`apps/web/src/components/ConfirmDialog.tsx`、`apps/web/src/pages/TodayPage.tsx`、`PoolPage.tsx`、`SchedulePage.tsx`、`RoutinesPage.tsx`、`StatsPage.tsx`、`docs/redesign/README.md`（Task 17 改 Tab 口径）。
 
 **删除**
 
@@ -70,6 +159,56 @@
 ---
 
 ## Phase A · 地基
+
+### Task 0: 准备分支、数据目录与基线
+
+**Files:**
+- Modify: `.gitignore`
+- Test: 无
+
+**Interfaces:**
+- Produces: 一个能跑起来、有数据、测试基线清楚的开发环境；后续所有任务的 dev 命令都依赖 `.data/` 这个约定。
+
+- [ ] **Step 1: 切分支并记基线**
+
+```bash
+git checkout -b feat/paper-design
+npm test
+```
+
+Expected: `Test Files 89 passed (89)`、`Tests 719 passed | 1 skipped (720)`。把这两个数记下来，后面每轮对比。
+
+- [ ] **Step 2: 忽略本地数据目录**
+
+`.gitignore` 的 `# 本地数据库` 段之前追加：
+
+```
+# 本地开发数据目录
+.data/
+```
+
+- [ ] **Step 3: 起服务并自检**
+
+```bash
+ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev
+```
+
+（放后台作业或另开终端；它会同时起 domain 监听、server 8787、web 5173。）
+
+Expected: 日志里 `数据库：<repo>/.data/elastic-reminder.db`；另一个终端 `curl -s http://127.0.0.1:8787/api/health` 返回 `{"status":"ok",...}`。
+
+- [ ] **Step 4: 造数据**
+
+按「执行前置 0.3」走一遍：3 条任务、2 条放进今日、1 个 `每天喝水` 固定项。
+
+Expected: 今日页看到固定项卡 + 两张任务卡；任务库显示在库 3 条。
+
+- [ ] **Step 5: 提交**
+
+```bash
+git add .gitignore
+git commit -m "chore: 忽略本地开发数据目录"
+```
 
 ### Task 1: 设计令牌与契约测试
 
@@ -338,7 +477,7 @@ Expected: PASS（24 条）。
 
 - [ ] **Step 5: 手检不回归**
 
-Run: `npm run dev`（另开终端），浏览器开 `http://localhost:5173`，视口 390×844。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`（另开终端），浏览器开 `http://localhost:5173`，视口 390×844。
 Expected: 卡片是发丝线无阴影；主按钮变柿色；设置页、运维面板的按钮只变尺寸与颜色，布局不错位。
 
 - [ ] **Step 6: 提交**
@@ -767,8 +906,10 @@ export const TAB_ICONS: Record<TabKey, ReactElement> = {
 
 - [ ] **Step 4: 手检**
 
-Run: `npm run dev`，视口 390×844 与 430×932。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，视口 390×844 与 430×932。
 Expected: 6 项等宽排在胶囊里，选中项是柿浅底 + 柿色文字与图标；标签不换行不挤压；滚到今日页最底，最后一张卡完整露在 Tab 栏上方（`.app-shell` 的 `padding-bottom` 已改 112px）。夜间模式（DevTools 模拟）下胶囊面是 `--surface`，不刺眼。
+
+键盘也过一遍：Tab 键能依次进入六个项，回车/空格切换页签，焦点环（`outline` 柿色）在胶囊里完整显示、不被 `border-radius` + `overflow` 裁掉。
 
 - [ ] **Step 5: 提交**
 
@@ -962,7 +1103,7 @@ import 加：`import { chineseDateLabel } from '../app/dateLabel';`
 
 - [ ] **Step 7: 手检 + 提交**
 
-Run: `npm run dev`，视口 390×844 对照 `docs/redesign/01-today.png` 的标题区。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，视口 390×844 对照 `docs/redesign/01-today.png` 的标题区。
 Expected: 大标题「今日」34px 宋体，下面一行日期周序号，右上幽灵按钮；摘要条单行、右侧柿色「调整」。
 
 ```bash
@@ -1188,7 +1329,7 @@ CSS：
 
 - [ ] **Step 7: 手检 + 提交**
 
-Run: `npm run dev`，视口 390×844。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，视口 390×844。
 Expected: 卡头右侧有 `…`；主排四个按钮（调整时段 / −10 / +10 / 完成）；点 `…` 出现第二排（拆子任务 / 换一条 / 放回库里），`aria-expanded` 跟着变；进度条 3px。
 
 ```bash
@@ -1288,18 +1429,58 @@ git commit -m "style(web): 今日卡改进度条与主次操作"
 `flushProgress` 同步改成异步（无 delta 的补写）：
 
 ```tsx
-  function flushProgress(): void {
+  async function flushProgress(): Promise<boolean> {
     if (!pendingProgress.current) {
-      return;
+      return unsaved === null;
     }
     pendingProgress.current = false;
     if (flushTimer.current !== null) {
       window.clearTimeout(flushTimer.current);
       flushTimer.current = null;
     }
-    void persist(progressRef.current, 0, unsaved?.previous ?? progressRef.current);
+    const ok = await onProgress(progressRef.current);
+    if (ok) {
+      setUnsaved(null);
+      return true;
+    }
+    setUnsaved({ delta: 0, previous: unsaved?.previous ?? progressRef.current });
+    return false;
   }
 ```
+
+`finish` 与 `requestComplete` 要等结果：**没存上就停在卡片上**，不能让界面说完成、库里没有。
+
+```tsx
+  /** 先播完离场动画再真正提交；写入失败就留下，等用户点重试。 */
+  function finish(): void {
+    if (closing) {
+      return;
+    }
+    void (async () => {
+      const ok = await flushProgress();
+      if (!ok) {
+        return;
+      }
+      setClosing(true);
+      window.setTimeout(onComplete, 200);
+    })();
+  }
+
+  async function requestComplete(): Promise<void> {
+    if (closing) {
+      return;
+    }
+    const ok = await flushProgress();
+    if (!ok) {
+      return;
+    }
+    onRequestComplete(progressRef.current);
+  }
+```
+
+`finish` 作为点击回调直接传 `finish`（已改成 async 返回 Promise，`onClick={finish}` 会悬空一个 Promise，改成 `onClick={() => void finish()}`；`requestComplete` 同理改成 `onClick={() => void requestComplete()}`）。
+
+`submitSubtask` 里的 `flushProgress()` 改成 `await flushProgress();`（它不在异步上下文也没关系，函数本身已经是 async）。
 
 在进度条之后、操作区之前插入提示条：
 
@@ -1363,7 +1544,13 @@ import 补：`import { clampProgress, progressToast, saveFailureMessage } from '
 
 - [ ] **Step 5: 手测两条路径**
 
-Run: `npm run dev`，服务端停掉（或 DevTools 里把 `/api/repos` 打成 502）。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`。
+
+让一次**写**失败（别停整个服务，否则页面读不到数据就变成另一张状态了）：
+
+1. DevTools → Network → 勾 **Offline**（或 Network conditions → Offline）。
+2. 回页面点 `+10`。写入会失败，卡片应出现朱砂提示条。
+3. 取消 Offline，点「重试」，提示条消失、数值落库。
 Expected:
 1. 点 `+10` → 卡片出现「存不了：+10 只在本机这次会话里生效。」与「重试」；标题区下面不弹整页错误。
 2. 恢复接口后点「重试」→ 提示消失，服务端值同步。
@@ -1413,21 +1600,41 @@ export function TodaySkeleton() {
 }
 ```
 
-- [ ] **Step 2: 用现成的 ready 标志**
+- [ ] **Step 2: 用现成的 ready 标志接骨架**
 
-`TodayPage.tsx:132` 已经有 `const [ready, setReady] = useState(false);`，`load()` 末尾也会 `setReady(true)`——**不要新加 firstLoad**。直接在标题区下方插入：
+`TodayPage.tsx:132` 已有 `const [ready, setReady] = useState(false);`，`load()` 末尾会 `setReady(true)`——**不要新加 firstLoad**。
+
+锚点：文件里现在是这一行
 
 ```tsx
-      {!ready && <TodaySkeleton />}
+      {!ready && items.length === 0 && <p className="muted">正在排今天的清单…</p>}
 ```
 
-并把原来的「首屏空态」守卫一并交给骨架：`ready === false` 时不渲染 `.empty-day`（现有代码里空态本来就挂在 `ready` 之后的数据分支上，确认一下即可）。
+整行替换成：
+
+```tsx
+      {!ready && items.length === 0 && <TodaySkeleton />}
+```
+
+空态的守卫保持原样不动（现在就是 `{ready && items.length === 0 && (…)}`，骨架与空态天然互斥）。
 
 import 补：`import { TodaySkeleton } from '../components/TodaySkeleton';`
 
 - [ ] **Step 3: 换空态块**
 
-把 `TodayPage.tsx:686` 的 `<div className="empty-state empty-day">…</div>` 整块换成：
+锚点：`<div className="empty-state empty-day">`，它的外层是 `{ready && items.length === 0 && (`。**只替换 `div` 内部**，外层守卫保留。
+
+现在的内容是：
+
+```tsx
+        <div className="empty-state empty-day">
+          <p className="empty-title">今天还空着</p>
+          <p className="muted">从库里抽一条开始，或者点右下角的「+」记件新事。</p>
+          {drawButton}
+        </div>
+```
+
+换成：
 
 ```tsx
         <div className="empty-day">
@@ -1497,7 +1704,12 @@ import 补：`import { TodaySkeleton } from '../components/TodaySkeleton';`
 
 - [ ] **Step 5: 手检 + 提交**
 
-Run: `npm run dev`，把今日清单清空看空态；首次进入另一天看骨架（Network 设 Slow 3G）。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`。
+
+两条路径分别验：
+
+1. **骨架**：DevTools → Network conditions → 自定义限速（Latency 3000ms），硬刷新 `http://localhost:5173`。首屏应先是骨架子，数据回来后原地替换。
+2. **空态**：停服务 → `rm -rf .data` → 重启（库是空的），今日页显示「今天一条没剩」。
 Expected: 空态是图标 + 宋体 20px 标题 + 说明 + 柿色抽一条按钮；骨架有 3 张卡，200ms 内替换成真实卡片，不闪空态。
 
 ```bash
@@ -1702,7 +1914,9 @@ CSS：
 
 - [ ] **Step 7: 手检 + 提交**
 
-Run: `npm run dev`，点「去库里抽新的」，Network 里把 `/api/advisor/draw` 延迟 3 秒。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`。
+
+放大等待时间：DevTools → Network conditions → 自定义限速 3s 延迟（或 Service Worker 关掉后直接限速），再点「去库里抽新的」。
 Expected: 出现抽取中卡片，步骤条随时间推进「候选 → 排布 → 建议」，进度条爬升；15 秒上限；点取消只收卡片，请求回来清单照样更新。
 
 ```bash
@@ -1804,7 +2018,7 @@ import 补 `import { ErrorPanel } from '../components/ErrorPanel';`。
 
 - [ ] **Step 4: 手检 + 提交**
 
-Run: `npm run dev`，停掉服务端。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，停掉服务端。
 Expected: 今日与任务库顶部出现「连不上服务端 + 具体原因 + 重试」的卡片；点重试重新拉数据；设置页与固定项页仍是旧的行内提示（本期不改）。
 
 ```bash
@@ -1915,7 +2129,7 @@ Run: `grep -rn "ProgressRing" apps/web/src` → 无输出。
 
 - [ ] **Step 5: 手检 + 提交**
 
-Run: `npm run dev`，视口 390×844 对照 `docs/redesign/03-pool.png`。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，视口 390×844 对照 `docs/redesign/03-pool.png`。
 Expected: 标题区右上「记一条」柿色按钮；卡片带 3px 进度条；标签条是纸深小方片，选中为柿浅；筛选 pill 圆角 15。
 
 ```bash
@@ -2026,7 +2240,7 @@ git commit -m "style(web): 任务库对齐纸感清单版式"
 
 - [ ] **Step 3: 手检 + 提交**
 
-Run: `npm run dev`，固定项页在 390×844 下对照 `docs/redesign/04-routines.png`。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，固定项页在 390×844 下对照 `docs/redesign/04-routines.png`。
 Expected: 标题 16px 宋体在上、周期是柿浅小标签；底部「近 N 天跳过 X 次」与柿色「降级为弹性」同一行；设置/降级/删除仍是 30px 小按钮。
 
 ```bash
@@ -2198,7 +2412,7 @@ import 补 `import { barHeight } from '../app/barGeometry';`
 
 - [ ] **Step 7: 手检 + 提交**
 
-Run: `npm run dev`，统计页在 390×844 下对照 `docs/redesign/05-stats.png`。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，统计页在 390×844 下对照 `docs/redesign/05-stats.png`。
 Expected: 一张柱状图卡（最近一周柿色、其余纸深），下面库健康度与今天打过的卡；区间 chip 切换后柱数变化；无记录时仍是空态文案。
 
 ```bash
@@ -2399,7 +2613,7 @@ import 补 `import { DateStrip } from '../components/DateStrip';`（`dayLabel` �
 
 - [ ] **Step 5: 手检 + 提交**
 
-Run: `npm run dev`，日程页 390×844 对照 `docs/redesign/02-schedule.png`。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，日程页 390×844 对照 `docs/redesign/02-schedule.png`。
 Expected: 标题下有 7 天日期条，选中 18 号为柿浅；时间线在发丝卡内；换日期时日期条与列表同步；录入忙碌时段的表单仍能展开、保存。
 
 ```bash
@@ -2482,7 +2696,7 @@ interface ConfirmDialogProps {
 
 - [ ] **Step 4: 手检 + 提交**
 
-Run: `npm run dev`，点「今日完成」（清单里有未完成条目）。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，点「今日完成」（清单里有未完成条目）。
 Expected: 弹窗里列出「标题 · 进度」逐条；没有未完成条目时不显示这块；删除固定项等其他弹窗样式不受影响。
 
 ```bash
@@ -2541,20 +2755,26 @@ git commit -m "feat(web): 结束今天的确认弹窗列未完成条目"
   }
 ```
 
-Run: `npm run dev`，DevTools 依次看 390×844、430×932、iPad 768（`--shell` 600 居中）与夜间模拟。
+Run: `ELASTIC_REMINDER_DATA_DIR=$PWD/.data npm run dev`，DevTools 依次看 390×844、430×932、iPad 768（`--shell` 600 居中）与夜间模拟。
 Expected: 三种宽度下 Tab 标签不换行；胶囊栏不被安全区压住；夜间卡片是深色卡面、文字对比度 ≥ 4.5。
 
-- [ ] **Step 3: 全量测试与类型**
+同一次里还要扫这三个**不在设计范围、但被全局 `.btn` / `.card` 波及**的页面：设置、运维（`#admin` 入口）、AI 对话（点右上 AI）。
+Expected: 三页都能正常打开、不横向滚动、按钮文字不截断；AI 对话的输入框与消息气泡不被新圆角挤坏。
 
-Run: `npm test && npm run typecheck`
-Expected: vitest 全绿；typecheck 无输出错误。
+键盘走一遍：Tab 键从头部「AI」→ 内容区焦点有序，胶囊 Tab 六项都能回车切换，焦点环可见（`:focus-visible` 用柿色，别被 `overflow: hidden` 裁掉）；toast 是 `role="status"`，不需要抢焦点。
+
+- [ ] **Step 3: 全量测试、类型与构建**
+
+Run: `npm test && npm run typecheck && npm run build -w @elastic-reminder/web`
+Expected: vitest 全绿（含新增 6 个测试文件）；typecheck 无输出错误；Vite 构建成功、没有 CSS 解析告警。
 
 - [ ] **Step 4: 刷截图**
 
-```bash
-npm run dev
-# 浏览器 390×844，截今日页第一屏，存成 docs/screenshots/today.png
-```
+用 ego-browser 打开 `http://localhost:5173`，视口设 **390×844、DPR 2**，截今日页首屏（滚到顶部再截），存成 `docs/screenshots/today.png`。
+
+README 里这张图是按 `width="360"` 显示的，导出的 2 倍图不用缩——保持原图，让 `srcset`/宽度属性去缩。
+
+Expected: 截图里能看到大标题、摘要条、固定项卡与至少一张任务卡；Tab 栏六项完整。
 
 - [ ] **Step 5: README 加设计小节**
 
@@ -2583,9 +2803,21 @@ git commit -m "docs: 补设计口径与新版今日页截图"
 - Consumes: `mcp__ardot-remote__batch_edit` / `export_nodes`。
 - Produces: Tab 栏组件多一个「日程」项，主屏 02 日程的选中态改到日程上。
 
+- [ ] **Step 0: 预检**
+
+先确认文件与节点都还在，再动手改：
+
+```js
+output(FetchFileInfo(), "file");
+const pill = Search([{ name: "胶囊" }], "2:1");
+output(pill.nodes.map((n) => n.id), "pill");
+```
+
+Expected: `fileId` 是 `759320568519065`；`pill` 里含 `2:27`。任一不符就停下来问，不要按旧 id 硬改。
+
 - [ ] **Step 1: 给组件加第 6 项**
 
-文件 `759320568519065` 的「组件」页（`2:1`）里，Tab 胶囊是 `2:27`，现有五项：`2:28` 今日 / `2:33` 任务库 / `2:38` 固定项 / `2:45` 统计 / `2:49` 设置；文字节点 `2:32` / `2:37` / `2:44` / `2:48` / `2:54`。
+「组件」页（`2:1`）里 Tab 胶囊是 `2:27`，现有五项：`2:28` 今日 / `2:33` 任务库 / `2:38` 固定项 / `2:45` 统计 / `2:49` 设置；文字节点 `2:32` / `2:37` / `2:44` / `2:48` / `2:54`。
 
 在胶囊下追加一项（与现有项同构），再插图标与文字，最后把它挪到第 2 位：
 
@@ -2596,6 +2828,8 @@ const label = I(item, { type: "text", name: "日程文字", content: "日程", f
 M(item, "2:27", 1);
 ```
 
+把 `item` / `icon` / `label` 三个返回值 `output(...)` 出来，Step 2 的选中态要用它们的真实 id 替换 `<新日程项 id>` 与 `<新日程文字 id>`。
+
 - [ ] **Step 2: 改选中态**
 
 02 日程那张屏（`2:3`），Tab 实例是 `2:236`：
@@ -2603,11 +2837,15 @@ M(item, "2:27", 1);
 ```js
 U("2:236;2:28", { fill: "#FFFDF7" });   // 今日项恢复未选中
 U("2:236;2:32", { fill: "#8B8172" });   // 今日文字恢复淡墨
-U("2:236;<新日程项 id>", { fill: "#F0DDCD" });
-U("2:236;<新日程文字 id>", { fill: "#A34A24" });
+U("2:236;" + itemId, { fill: "#F0DDCD" });   // itemId = Step 1 里 I("2:27", …) 的返回值
+U("2:236;" + labelId, { fill: "#A34A24" });  // labelId = Step 1 里日程文字节点的返回值
 ```
 
+`itemId` / `labelId` 是上一轮 `output()` 里拿到的真实 id（形如 `2:1109`），拼成实例路径时保留分号，不要自己编。
+
 其余主屏（`2:2` 今日、`2:4` 任务库、`2:5` 固定项、`2:6` 统计）与状态页不动——组件加项后，这些屏里的 Tab 实例会自动多出「日程」，各自原来的高亮保持不变。
+
+同时改口径文档 `docs/redesign/README.md`：把「底部胶囊五 Tab（今日 / 任务库 / 固定项 / 统计 / 设置）」改成「六 Tab（今日 / 任务库 / 日程 / 固定项 / 统计 / 设置）」，并删掉「日程是今日的下钻页」那句。
 
 - [ ] **Step 3: 重出主屏图**
 
@@ -2677,7 +2915,12 @@ bg.convert("RGB").save("docs/redesign/contact-sheet.png", optimize=True)
 print("contact-sheet.png", bg.size)
 ```
 
-Run: `/Users/papudding/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3 docs/redesign/montage.py`
+先用 `load_workspace_dependencies` 取本机 Python 路径，再跑（别抄别人的绝对路径）：
+
+```bash
+"<load_workspace_dependencies 返回的 python>" docs/redesign/montage.py
+```
+
 Expected: 输出 `contact-sheet.png (3150, 2660)` 一类的尺寸，总览里六项 Tab 可见。
 
 - [ ] **Step 5: 提交**
@@ -2691,9 +2934,11 @@ git commit -m "docs(design): 设计稿 Tab 栏补日程项"
 
 ## 验收口径（全部任务完成后）
 
-- `npm test` 全绿，新增 6 个测试文件全部在内。
-- `npm run typecheck` 无错。
+- 在 `feat/paper-design` 分支上，Task 0 到 Task 17 各有一个提交，提交信息按 `style(web):` / `feat(web):` / `docs:` 前缀。
+- `npm test` 全绿，新增 6 个测试文件、**42 条用例**（契约 24 / toast 4 / 日期 3 / 进度文案 3 / 抽取阶段 3 / 柱高 5）；总数从基线 719 涨到 **761 通过 + 1 跳过**。
+- `npm run typecheck` 无错；`npm run build -w @elastic-reminder/web` 成功。
 - 390×844 下逐屏对照 `docs/redesign/01-today.png`、`02-schedule.png`、`03-pool.png`、`04-routines.png`、`05-stats.png`：标题字阶、卡片发丝线、进度条、胶囊 Tab 一致。
 - 八张状态逐条手测：空态、骨架、抽取等待、保存失败、连不上、toast、下拉换一条、完成确认。
+- 状态手测按各任务里给的 DevTools 手法做（Offline 造写失败、自定义限速造等待、清库造空态），不是“看一眼像就行”。
 - TSX 里没有裸色值：`grep -rn "#[0-9a-fA-F]\{6\}" apps/web/src --include=*.tsx` 现在就是 0 行，改完还是 0 行（图标一律用 `var(--…)`）。
-- 夜间与 430/768 宽各看一遍，无横向滚动、无遮挡。
+- 夜间与 430/768 宽各看一遍，无横向滚动、无遮挡；设置 / 运维 / AI 对话三页没被全局控件改动打坏。
