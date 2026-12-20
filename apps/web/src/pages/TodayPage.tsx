@@ -536,7 +536,7 @@ export function TodayPage() {
   }
 
   return (
-    <section className="page" aria-busy={!ready && error === null}>
+    <section className="page page-today" data-view={view} aria-busy={!ready && error === null}>
       {/* 首屏还没就绪时骨架自带标题/摘要占位，真头部等有结果再出现，别两套叠着。 */}
       {(ready || error !== null) && (
         <>
@@ -569,8 +569,12 @@ export function TodayPage() {
               </button>
             ))}
           </div>
+        </>
+      )}
 
-          {context !== null && (
+      <div className="today-layout">
+        <div className="today-primary">
+          {(ready || error !== null) && context !== null && (
             <details className="day-context">
               <summary>
                 <span>{DAY_TYPE_LABEL[context.dayType]}</span>
@@ -672,217 +676,254 @@ export function TodayPage() {
               </div>
             </details>
           )}
-        </>
-      )}
 
-      {summary !== null && (
-        <article className="card card-summary">
-          <div className="card-head">
-            <span className="badge">今日小结</span>
-            <button type="button" className="btn card-summary-close" onClick={() => setSummary(null)}>
-              知道了
-            </button>
-          </div>
-          <p className="summary-line">
-            抽了 <strong>{summary.drawn}</strong> 条 · 完成 <strong>{summary.completed}</strong> 条
-            {summary.returned > 0 ? (
-              <>
-                {' '}· 带回库里 <strong>{summary.returned}</strong> 条
-              </>
-            ) : (
-              <> · 一条没剩</>
-            )}
-          </p>
-        </article>
-      )}
+          {summary !== null && (
+            <article className="card card-summary">
+              <div className="card-head">
+                <span className="badge">今日小结</span>
+                <button type="button" className="btn card-summary-close" onClick={() => setSummary(null)}>
+                  知道了
+                </button>
+              </div>
+              <p className="summary-line">
+                抽了 <strong>{summary.drawn}</strong> 条 · 完成 <strong>{summary.completed}</strong> 条
+                {summary.returned > 0 ? (
+                  <>
+                    {' '}· 带回库里 <strong>{summary.returned}</strong> 条
+                  </>
+                ) : (
+                  <> · 一条没剩</>
+                )}
+              </p>
+            </article>
+          )}
 
-      {overdue !== null && overdue.countedToday > 0 && (
-        <p className="notice notice-done">
-          有 {overdue.countedToday} 条过了约期{overdue.tasks.length > 0 && (
-            <>
-              ：{overdue.tasks.map((task, index) => (
-                <span key={task.id}>
-                  {index > 0 && '、'}
-                  {task.title}
-                </span>
-              ))}
-            </>
-          )}，已记一次逾期、留在库里；想清掉就改约期或归档。
-          <button
-            type="button"
-            className="btn-link"
-            onClick={() => {
-              localStorage.setItem('elastic-reminder.overdue-dismissed', date);
-              setOverdue(null);
-            }}
-          >
-            知道了
-          </button>
-        </p>
-      )}
-      {conflictSet.size > 0 && (
-        <div className="notice notice-warn">
-          有 {conflictSet.size} 条时间冲突：
-          {items
-            .filter((item) => conflictSet.has(item.entry.id))
-            .map((item) => (
+          {overdue !== null && overdue.countedToday > 0 && (
+            <p className="notice notice-done">
+              有 {overdue.countedToday} 条过了约期{overdue.tasks.length > 0 && (
+                <>
+                  ：{overdue.tasks.map((task, index) => (
+                    <span key={task.id}>
+                      {index > 0 && '、'}
+                      {task.title}
+                    </span>
+                  ))}
+                </>
+              )}，已记一次逾期、留在库里；想清掉就改约期或归档。
               <button
-                key={item.entry.id}
                 type="button"
                 className="btn-link"
-                onClick={() => void moveToFree(item)}
+                onClick={() => {
+                  localStorage.setItem('elastic-reminder.overdue-dismissed', date);
+                  setOverdue(null);
+                }}
               >
-                {item.task.title} 挪到空闲
+                知道了
               </button>
-            ))}
-        </div>
-      )}
-      {error !== null && (
-        <ErrorPanel
-          message={error}
-          title={errorKind === 'action' ? '这次操作没成功' : undefined}
-          onRetry={() =>
-            void withLoading(load)
-              .then(() => setError(null))
-              .catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })())
-          }
-        />
-      )}
-
-      {drawing && <DrawingCard elapsedMs={drawElapsed} onCancel={() => setDrawing(false)} />}
-
-      {!ready && error === null && items.length === 0 && (
-        <>
-          <p className="sr-only">正在排今天的清单…</p>
-          <TodaySkeleton />
-        </>
-      )}
-
-      {ready && items.length === 0 && (
-        <div className="empty-day">
-          <svg className="empty-day-icon" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true" fill="none">
-            <rect x="9" y="20" width="38" height="26" rx="5" stroke="var(--accent)" strokeWidth="1.4" />
-            <path d="M9 33h10l3 5h12l3-5h10" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
-            <path d="M18 20l4-9h12l4 9" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
-          </svg>
-          <h3 className="empty-title">今天一条没剩</h3>
-          <p className="muted">从任务库里挑一条最想做的开始，或者点右下角快速记一条。</p>
-          {drawButton}
-        </div>
-      )}
-
-      {items.length > 0 && view === 'timeline' && (
-        <DayTimeline
-          entries={timelineEntries}
-          busy={scheduleBusy}
-          now={now}
-          onMoveEntry={(entryId, start, end) =>
-            void run(() => container.today.setEntrySlot(date, entryId, { start, end }))
-          }
-          onSelect={(entryId) => {
-            // 固定项在「固定项」tab、任务在「任务」tab：点时间线要能自动切过去，
-            // 否则列表里根本找不到这一条，看起来像“没跳转”。
-            const picked = items.find((item) => item.entry.id === entryId);
-            switchItemTab(picked?.task.kind === 'routine' ? 'routine' : 'task');
-            setView('list');
-            saveView('list');
-            setHighlight(entryId);
-          }}
-        />
-      )}
-
-      {view === 'list' && (ready || error !== null) && (
-        <div className="chips item-tabs" role="tablist" aria-label="今日分组">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={itemTab === 'task'}
-            className={itemTab === 'task' ? 'chip chip-on' : 'chip'}
-            onClick={() => switchItemTab('task')}
-          >
-            任务 {otherItems.length}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={itemTab === 'routine'}
-            className={itemTab === 'routine' ? 'chip chip-on' : 'chip'}
-            onClick={() => switchItemTab('routine')}
-          >
-            固定项 {routineItems.length}
-          </button>
-        </div>
-      )}
-
-      {view === 'list' && itemTab === 'routine' && routineItems.length > 0 && (
-        <details className="routine-fold" open>
-          <summary>
-            固定项 · {routineItems.length} 项待打卡
-          </summary>
-          <RoutineChecklist
-          group
-          items={routineItems}
-          acks={acks}
-          onCheck={checkIn}
-          onSkip={(item) => void run(() => container.today.skipEntry(date, item.entry.id))}
-          onConfirmStart={(entryId) => void confirmStart(entryId)}
-          />
-        </details>
-      )}
-
-      {items.length > 0 &&
-        view === 'list' &&
-        itemTab === 'task' &&
-        otherItems.map((item) => (
-          <div
-            key={item.entry.id}
-            id={`entry-${item.entry.id}`}
-            className={highlight === item.entry.id ? 'card-slot card-highlight' : 'card-slot'}
-          >
-            <TodayCard
-              item={item}
-              subtasks={children[item.task.id] ?? []}
-              onComplete={() => checkIn(item)}
-              onRequestComplete={(progress) => requestComplete(item, progress)}
-              onReturn={() => void run(() => container.today.returnToPool(date, item.entry.id))}
-              onReplace={() => void openReplacePicker(item.entry.id)}
-              onQuickSwap={() => void quickSwap(item.entry.id)}
-              // 进度是防抖后台保存：卡片已经乐观更新，再转圈反而像“卡在最后”。失败交给卡片就地提示。
-              onProgress={async (value) => {
-                try {
-                  await container.taskPool.setProgress(item.task.id, value);
-                  return true;
-                } catch {
-                  return false;
-                }
-              }}
-              onToggleSubtask={(subtaskId, done) =>
-                void run(() => container.taskPool.toggleSubtask(subtaskId, done))
-              }
-              onAddSubtask={(title) => addSubtask(item, title)}
-              onRemoveSubtask={(subtaskId) => void run(() => container.taskPool.removeSubtask(subtaskId))}
-              onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
-              onSetSlot={(slot) => void run(() => container.today.setEntrySlot(date, item.entry.id, slot))}
-              ack={acks.get(item.entry.id) ?? null}
-              overdue={isOverdue(item)}
-              onConfirmStart={() => void confirmStart(item.entry.id)}
-            />
-          </div>
-        ))}
-
-      {items.length > 0 && itemTab === 'task' && <div className="row">{drawButton}</div>}
-      {doneNotice !== null && (
-        <p className="notice">
-          {doneNotice.canUndo ? '已打卡' : '已完成'}：{doneNotice.title}
-          {doneNotice.canUndo && (
-            <button type="button" className="btn btn-xs notice-undo" onClick={undoCheckIn}>
-              撤销
-            </button>
+            </p>
           )}
-        </p>
-      )}
-      {drawNotice !== null && <p className="notice">{drawNotice}</p>}
-      {swapNotice !== null && <p className="notice">{swapNotice}</p>}
+          {conflictSet.size > 0 && (
+            <div className="notice notice-warn">
+              有 {conflictSet.size} 条时间冲突：
+              {items
+                .filter((item) => conflictSet.has(item.entry.id))
+                .map((item) => (
+                  <button
+                    key={item.entry.id}
+                    type="button"
+                    className="btn-link"
+                    onClick={() => void moveToFree(item)}
+                  >
+                    {item.task.title} 挪到空闲
+                  </button>
+                ))}
+            </div>
+          )}
+          {error !== null && (
+            <ErrorPanel
+              message={error}
+              title={errorKind === 'action' ? '这次操作没成功' : undefined}
+              onRetry={() =>
+                void withLoading(load)
+                  .then(() => setError(null))
+                  .catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })())
+              }
+            />
+          )}
+
+          {drawing && <DrawingCard elapsedMs={drawElapsed} onCancel={() => setDrawing(false)} />}
+
+          {!ready && error === null && items.length === 0 && (
+            <>
+              <p className="sr-only">正在排今天的清单…</p>
+              <TodaySkeleton />
+            </>
+          )}
+
+          {ready && items.length === 0 && (
+            <div className="empty-day">
+              <svg className="empty-day-icon" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true" fill="none">
+                <rect x="9" y="20" width="38" height="26" rx="5" stroke="var(--accent)" strokeWidth="1.4" />
+                <path d="M9 33h10l3 5h12l3-5h10" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
+                <path d="M18 20l4-9h12l4 9" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
+              </svg>
+              <h3 className="empty-title">今天一条没剩</h3>
+              <p className="muted">从任务库里挑一条最想做的开始，或者点右下角快速记一条。</p>
+              {drawButton}
+            </div>
+          )}
+
+          {(ready || error !== null) && (
+            <div className="chips item-tabs" role="tablist" aria-label="今日分组">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={itemTab === 'task'}
+                className={itemTab === 'task' ? 'chip chip-on' : 'chip'}
+                onClick={() => switchItemTab('task')}
+              >
+                任务 {otherItems.length}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={itemTab === 'routine'}
+                className={itemTab === 'routine' ? 'chip chip-on' : 'chip'}
+                onClick={() => switchItemTab('routine')}
+              >
+                固定项 {routineItems.length}
+              </button>
+            </div>
+          )}
+
+          {itemTab === 'routine' && routineItems.length > 0 && (
+            <details className="routine-fold" open>
+              <summary>
+                固定项 · {routineItems.length} 项待打卡
+              </summary>
+              <RoutineChecklist
+              group
+              items={routineItems}
+              acks={acks}
+              onCheck={checkIn}
+              onSkip={(item) => void run(() => container.today.skipEntry(date, item.entry.id))}
+              onConfirmStart={(entryId) => void confirmStart(entryId)}
+              />
+            </details>
+          )}
+
+          {items.length > 0 &&
+            itemTab === 'task' &&
+            otherItems.map((item) => (
+              <div
+                key={item.entry.id}
+                id={`entry-${item.entry.id}`}
+                className={highlight === item.entry.id ? 'card-slot card-highlight' : 'card-slot'}
+              >
+                <TodayCard
+                  item={item}
+                  subtasks={children[item.task.id] ?? []}
+                  onComplete={() => checkIn(item)}
+                  onRequestComplete={(progress) => requestComplete(item, progress)}
+                  onReturn={() => void run(() => container.today.returnToPool(date, item.entry.id))}
+                  onReplace={() => void openReplacePicker(item.entry.id)}
+                  onQuickSwap={() => void quickSwap(item.entry.id)}
+                  // 进度是防抖后台保存：卡片已经乐观更新，再转圈反而像“卡在最后”。失败交给卡片就地提示。
+                  onProgress={async (value) => {
+                    try {
+                      await container.taskPool.setProgress(item.task.id, value);
+                      return true;
+                    } catch {
+                      return false;
+                    }
+                  }}
+                  onToggleSubtask={(subtaskId, done) =>
+                    void run(() => container.taskPool.toggleSubtask(subtaskId, done))
+                  }
+                  onAddSubtask={(title) => addSubtask(item, title)}
+                  onRemoveSubtask={(subtaskId) => void run(() => container.taskPool.removeSubtask(subtaskId))}
+                  onSkip={() => void run(() => container.today.skipEntry(date, item.entry.id))}
+                  onSetSlot={(slot) => void run(() => container.today.setEntrySlot(date, item.entry.id, slot))}
+                  ack={acks.get(item.entry.id) ?? null}
+                  overdue={isOverdue(item)}
+                  onConfirmStart={() => void confirmStart(item.entry.id)}
+                />
+              </div>
+            ))}
+
+          {items.length > 0 && itemTab === 'task' && <div className="row">{drawButton}</div>}
+          {doneNotice !== null && (
+            <p className="notice">
+              {doneNotice.canUndo ? '已打卡' : '已完成'}：{doneNotice.title}
+              {doneNotice.canUndo && (
+                <button type="button" className="btn btn-xs notice-undo" onClick={undoCheckIn}>
+                  撤销
+                </button>
+              )}
+            </p>
+          )}
+          {drawNotice !== null && <p className="notice">{drawNotice}</p>}
+          {swapNotice !== null && <p className="notice">{swapNotice}</p>}
+
+          {(ready || error !== null) && <h3 className="section-title">忙碌时段</h3>}
+          {context !== null && visibleBusyBlocks.length === 0 && (
+            <p className="muted">
+              {hiddenBusyCount > 0 ? '今天剩下的时间没有忙碌时段，抽取不受限' : '今天没有忙碌时段，抽取不受限'}
+            </p>
+          )}
+          {visibleBusyBlocks.map((block) => (
+            <div key={block.id} className="row">
+              <span>
+                {block.start}–{block.end} {block.label}
+                {block.note !== '' && <span className="muted">　{block.note}</span>}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                onClick={() => setPendingBusyDelete(block.id)}
+              >
+                删除
+              </button>
+            </div>
+          ))}
+
+          {(ready || error !== null) && (
+            <BusyBlockForm
+              onAdd={(block) =>
+                void run(async () => {
+                  await container.dayContext.addBusyBlock(date, {
+                    start: block.start,
+                    end: block.end,
+                    label: block.label === '' ? '忙碌' : block.label,
+                  });
+                })
+              }
+            />
+          )}
+        </div>
+
+        <aside className="today-rail" aria-label="今日时间线">
+          {items.length > 0 && (
+            <DayTimeline
+              entries={timelineEntries}
+              busy={scheduleBusy}
+              now={now}
+              onMoveEntry={(entryId, start, end) =>
+                void run(() => container.today.setEntrySlot(date, entryId, { start, end }))
+              }
+              onSelect={(entryId) => {
+                // 固定项在「固定项」tab、任务在「任务」tab：点时间线要能自动切过去，
+                // 否则列表里根本找不到这一条，看起来像“没跳转”。
+                const picked = items.find((item) => item.entry.id === entryId);
+                switchItemTab(picked?.task.kind === 'routine' ? 'routine' : 'task');
+                setView('list');
+                saveView('list');
+                setHighlight(entryId);
+              }}
+            />
+          )}
+        </aside>
+      </div>
 
       <ConfirmDialog
         open={confirmClose}
@@ -976,42 +1017,6 @@ export function TodayPage() {
           }
         }}
       />
-
-      {(ready || error !== null) && <h3 className="section-title">忙碌时段</h3>}
-      {context !== null && visibleBusyBlocks.length === 0 && (
-        <p className="muted">
-          {hiddenBusyCount > 0 ? '今天剩下的时间没有忙碌时段，抽取不受限' : '今天没有忙碌时段，抽取不受限'}
-        </p>
-      )}
-      {visibleBusyBlocks.map((block) => (
-        <div key={block.id} className="row">
-          <span>
-            {block.start}–{block.end} {block.label}
-            {block.note !== '' && <span className="muted">　{block.note}</span>}
-          </span>
-          <button
-            type="button"
-            className="btn btn-sm btn-danger"
-            onClick={() => setPendingBusyDelete(block.id)}
-          >
-            删除
-          </button>
-        </div>
-      ))}
-
-      {(ready || error !== null) && (
-      <BusyBlockForm
-        onAdd={(block) =>
-          void run(async () => {
-            await container.dayContext.addBusyBlock(date, {
-              start: block.start,
-              end: block.end,
-              label: block.label === '' ? '忙碌' : block.label,
-            });
-          })
-        }
-      />
-      )}
     </section>
   );
 }

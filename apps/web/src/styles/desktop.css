@@ -381,3 +381,89 @@
     left: calc(50% + var(--desktop-sidebar) / 2);
   }
 }
+
+/* ===== Task 2：今日页「任务主列 + 当天时间线」 ===== */
+
+/* 手机端（<1024）沿用原来的「列表 / 时间线」两种视图：
+   - 列表：rail 不占空间（display:none），主列走默认 block；
+   - 时间线：主列 display:none，rail 走默认 block。 */
+.page-today[data-view="list"] .today-rail { display: none; }
+.page-today[data-view="timeline"] .today-primary { display: none; }
+
+@media (min-width: 1024px) {
+  /* 桌面不再用「列表 / 时间线」切换：view-switch 只给手机。 */
+  .page-today .view-switch { display: none; }
+
+  .page-today .today-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .page-today .today-layout,
+  .page-today .today-primary,
+  .page-today .today-rail {
+    min-width: 0;
+  }
+
+  /* 紧凑桌面：主列在上，时间线整块落到下面。 */
+  .page-today .today-primary,
+  .page-today .today-rail {
+    display: block;
+  }
+
+  /* 两列顶边对齐：day-context 原有的 6px 上边距在桌面收掉，和 rail 卡片顶边齐平。 */
+  .page-today .today-primary > .day-context {
+    margin-top: 0;
+  }
+
+  /* data-view 的两种值只是手机视图的选择，桌面都要同时显示两列。 */
+  .page-today[data-view="list"] .today-rail {
+    display: block;
+  }
+
+  .page-today[data-view="timeline"] .today-primary {
+    display: block;
+  }
+
+  /* 还没有条目时 rail 里没有 DayTimeline；别留一个空的卡片/空列。 */
+  .page-today .today-rail:empty {
+    display: none;
+  }
+
+  /* 情境栏沿用现有 .card 的纸面观感（只引用既有 token）。 */
+  .page-today .today-rail {
+    padding: 14px 14px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+
+  /* 时间线的 20px 页级下边距在卡面里由 padding 接管，避免卡底多出一截空白。 */
+  .page-today .today-rail .timeline-wrap {
+    margin: 0;
+  }
+
+  /* 刻度标签与点状条目原本用 --paper 盖住横线；放进 --surface 卡面后要同色。 */
+  .page-today .today-rail .timeline-hour-label,
+  .page-today .today-rail .timeline-point {
+    background: var(--surface);
+  }
+}
+
+@media (min-width: 1280px) {
+  .page-today .today-layout {
+    grid-template-columns: minmax(0, 1fr) var(--desktop-rail);
+    align-items: start;
+  }
+
+  .page-today .today-rail {
+    position: sticky;
+    top: 24px;
+  }
+
+  /* 空态 / 加载中 rail 是空的：收起第二列，让主列铺满整宽。 */
+  .page-today .today-layout:has(> .today-rail:empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
