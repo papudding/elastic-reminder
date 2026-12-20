@@ -572,6 +572,102 @@ export function TodayPage() {
         </>
       )}
 
+      {summary !== null && (
+        <article className="card card-summary">
+          <div className="card-head">
+            <span className="badge">今日小结</span>
+            <button type="button" className="btn card-summary-close" onClick={() => setSummary(null)}>
+              知道了
+            </button>
+          </div>
+          <p className="summary-line">
+            抽了 <strong>{summary.drawn}</strong> 条 · 完成 <strong>{summary.completed}</strong> 条
+            {summary.returned > 0 ? (
+              <>
+                {' '}· 带回库里 <strong>{summary.returned}</strong> 条
+              </>
+            ) : (
+              <> · 一条没剩</>
+            )}
+          </p>
+        </article>
+      )}
+
+      {overdue !== null && overdue.countedToday > 0 && (
+        <p className="notice notice-done">
+          有 {overdue.countedToday} 条过了约期{overdue.tasks.length > 0 && (
+            <>
+              ：{overdue.tasks.map((task, index) => (
+                <span key={task.id}>
+                  {index > 0 && '、'}
+                  {task.title}
+                </span>
+              ))}
+            </>
+          )}，已记一次逾期、留在库里；想清掉就改约期或归档。
+          <button
+            type="button"
+            className="btn-link"
+            onClick={() => {
+              localStorage.setItem('elastic-reminder.overdue-dismissed', date);
+              setOverdue(null);
+            }}
+          >
+            知道了
+          </button>
+        </p>
+      )}
+      {conflictSet.size > 0 && (
+        <div className="notice notice-warn">
+          有 {conflictSet.size} 条时间冲突：
+          {items
+            .filter((item) => conflictSet.has(item.entry.id))
+            .map((item) => (
+              <button
+                key={item.entry.id}
+                type="button"
+                className="btn-link"
+                onClick={() => void moveToFree(item)}
+              >
+                {item.task.title} 挪到空闲
+              </button>
+            ))}
+        </div>
+      )}
+      {error !== null && (
+        <ErrorPanel
+          message={error}
+          title={errorKind === 'action' ? '这次操作没成功' : undefined}
+          onRetry={() =>
+            void withLoading(load)
+              .then(() => setError(null))
+              .catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })())
+          }
+        />
+      )}
+
+      {drawing && <DrawingCard elapsedMs={drawElapsed} onCancel={() => setDrawing(false)} />}
+
+      {!ready && error === null && items.length === 0 && (
+        <>
+          <p className="sr-only">正在排今天的清单…</p>
+          <TodaySkeleton />
+        </>
+      )}
+
+      {ready && items.length === 0 && (
+        <div className="empty-day">
+          <svg className="empty-day-icon" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true" fill="none">
+            <rect x="9" y="20" width="38" height="26" rx="5" stroke="var(--accent)" strokeWidth="1.4" />
+            <path d="M9 33h10l3 5h12l3-5h10" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M18 20l4-9h12l4 9" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
+          </svg>
+          <h3 className="empty-title">今天一条没剩</h3>
+          <p className="muted">从任务库里挑一条最想做的开始，或者点右下角快速记一条。</p>
+          {drawButton}
+        </div>
+      )}
+
       <div className="today-layout">
         <div className="today-primary">
           {(ready || error !== null) && context !== null && (
@@ -675,102 +771,6 @@ export function TodayPage() {
                 </div>
               </div>
             </details>
-          )}
-
-          {summary !== null && (
-            <article className="card card-summary">
-              <div className="card-head">
-                <span className="badge">今日小结</span>
-                <button type="button" className="btn card-summary-close" onClick={() => setSummary(null)}>
-                  知道了
-                </button>
-              </div>
-              <p className="summary-line">
-                抽了 <strong>{summary.drawn}</strong> 条 · 完成 <strong>{summary.completed}</strong> 条
-                {summary.returned > 0 ? (
-                  <>
-                    {' '}· 带回库里 <strong>{summary.returned}</strong> 条
-                  </>
-                ) : (
-                  <> · 一条没剩</>
-                )}
-              </p>
-            </article>
-          )}
-
-          {overdue !== null && overdue.countedToday > 0 && (
-            <p className="notice notice-done">
-              有 {overdue.countedToday} 条过了约期{overdue.tasks.length > 0 && (
-                <>
-                  ：{overdue.tasks.map((task, index) => (
-                    <span key={task.id}>
-                      {index > 0 && '、'}
-                      {task.title}
-                    </span>
-                  ))}
-                </>
-              )}，已记一次逾期、留在库里；想清掉就改约期或归档。
-              <button
-                type="button"
-                className="btn-link"
-                onClick={() => {
-                  localStorage.setItem('elastic-reminder.overdue-dismissed', date);
-                  setOverdue(null);
-                }}
-              >
-                知道了
-              </button>
-            </p>
-          )}
-          {conflictSet.size > 0 && (
-            <div className="notice notice-warn">
-              有 {conflictSet.size} 条时间冲突：
-              {items
-                .filter((item) => conflictSet.has(item.entry.id))
-                .map((item) => (
-                  <button
-                    key={item.entry.id}
-                    type="button"
-                    className="btn-link"
-                    onClick={() => void moveToFree(item)}
-                  >
-                    {item.task.title} 挪到空闲
-                  </button>
-                ))}
-            </div>
-          )}
-          {error !== null && (
-            <ErrorPanel
-              message={error}
-              title={errorKind === 'action' ? '这次操作没成功' : undefined}
-              onRetry={() =>
-                void withLoading(load)
-                  .then(() => setError(null))
-                  .catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })())
-              }
-            />
-          )}
-
-          {drawing && <DrawingCard elapsedMs={drawElapsed} onCancel={() => setDrawing(false)} />}
-
-          {!ready && error === null && items.length === 0 && (
-            <>
-              <p className="sr-only">正在排今天的清单…</p>
-              <TodaySkeleton />
-            </>
-          )}
-
-          {ready && items.length === 0 && (
-            <div className="empty-day">
-              <svg className="empty-day-icon" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true" fill="none">
-                <rect x="9" y="20" width="38" height="26" rx="5" stroke="var(--accent)" strokeWidth="1.4" />
-                <path d="M9 33h10l3 5h12l3-5h10" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
-                <path d="M18 20l4-9h12l4 9" stroke="var(--accent)" strokeWidth="1.4" strokeLinejoin="round" />
-              </svg>
-              <h3 className="empty-title">今天一条没剩</h3>
-              <p className="muted">从任务库里挑一条最想做的开始，或者点右下角快速记一条。</p>
-              {drawButton}
-            </div>
           )}
 
           {(ready || error !== null) && (

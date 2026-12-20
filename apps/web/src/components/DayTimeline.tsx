@@ -55,12 +55,35 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
       return;
     }
     const node = wrapRef.current;
-    if (node === null || layout.nowTop === null) {
+    const nowTop = layout.nowTop;
+    if (node === null || nowTop === null) {
       return;
     }
     // 时间线上边有 8px 间距，滚动位置一起算进去，时刻线才真正居中。
-    node.scrollTop = focusScrollTop(layout.nowTop + 8, node.clientHeight, layout.totalHeight + 8);
-    focusedRef.current = true;
+    // 今日页的 rail 在手机列表视图 / 桌面加载中可能是 display:none：这时 clientHeight 是 0，
+    // 先别把 focusedRef 置 true，等它真正有高度（切到时间线 / 拖宽到桌面）再聚焦一次。
+    const focusOnce = (): boolean => {
+      if (focusedRef.current || node.clientHeight === 0) {
+        return false;
+      }
+      node.scrollTop = focusScrollTop(nowTop + 8, node.clientHeight, layout.totalHeight + 8);
+      focusedRef.current = true;
+      return true;
+    };
+    if (focusOnce()) {
+      return;
+    }
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    // 隐藏（0 高）→ 可见（或尺寸变化）时 ResizeObserver 会回调；聚焦一次后断开，之后不抢滚动条。
+    const observer = new ResizeObserver(() => {
+      if (focusOnce()) {
+        observer.disconnect();
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
   }, [layout.nowTop, layout.totalHeight, now]);
 
   function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>, block: { id: string; start: string; end: string }): void {
