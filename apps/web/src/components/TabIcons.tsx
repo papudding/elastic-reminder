@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { TabKey } from './AppShell';
+import type { TabKey } from '../app/tabs';
 
 const paint = {
   fill: 'none',

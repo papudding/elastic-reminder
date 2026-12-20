@@ -1,0 +1,256 @@
+/* 桌面端外壳：手机端保持原样，桌面规则只在下面两个宽度断点里生效。 */
+
+:root {
+  --desktop-sidebar-compact: 72px;
+  --desktop-sidebar: 216px;
+  --desktop-content: 1144px;
+  --desktop-rail: 336px;
+}
+
+/* 手机端保持原样；桌面侧栏不占位置 */
+.app-sidebar { display: none; }
+
+@media (min-width: 1024px) {
+  .app-shell {
+    max-width: none;
+    margin: 0;
+    padding-bottom: 0;
+    padding-left: var(--desktop-sidebar-compact);
+    border: 0;
+    box-shadow: none;
+  }
+
+  .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    width: var(--desktop-sidebar-compact);
+    min-width: 0;
+    padding: 22px 12px;
+    background: var(--desk);
+    border-right: 1px solid var(--line-strong);
+  }
+
+  .app-sidebar .sidebar-label,
+  .app-sidebar .sidebar-brand-text {
+    display: none;
+  }
+
+  .sidebar-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    gap: 10px;
+    min-width: 0;
+    height: 44px;
+    margin-bottom: 20px;
+  }
+
+  .sidebar-mark {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    background:
+      linear-gradient(var(--surface), var(--surface)) 50% 36% / 16px 2px no-repeat,
+      linear-gradient(var(--surface), var(--surface)) 50% 50% / 16px 2px no-repeat,
+      linear-gradient(var(--surface), var(--surface)) 50% 64% / 16px 2px no-repeat,
+      var(--accent);
+  }
+
+  .sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .sidebar-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 44px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    /* brief 指定的 8px：沿用 --radius（6px）加 2px，不新增圆角 token。 */
+    border-radius: calc(var(--radius) + 2px);
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease;
+  }
+
+  .sidebar-item:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
+
+  .sidebar-item[aria-current='page'] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .sidebar-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+  }
+
+  .sidebar-label {
+    min-width: 0;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .sidebar-foot {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    gap: 8px;
+    min-width: 0;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+
+  .sidebar-chat,
+  .sidebar-quick-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    padding-inline: 0;
+    padding-block: 0;
+    border-radius: var(--radius);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .sidebar-chat {
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 600;
+  }
+
+  .sidebar-chat:hover {
+    border-color: var(--ink-2);
+    background: var(--ink-2);
+  }
+
+  .sidebar-quick-add {
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+
+  .sidebar-quick-add:hover {
+    border-color: var(--ink-2);
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
+
+  .app-header,
+  .app-tabs,
+  .fab {
+    display: none;
+  }
+
+  .app-main {
+    padding: 32px 32px 48px;
+  }
+
+  .page {
+    width: 100%;
+    max-width: var(--desktop-content);
+    margin-inline: auto;
+  }
+
+  .page-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .page-primary,
+  .page-rail {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .app-shell {
+    padding-left: var(--desktop-sidebar);
+  }
+
+  .app-sidebar {
+    width: var(--desktop-sidebar);
+    align-items: stretch;
+  }
+
+  .sidebar-brand {
+    justify-content: flex-start;
+    /* 5px 让 32px 品牌标记的中心与 18px 导航图标的中心对齐。 */
+    padding-inline: 5px 0;
+    margin-bottom: 24px;
+  }
+
+  .app-sidebar .sidebar-label {
+    display: inline;
+  }
+
+  .app-sidebar .sidebar-brand-text {
+    display: inline;
+    min-width: 0;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .sidebar-item {
+    justify-content: flex-start;
+    padding-inline: 12px;
+  }
+
+  .sidebar-chat,
+  .sidebar-quick-add {
+    font-size: 14px;
+  }
+
+  .app-main {
+    padding: 32px 40px 48px;
+  }
+
+  .page-columns {
+    grid-template-columns: minmax(0, 1fr) var(--desktop-rail);
+    align-items: start;
+  }
+
+  .page-rail {
+    position: sticky;
+    top: 24px;
+  }
+}

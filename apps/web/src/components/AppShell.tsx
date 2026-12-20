@@ -1,20 +1,13 @@
 import { useState, type ReactNode } from 'react';
+import { PRIMARY_TABS, type TabKey } from '../app/tabs';
 import { useReminderSync } from '../app/useReminderSync';
+import { DesktopSidebar } from './DesktopSidebar';
 import { DraggableFab } from './DraggableFab';
 import { ChatSheet } from './ChatSheet';
 import { QuickAddSheet } from './QuickAddSheet';
 import { TAB_ICONS } from './TabIcons';
 
-export type TabKey = 'today' | 'pool' | 'schedule' | 'routines' | 'stats' | 'settings' | 'admin';
-
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'today', label: '今日' },
-  { key: 'pool', label: '任务库' },
-  { key: 'schedule', label: '日程' },
-  { key: 'routines', label: '固定项' },
-  { key: 'stats', label: '统计' },
-  { key: 'settings', label: '设置' },
-];
+export type { TabKey } from '../app/tabs';
 
 interface AppShellProps {
   activeTab: TabKey;
@@ -30,6 +23,13 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
 
   return (
     <div className="app-shell">
+      <DesktopSidebar
+        activeTab={activeTab}
+        onSelect={onSelect}
+        onChat={() => setChatOpen(true)}
+        onQuickAdd={() => setQuickAddOpen(true)}
+      />
+
       <header className="app-header">
         <h1>弹性任务清单</h1>
         <div className="header-actions">
@@ -54,7 +54,7 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
 
       <nav className="app-tabs" aria-label="主导航">
         <div className="app-tabs-pill">
-          {TABS.map((tab) => (
+          {PRIMARY_TABS.map((tab) => (
             <button
               key={tab.key}
               type="button"
