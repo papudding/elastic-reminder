@@ -1432,7 +1432,8 @@ select.input {
   margin-top: 0;
 }
 
-.page > .btn {
+.page > .btn,
+.page-settings .settings-body > .btn {
   margin: 12px 0 0;
 }
 

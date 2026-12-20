@@ -127,10 +127,12 @@ export function SettingsPage() {
   }
 
   return (
-    <section className="page">
+    <section className="page page-settings">
       <h2 className="page-title">设置</h2>
       <p className="page-description">抽取口径。数据存在本机浏览器里，不需要登录。</p>
 
+      <div className="settings-layout">
+        <div className="settings-nav">
             <div className="chips item-tabs" role="tablist" aria-label="设置分组">
         {(
           [
@@ -152,7 +154,9 @@ export function SettingsPage() {
           </button>
         ))}
       </div>
+        </div>
 
+        <div className="settings-body">
       {tab === 'draw' && (
       <>
 <label className="field">
@@ -510,6 +514,8 @@ export function SettingsPage() {
       />
       </>
       )}
+        </div>
+      </div>
     </section>
   );
 }

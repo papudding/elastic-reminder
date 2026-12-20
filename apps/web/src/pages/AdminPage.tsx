@@ -103,7 +103,7 @@ export function AdminPage() {
   const [tokenDraft, setTokenDraft] = useState('');
   if (error === '需要面板口令') {
     return (
-      <section className="page">
+      <section className="page page-admin">
         <button type="button" className="btn btn-link" onClick={() => navigateTo('settings')}>
         ← 返回设置
       </button>
@@ -134,7 +134,7 @@ export function AdminPage() {
   }
   if (error !== '' && overview === null) {
     return (
-      <section className="page">
+      <section className="page page-admin">
         <h2 className="page-title">运维</h2>
         <p className="notice">{error}</p>
         <button className="btn" onClick={() => void load()}>重试</button>
@@ -143,7 +143,7 @@ export function AdminPage() {
   }
   if (overview === null) {
     return (
-      <section className="page">
+      <section className="page page-admin">
         <h2 className="page-title">运维</h2>
         <p className="muted">正在读运行状态…</p>
       </section>
@@ -151,7 +151,7 @@ export function AdminPage() {
   }
 
   return (
-    <section className="page">
+    <section className="page page-admin">
       <h2 className="page-title">运维</h2>
       <p className="muted">服务器上的这套服务现在怎么样、日志里有什么、配置改成什么——不用再登服务器。</p>
 

@@ -307,3 +307,77 @@
     padding: 16px 18px;
   }
 }
+
+/* ===== Task 5：设置二级导航、运维阅读宽度、桌面浮层与 toast ===== */
+
+@media (min-width: 1024px) {
+  .page-settings .settings-layout {
+    display: grid;
+    grid-template-columns: 188px minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+    min-width: 0;
+  }
+
+  .page-settings .settings-nav {
+    position: sticky;
+    top: 24px;
+    min-width: 0;
+  }
+
+  .page-settings .settings-nav .item-tabs {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    margin: 0;
+  }
+
+  .page-settings .settings-nav .item-tabs > * {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    text-align: left;
+  }
+
+  .page-settings .settings-body {
+    min-width: 0;
+    max-width: 780px;
+  }
+
+  /* 两列顶边对齐：去掉每个页签首块的上边距。 */
+  .page-settings .settings-body > :first-child {
+    margin-top: 0;
+  }
+
+  .page-admin {
+    max-width: 860px;
+    margin-inline: 0;
+  }
+
+  .overlay {
+    align-items: center;
+    padding: 32px;
+  }
+
+  .sheet {
+    max-width: 560px;
+    max-height: 86dvh;
+  }
+
+  .dialog {
+    max-height: 86dvh;
+  }
+
+  .toast {
+    bottom: 24px;
+    /* 主区中心 = 50% + 侧栏宽 / 2。 */
+    left: calc(50% + var(--desktop-sidebar-compact) / 2);
+  }
+}
+
+@media (min-width: 1280px) {
+  .toast {
+    left: calc(50% + var(--desktop-sidebar) / 2);
+  }
+}
