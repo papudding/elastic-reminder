@@ -19,7 +19,7 @@ docs              PRD 功能需求映射
 
 ## 设计
 
-界面口径见 [docs/redesign/README.md](docs/redesign/README.md)，五个主屏与八张状态稿在 `docs/redesign/*.png`。颜色、圆角、字号一律取 `apps/web/src/styles/global.css` 的 `:root` 令牌；`apps/web/test/designTokens.test.ts` 会挡住令牌被改散。
+界面口径见 [docs/redesign/README.md](docs/redesign/README.md)，五个主屏与八张状态稿在 `docs/redesign/*.png`；桌面端延展见 [docs/desktop-redesign/README.md](docs/desktop-redesign/README.md)。颜色、圆角、字号一律取 `apps/web/src/styles/global.css` 的 `:root` 令牌；`apps/web/test/designTokens.test.ts` 会挡住令牌被改散。
 
 ## 命令
 

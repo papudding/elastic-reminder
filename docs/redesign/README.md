@@ -4,7 +4,9 @@ Ardot 设计文件：<https://ardot.tencent.com/file/759320568519065>
 
 手机端 390×844 五屏 + 一张设计系统页 + 六张状态与反馈页。视觉延续现有「纸感清单」配色与宋体标题，重做层级、密度与控件状态。
 
-文件里两个页面：`弹性任务清单`（主稿）和 `状态与反馈`。
+桌面端 1440×900 六屏延展见 [docs/desktop-redesign/README.md](../desktop-redesign/README.md)。
+
+原有页面：`弹性任务清单`（主稿）、`组件` 和 `状态与反馈`；现在另有 `桌面端`。
 
 ![总览](contact-sheet.png)
 
