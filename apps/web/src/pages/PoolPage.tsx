@@ -260,7 +260,7 @@ export function PoolPage() {
       : tagScoped.filter((task) => matchesKeyword(task, keyword, children[task.id] ?? []));
 
   return (
-    <section className="page">
+    <section className="page page-pool">
       <div className="page-head">
         <div className="page-head-main">
           <h2 className="page-title">任务库</h2>
@@ -467,19 +467,21 @@ export function PoolPage() {
         </div>
       )}
 
-      {matched.map((task) => (
-        <PoolTaskCard
-          key={task.id}
-          task={task}
-          subtasks={children[task.id] ?? []}
-          readOnly={task.status === 'archived'}
-          tagSuggestions={tagSuggestions}
-          onChanged={() => {
-            void load();
-            bump();
-          }}
-        />
-      ))}
+      <div className="pool-grid">
+        {matched.map((task) => (
+          <PoolTaskCard
+            key={task.id}
+            task={task}
+            subtasks={children[task.id] ?? []}
+            readOnly={task.status === 'archived'}
+            tagSuggestions={tagSuggestions}
+            onChanged={() => {
+              void load();
+              bump();
+            }}
+          />
+        ))}
+      </div>
     </section>
   );
 }

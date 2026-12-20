@@ -9,6 +9,7 @@ import { splitEndedBlocks, upcomingRows } from '../app/ended';
 import { WEEKDAY_LABELS, weekdayOf, weeklyOccurrences } from '../app/recurrence';
 import { DayTimeline } from '../components/DayTimeline';
 import { DateStrip } from '../components/DateStrip';
+import { PageColumns } from '../components/PageColumns';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const UPCOMING_DAYS = 7;
@@ -226,7 +227,7 @@ export function SchedulePage() {
   }
 
   return (
-    <section className="page">
+    <section className="page page-schedule">
       <div className="page-head">
         <div className="page-head-main">
           <h2 className="page-title">日程</h2>
@@ -251,224 +252,234 @@ export function SchedulePage() {
       </div>
       <p className="page-description">会议、外出这类占时间的安排。这里维护，抽取和排布都会避开。</p>
 
-      <DateStrip date={date} onChange={setDate} />
+      <PageColumns
+        railLabel="接下来 7 天"
+        primary={
+          <>
+            <DateStrip date={date} onChange={setDate} />
 
-      {error !== null && <p className="notice notice-error">{error}</p>}
+            {error !== null && <p className="notice notice-error">{error}</p>}
 
-      {formOpen || editingId !== null ? (
-      <div className="card" ref={formRef}>
-        <div className="card-head">
-          <span className="badge">{editingId === null ? '加一段' : '编辑中'}</span>
-          <span className="muted">{dayLabel(date)}</span>
-        </div>
-        <input
-          className="input"
-          ref={titleRef}
-          value={draft.label}
-          placeholder="标题，比如 开发供应链技术小组月会"
-          aria-label="日程标题"
-          onChange={(event) => setDraft({ ...draft, label: event.target.value })}
-        />
-        <div className="form">
-          <div className="form-row">
-            <span className="form-label">时段</span>
-            <label className="schedule-check">
+            {formOpen || editingId !== null ? (
+            <div className="card" ref={formRef}>
+              <div className="card-head">
+                <span className="badge">{editingId === null ? '加一段' : '编辑中'}</span>
+                <span className="muted">{dayLabel(date)}</span>
+              </div>
               <input
-                type="checkbox"
-                checked={draft.allDay}
-                onChange={(event) => setDraft({ ...draft, allDay: event.target.checked })}
+                className="input"
+                ref={titleRef}
+                value={draft.label}
+                placeholder="标题，比如 开发供应链技术小组月会"
+                aria-label="日程标题"
+                onChange={(event) => setDraft({ ...draft, label: event.target.value })}
               />
-              <span className="muted">全天</span>
-            </label>
-            {!draft.allDay && (
-              <div className="form-times">
-                <input
-                  type="time"
-                  className="input input-time"
-                  value={draft.start}
-                  aria-label="开始时间"
-                  onChange={(event) => setDraft({ ...draft, start: event.target.value })}
-                />
-                <span className="muted">—</span>
-                <input
-                  type="time"
-                  className="input input-time"
-                  value={draft.end}
-                  aria-label="结束时间"
-                  onChange={(event) => setDraft({ ...draft, end: event.target.value })}
-                />
-              </div>
-            )}
-          </div>
-          <div className="form-row">
-            <span className="form-label">提醒</span>
-            <select
-              className="input"
-              value={draft.remind}
-              aria-label="提醒"
-              onChange={(event) => setDraft({ ...draft, remind: event.target.value })}
-            >
-              {REMIND_OPTIONS.map((option) => (
-                <option key={option.label} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="form">
-          <div className="form-row">
-            <span className="form-label">备注</span>
-            <input
-              className="input"
-              value={draft.note}
-              placeholder="可选：地址、参会人、要带的东西"
-              aria-label="日程备注"
-              onChange={(event) => setDraft({ ...draft, note: event.target.value })}
-            />
-          </div>
-        </div>
-        {editingId === null && (
-          <div className="form-row">
-            <span className="form-label">重复</span>
-            <div className="form-inline">
-            <select
-              className="input input-repeat"
-              value={draft.weekly ? 'weekly' : 'none'}
-              aria-label="重复"
-              onChange={(event) =>
-                setDraft({
-                  ...draft,
-                  weekly: event.target.value === 'weekly',
-                  weekdays: draft.weekdays,
-                })
-              }
-            >
-              <option value="none">不重复</option>
-              <option value="weekly">每周</option>
-            </select>
-            {draft.weekly && (
-              <div className="chip-row">
-                {WEEKDAY_LABELS.map((label, day) => (
-                  <button
-                    key={label}
-                    type="button"
-                    className={draft.weekdays.includes(day) ? 'chip chip-on' : 'chip'}
-                    onClick={() => toggleWeekday(day)}
+              <div className="form">
+                <div className="form-row">
+                  <span className="form-label">时段</span>
+                  <label className="schedule-check">
+                    <input
+                      type="checkbox"
+                      checked={draft.allDay}
+                      onChange={(event) => setDraft({ ...draft, allDay: event.target.checked })}
+                    />
+                    <span className="muted">全天</span>
+                  </label>
+                  {!draft.allDay && (
+                    <div className="form-times">
+                      <input
+                        type="time"
+                        className="input input-time"
+                        value={draft.start}
+                        aria-label="开始时间"
+                        onChange={(event) => setDraft({ ...draft, start: event.target.value })}
+                      />
+                      <span className="muted">—</span>
+                      <input
+                        type="time"
+                        className="input input-time"
+                        value={draft.end}
+                        aria-label="结束时间"
+                        onChange={(event) => setDraft({ ...draft, end: event.target.value })}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="form-row">
+                  <span className="form-label">提醒</span>
+                  <select
+                    className="input"
+                    value={draft.remind}
+                    aria-label="提醒"
+                    onChange={(event) => setDraft({ ...draft, remind: event.target.value })}
                   >
-                    {label}
+                    {REMIND_OPTIONS.map((option) => (
+                      <option key={option.label} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="form">
+                <div className="form-row">
+                  <span className="form-label">备注</span>
+                  <input
+                    className="input"
+                    value={draft.note}
+                    placeholder="可选：地址、参会人、要带的东西"
+                    aria-label="日程备注"
+                    onChange={(event) => setDraft({ ...draft, note: event.target.value })}
+                  />
+                </div>
+              </div>
+              {editingId === null && (
+                <div className="form-row">
+                  <span className="form-label">重复</span>
+                  <div className="form-inline">
+                  <select
+                    className="input input-repeat"
+                    value={draft.weekly ? 'weekly' : 'none'}
+                    aria-label="重复"
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        weekly: event.target.value === 'weekly',
+                        weekdays: draft.weekdays,
+                      })
+                    }
+                  >
+                    <option value="none">不重复</option>
+                    <option value="weekly">每周</option>
+                  </select>
+                  {draft.weekly && (
+                    <div className="chip-row">
+                      {WEEKDAY_LABELS.map((label, day) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className={draft.weekdays.includes(day) ? 'chip chip-on' : 'chip'}
+                          onClick={() => toggleWeekday(day)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  </div>
+                </div>
+              )}
+              {draft.weekly && editingId === null && (
+                <p className="muted">会把未来 8 周里选中的周几都加上，每天单独存：改某一天不影响其他天。</p>
+              )}
+              <div className="card-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={draft.label.trim() === ''}
+                  onClick={() =>
+                    void run(async () => {
+                      const payload = {
+                        label: draft.label.trim(),
+                        note: draft.note.trim(),
+                        start: draft.allDay ? '00:00' : draft.start,
+                        end: draft.allDay ? '23:59' : draft.end,
+                        allDay: draft.allDay,
+                        remindMinutes: remindValue,
+                      };
+                      if (editingId === null) {
+                        const days = occurrencesForDraft();
+                        let added = 0;
+                        for (const day of days) {
+                          if (alreadyThere(day, payload)) {
+                            continue;
+                          }
+                          await container.dayContext.addBusyBlock(day, payload);
+                          added += 1;
+                        }
+                        if (days.length > 1) {
+                          setError(`已加到 ${added} 天${added === 0 ? '（这些天已经有一样的日程）' : ''}`);
+                        }
+                      } else {
+                        await container.dayContext.updateBusyBlock(date, editingId, payload);
+                      }
+                      resetDraft();
+                      if (editingId === null) {
+                        setFormOpen(false);
+                      }
+                    })
+                  }
+                >
+                  {editingId === null ? '加进去' : '保存'}
+                </button>
+                {editingId !== null && (
+                  <button type="button" className="btn" onClick={resetDraft}>
+                    取消
                   </button>
-                ))}
+                )}
+              </div>
+            </div>
+            ) : null}
+
+            {blocks.length > 0 && (
+              <article className="card">
+                <div className="card-head card-head-static">
+                  <span className="muted">这天的时间线</span>
+                  <span className="muted timeline-span">{blockSpan}</span>
+                </div>
+                <div className="timeline-wrap">
+                  <DayTimeline
+                    entries={[]}
+                    busy={blocks}
+                    now={date === today ? now : undefined}
+                    onSelect={() => {}}
+                  />
+                </div>
+              </article>
+            )}
+
+            {blocks.length === 0 && <div className="empty-state">这天还没有安排</div>}
+            {blocks.length > 0 && activeBlocks.length === 0 && <div className="empty-state">今天的日程都结束了</div>}
+            {activeBlocks.map(blockCard)}
+            {endedBlocks.length > 0 && (
+              <details className="ended-fold">
+                <summary>今天已结束 {endedBlocks.length} 段</summary>
+                {endedBlocks.map(blockCard)}
+              </details>
+            )}
+          </>
+        }
+        rail={
+          <>
+            <h3 className="section-title">接下来 {UPCOMING_DAYS} 天</h3>
+            {upcoming.length === 0 && <p className="muted">这几天都没有安排。</p>}
+            {upcoming.length > 0 && (
+              <div className="card card-list">
+                {upcoming.map((row) => {
+                  const labels = [
+                    ...row.blocks.map((block) => block.label || (block.allDay ? '全天' : block.start)),
+                    ...row.due.map((task) => `约期·${task.title}${task.dueTime ? ` ${task.dueTime}` : ''}`),
+                  ];
+                  return (
+                    <button
+                      key={row.date}
+                      type="button"
+                      className="upcoming-row"
+                      onClick={() => setDate(row.date)}
+                    >
+                      <span>{dayLabel(row.date)}</span>
+                      <span className="muted">{labels.join('、')}</span>
+                      <span className="muted">
+                        {row.blocks.length} 段{row.due.length > 0 ? ` · ${row.due.length} 约期` : ''}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
-            </div>
-          </div>
-        )}
-        {draft.weekly && editingId === null && (
-          <p className="muted">会把未来 8 周里选中的周几都加上，每天单独存：改某一天不影响其他天。</p>
-        )}
-        <div className="card-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={draft.label.trim() === ''}
-            onClick={() =>
-              void run(async () => {
-                const payload = {
-                  label: draft.label.trim(),
-                  note: draft.note.trim(),
-                  start: draft.allDay ? '00:00' : draft.start,
-                  end: draft.allDay ? '23:59' : draft.end,
-                  allDay: draft.allDay,
-                  remindMinutes: remindValue,
-                };
-                if (editingId === null) {
-                  const days = occurrencesForDraft();
-                  let added = 0;
-                  for (const day of days) {
-                    if (alreadyThere(day, payload)) {
-                      continue;
-                    }
-                    await container.dayContext.addBusyBlock(day, payload);
-                    added += 1;
-                  }
-                  if (days.length > 1) {
-                    setError(`已加到 ${added} 天${added === 0 ? '（这些天已经有一样的日程）' : ''}`);
-                  }
-                } else {
-                  await container.dayContext.updateBusyBlock(date, editingId, payload);
-                }
-                resetDraft();
-                if (editingId === null) {
-                  setFormOpen(false);
-                }
-              })
-            }
-          >
-            {editingId === null ? '加进去' : '保存'}
-          </button>
-          {editingId !== null && (
-            <button type="button" className="btn" onClick={resetDraft}>
-              取消
-            </button>
-          )}
-        </div>
-      </div>
-      ) : null}
-
-      {blocks.length > 0 && (
-        <article className="card">
-          <div className="card-head card-head-static">
-            <span className="muted">这天的时间线</span>
-            <span className="muted timeline-span">{blockSpan}</span>
-          </div>
-          <div className="timeline-wrap">
-            <DayTimeline
-              entries={[]}
-              busy={blocks}
-              now={date === today ? now : undefined}
-              onSelect={() => {}}
-            />
-          </div>
-        </article>
-      )}
-
-      {blocks.length === 0 && <div className="empty-state">这天还没有安排</div>}
-      {blocks.length > 0 && activeBlocks.length === 0 && <div className="empty-state">今天的日程都结束了</div>}
-      {activeBlocks.map(blockCard)}
-      {endedBlocks.length > 0 && (
-        <details className="ended-fold">
-          <summary>今天已结束 {endedBlocks.length} 段</summary>
-          {endedBlocks.map(blockCard)}
-        </details>
-      )}
-
-      <h3 className="section-title">接下来 {UPCOMING_DAYS} 天</h3>
-      {upcoming.length === 0 && <p className="muted">这几天都没有安排。</p>}
-      {upcoming.length > 0 && (
-        <div className="card card-list">
-          {upcoming.map((row) => {
-            const labels = [
-              ...row.blocks.map((block) => block.label || (block.allDay ? '全天' : block.start)),
-              ...row.due.map((task) => `约期·${task.title}${task.dueTime ? ` ${task.dueTime}` : ''}`),
-            ];
-            return (
-              <button
-                key={row.date}
-                type="button"
-                className="upcoming-row"
-                onClick={() => setDate(row.date)}
-              >
-                <span>{dayLabel(row.date)}</span>
-                <span className="muted">{labels.join('、')}</span>
-                <span className="muted">
-                  {row.blocks.length} 段{row.due.length > 0 ? ` · ${row.due.length} 约期` : ''}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+          </>
+        }
+      />
 
       <ConfirmDialog
         open={pendingDelete !== null}

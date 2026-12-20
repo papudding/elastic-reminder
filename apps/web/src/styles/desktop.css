@@ -254,3 +254,29 @@
     top: 24px;
   }
 }
+
+/* ===== Task 3：日程与任务库的并排布局 ===== */
+
+@media (min-width: 1024px) {
+  .page-columns {
+    min-width: 0;
+  }
+
+  .pool-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 20px;
+    align-items: start;
+  }
+
+  .pool-grid > * {
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .pool-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
