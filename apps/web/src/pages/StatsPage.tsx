@@ -6,6 +6,7 @@ import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
 import { useRefresh } from '../app/RefreshContext';
+import { PageColumns } from '../components/PageColumns';
 
 const RANGES = [4, 8, 12];
 
@@ -58,7 +59,7 @@ export function StatsPage() {
   const maxCompleted = Math.max(...weeks.map((week) => week.completedCount), 1);
 
   return (
-    <section className="page">
+    <section className="page page-stats">
       <h2 className="page-title">统计复盘</h2>
       <p className="page-description">按周看完成量，调整抽取数量与节奏。完成数不含固定项打卡。</p>
 
@@ -129,55 +130,60 @@ export function StatsPage() {
       )}
 
       {tab === 'stats' && (
-      <>
-      {weeks.length > 0 && (
-        <article className="card chart-card">
-          <div className="card-head card-head-static">
-            <span className="muted">每周完成量</span>
-            <span className="chart-total">
-              共 {weeks.reduce((sum, week) => sum + week.completedCount, 0)} 条
-            </span>
-          </div>
-          <div className="chart-bars">
-            {weeks.map((week, index) => {
-              const isLast = index === weeks.length - 1;
-              return (
-                <div key={week.weekStart} className="chart-bar-col">
-                  <span className="chart-bar-value">{week.completedCount}</span>
-                  <span
-                    className={isLast ? 'chart-bar is-current' : 'chart-bar'}
-                    style={{ height: barHeight(week.completedCount, maxCompleted) }}
-                  />
-                  <span className="chart-bar-label">{week.weekStart.slice(5)}</span>
+        <PageColumns
+          railLabel="库健康度"
+          primary={
+            <>
+              {weeks.length > 0 ? (
+                <article className="card chart-card">
+                  <div className="card-head card-head-static">
+                    <span className="muted">每周完成量</span>
+                    <span className="chart-total">
+                      共 {weeks.reduce((sum, week) => sum + week.completedCount, 0)} 条
+                    </span>
+                  </div>
+                  <div className="chart-bars">
+                    {weeks.map((week, index) => {
+                      const isLast = index === weeks.length - 1;
+                      return (
+                        <div key={week.weekStart} className="chart-bar-col">
+                          <span className="chart-bar-value">{week.completedCount}</span>
+                          <span
+                            className={isLast ? 'chart-bar is-current' : 'chart-bar'}
+                            style={{ height: barHeight(week.completedCount, maxCompleted) }}
+                          />
+                          <span className="chart-bar-label">{week.weekStart.slice(5)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </article>
+              ) : (
+                <div className="empty-state">这段时间还没有记录</div>
+              )}
+            </>
+          }
+          rail={
+            health === null ? null : (
+              <article className="card">
+                <div className="card-head">
+                  <span className="badge">库健康度</span>
+                  {health.totalCount > 0 && (
+                    <span className="muted">滞留占比 {Math.round(health.staleRatio * 100)}%</span>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        </article>
-      )}
-
-      {weeks.length === 0 && <div className="empty-state">这段时间还没有记录</div>}
-
-      {health !== null && (
-        <article className="card">
-          <div className="card-head">
-            <span className="badge">库健康度</span>
-            {health.totalCount > 0 && (
-              <span className="muted">滞留占比 {Math.round(health.staleRatio * 100)}%</span>
-            )}
-          </div>
-          <p className="stat-line">
-            <strong>{health.totalCount}</strong> 条在库 · 超过一年没触动 <strong>{health.staleCount}</strong> 条
-          </p>
-          {health.totalCount > 0 && (
-            <div className="progress progress-slim">
-              <div className="progress-bar" style={{ width: `${Math.min(health.staleRatio * 100, 100)}%` }} />
-            </div>
-          )}
-        </article>
-      )}
-
-      </>
+                <p className="stat-line">
+                  <strong>{health.totalCount}</strong> 条在库 · 超过一年没触动 <strong>{health.staleCount}</strong> 条
+                </p>
+                {health.totalCount > 0 && (
+                  <div className="progress progress-slim">
+                    <div className="progress-bar" style={{ width: `${Math.min(health.staleRatio * 100, 100)}%` }} />
+                  </div>
+                )}
+              </article>
+            )
+          }
+        />
       )}
     </section>
   );

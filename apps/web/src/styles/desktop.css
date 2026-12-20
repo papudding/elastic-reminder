@@ -283,3 +283,27 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ===== Task 4：固定项两列网格 + 统计页主列 / 库健康右栏 ===== */
+
+@media (min-width: 1024px) {
+  .routine-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+    align-items: start;
+    min-width: 0;
+    /* 手机端首排卡片的 margin-top 12px 来自 .card；网格内清掉后用外边距补回。 */
+    margin-top: 12px;
+  }
+
+  .routine-grid > * {
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* 仅桌面图表卡内边距；不改 barHeight / 柱宽算法。 */
+  .page-stats .chart-card {
+    padding: 16px 18px;
+  }
+}

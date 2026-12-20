@@ -94,7 +94,7 @@ export function RoutinesPage() {
         );
 
   return (
-    <section className="page">
+    <section className="page page-routines">
       <h2 className="page-title">每日固定项</h2>
       <p className="page-description">按天或按周重复的打卡，固定出现在今日列表最前，不占抽取名额。</p>
 
@@ -218,163 +218,165 @@ export function RoutinesPage() {
         <div className="empty-state">没有匹配「{query.trim()}」的固定项</div>
       )}
 
-      {visibleRoutines.map((routine) => (
-        <article key={routine.id} className="card card-routine">
-          <h3 className="card-title">{routine.title}</h3>
-          <div className="card-head">
-            <span className="tag tag-accent">{cycleText(routine)}</span>
-            {routine.category !== null && <span className="tag">{routine.category}</span>}
-            {routine.fixedTime !== null && <span className="muted">建议 {routine.fixedTime}</span>}
-            {routine.status === 'archived' && <span className="muted">已归档</span>}
-            <div className="card-tools">
-              <button
-                type="button"
-                className="btn btn-sm"
-                aria-expanded={openCards[routine.id] === true}
-                onClick={() => setOpenCards((current) => ({ ...current, [routine.id]: current[routine.id] !== true }))}
-              >
-                {openCards[routine.id] === true ? '收起' : '设置'}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => setPendingDemote(routine)}>
-                降级
-              </button>
-              <button type="button" className="btn btn-sm btn-danger" onClick={() => setPendingDelete(routine)}>
-                删除
-              </button>
-            </div>
-          </div>
-          <div className="routine-foot">
-            <span className="routine-skip">
-              近 {SKIP_WINDOW_DAYS} 天跳过 {skips[routine.id] ?? 0} 次
-            </span>
-            {(skips[routine.id] ?? 0) >= threshold && (
-              <button type="button" className="routine-demote" onClick={() => setPendingDemote(routine)}>
-                降级为弹性
-              </button>
-            )}
-          </div>
-          {openCards[routine.id] === true && (
-          <>
-          <label className="routine-note">
-            <span className="muted">分类</span>
-            <input
-              className="input"
-              defaultValue={routine.category ?? ''}
-              placeholder="例如 健康"
-              maxLength={20}
-              aria-label={`${routine.title} 的分类`}
-              onBlur={(event) => {
-                const value = event.target.value.trim();
-                if (value !== (routine.category ?? '')) {
-                  void run(() => container.routines.updateRoutine(routine.id, { category: value === '' ? null : value }));
-                }
-              }}
-            />
-          </label>
-          <div className="routine-line">
-            <select
-              className="input input-cycle"
-              value={routine.cycle ?? 'daily'}
-              aria-label={`${routine.title} 的重复周期`}
-              onChange={(event) => {
-                const next = event.target.value as Cycle;
-                void run(() =>
-                  container.routines.setCycle(
-                    routine.id,
-                    next,
-                    next === 'weekly' ? (routine.cycleWeekday ?? weekdayOf(localDate())) : null,
-                    localDate(),
-                  ),
-                );
-              }}
-            >
-              <option value="daily">每天</option>
-              <option value="weekday">周一至周五</option>
-              <option value="weekend">周六周日</option>
-              <option value="weekly">每周某天</option>
-            </select>
-            <input
-              type="time"
-              className="input input-time"
-              value={routine.fixedTime ?? ''}
-              aria-label={`${routine.title} 的固定时间`}
-              onChange={(event) => {
-                const value = event.target.value;
-                void run(() =>
-                  container.routines.setFixedTime(routine.id, value === '' ? null : value, localDate()),
-                );
-              }}
-            />
-            {routine.cycle === 'weekly' && (
-              <div className="chips chips-inline" role="group" aria-label={`${routine.title} 每周几`}>
-                {WEEKDAY_LABEL.map((label, weekday) => (
-                  <button
-                    key={label}
-                    type="button"
-                    className={`chip chip-sm${(routine.cycleWeekdays ?? []).includes(weekday) || ((routine.cycleWeekdays ?? []).length === 0 && routine.cycleWeekday === weekday) ? ' chip-on' : ''}`}
-                    aria-pressed={(routine.cycleWeekdays ?? []).includes(weekday)}
-                    onClick={() => {
-                      const current =
-                        (routine.cycleWeekdays ?? []).length > 0
-                          ? routine.cycleWeekdays ?? []
-                          : routine.cycleWeekday === null || routine.cycleWeekday === undefined
-                            ? []
-                            : [routine.cycleWeekday];
-                      // 至少留一天：否则这条固定项永远不投放。
-                      if (current.includes(weekday) && current.length === 1) {
-                        return;
-                      }
-                      const next = current.includes(weekday)
-                        ? current.filter((day) => day !== weekday)
-                        : [...current, weekday].sort((a, b) => a - b);
-                      void run(() =>
-                        container.routines.setCycle(routine.id, 'weekly', next[0] ?? null, localDate(), next),
-                      );
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
+      <div className="routine-grid">
+        {visibleRoutines.map((routine) => (
+          <article key={routine.id} className="card card-routine">
+            <h3 className="card-title">{routine.title}</h3>
+            <div className="card-head">
+              <span className="tag tag-accent">{cycleText(routine)}</span>
+              {routine.category !== null && <span className="tag">{routine.category}</span>}
+              {routine.fixedTime !== null && <span className="muted">建议 {routine.fixedTime}</span>}
+              {routine.status === 'archived' && <span className="muted">已归档</span>}
+              <div className="card-tools">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  aria-expanded={openCards[routine.id] === true}
+                  onClick={() => setOpenCards((current) => ({ ...current, [routine.id]: current[routine.id] !== true }))}
+                >
+                  {openCards[routine.id] === true ? '收起' : '设置'}
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setPendingDemote(routine)}>
+                  降级
+                </button>
+                <button type="button" className="btn btn-sm btn-danger" onClick={() => setPendingDelete(routine)}>
+                  删除
+                </button>
               </div>
+            </div>
+            <div className="routine-foot">
+              <span className="routine-skip">
+                近 {SKIP_WINDOW_DAYS} 天跳过 {skips[routine.id] ?? 0} 次
+              </span>
+              {(skips[routine.id] ?? 0) >= threshold && (
+                <button type="button" className="routine-demote" onClick={() => setPendingDemote(routine)}>
+                  降级为弹性
+                </button>
+              )}
+            </div>
+            {openCards[routine.id] === true && (
+            <>
+            <label className="routine-note">
+              <span className="muted">分类</span>
+              <input
+                className="input"
+                defaultValue={routine.category ?? ''}
+                placeholder="例如 健康"
+                maxLength={20}
+                aria-label={`${routine.title} 的分类`}
+                onBlur={(event) => {
+                  const value = event.target.value.trim();
+                  if (value !== (routine.category ?? '')) {
+                    void run(() => container.routines.updateRoutine(routine.id, { category: value === '' ? null : value }));
+                  }
+                }}
+              />
+            </label>
+            <div className="routine-line">
+              <select
+                className="input input-cycle"
+                value={routine.cycle ?? 'daily'}
+                aria-label={`${routine.title} 的重复周期`}
+                onChange={(event) => {
+                  const next = event.target.value as Cycle;
+                  void run(() =>
+                    container.routines.setCycle(
+                      routine.id,
+                      next,
+                      next === 'weekly' ? (routine.cycleWeekday ?? weekdayOf(localDate())) : null,
+                      localDate(),
+                    ),
+                  );
+                }}
+              >
+                <option value="daily">每天</option>
+                <option value="weekday">周一至周五</option>
+                <option value="weekend">周六周日</option>
+                <option value="weekly">每周某天</option>
+              </select>
+              <input
+                type="time"
+                className="input input-time"
+                value={routine.fixedTime ?? ''}
+                aria-label={`${routine.title} 的固定时间`}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  void run(() =>
+                    container.routines.setFixedTime(routine.id, value === '' ? null : value, localDate()),
+                  );
+                }}
+              />
+              {routine.cycle === 'weekly' && (
+                <div className="chips chips-inline" role="group" aria-label={`${routine.title} 每周几`}>
+                  {WEEKDAY_LABEL.map((label, weekday) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className={`chip chip-sm${(routine.cycleWeekdays ?? []).includes(weekday) || ((routine.cycleWeekdays ?? []).length === 0 && routine.cycleWeekday === weekday) ? ' chip-on' : ''}`}
+                      aria-pressed={(routine.cycleWeekdays ?? []).includes(weekday)}
+                      onClick={() => {
+                        const current =
+                          (routine.cycleWeekdays ?? []).length > 0
+                            ? routine.cycleWeekdays ?? []
+                            : routine.cycleWeekday === null || routine.cycleWeekday === undefined
+                              ? []
+                              : [routine.cycleWeekday];
+                        // 至少留一天：否则这条固定项永远不投放。
+                        if (current.includes(weekday) && current.length === 1) {
+                          return;
+                        }
+                        const next = current.includes(weekday)
+                          ? current.filter((day) => day !== weekday)
+                          : [...current, weekday].sort((a, b) => a - b);
+                        void run(() =>
+                          container.routines.setCycle(routine.id, 'weekly', next[0] ?? null, localDate(), next),
+                        );
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <label className="routine-note">
+              <span className="muted">备注</span>
+              <input
+                className="input"
+                defaultValue={routine.note}
+                placeholder="可选"
+                aria-label={`${routine.title} 的备注`}
+                onBlur={(event) => {
+                  const value = event.target.value.trim();
+                  if (value !== routine.note) {
+                    void run(() => container.routines.updateRoutine(routine.id, { note: value }));
+                  }
+                }}
+              />
+            </label>
+            <label className="routine-note">
+              <span className="muted">链接</span>
+              <input
+                className="input"
+                defaultValue={routine.url ?? ''}
+                placeholder="https://"
+                aria-label={`${routine.title} 的链接`}
+                onBlur={(event) => {
+                  const value = event.target.value.trim();
+                  if (value === (routine.url ?? '')) {
+                    return;
+                  }
+                  void run(() =>
+                    container.routines.updateRoutine(routine.id, { url: value === '' ? null : value }),
+                  );
+                }}
+              />
+            </label>
+            </>
             )}
-          </div>
-          <label className="routine-note">
-            <span className="muted">备注</span>
-            <input
-              className="input"
-              defaultValue={routine.note}
-              placeholder="可选"
-              aria-label={`${routine.title} 的备注`}
-              onBlur={(event) => {
-                const value = event.target.value.trim();
-                if (value !== routine.note) {
-                  void run(() => container.routines.updateRoutine(routine.id, { note: value }));
-                }
-              }}
-            />
-          </label>
-          <label className="routine-note">
-            <span className="muted">链接</span>
-            <input
-              className="input"
-              defaultValue={routine.url ?? ''}
-              placeholder="https://"
-              aria-label={`${routine.title} 的链接`}
-              onBlur={(event) => {
-                const value = event.target.value.trim();
-                if (value === (routine.url ?? '')) {
-                  return;
-                }
-                void run(() =>
-                  container.routines.updateRoutine(routine.id, { url: value === '' ? null : value }),
-                );
-              }}
-            />
-          </label>
-          </>
-          )}
-        </article>
-      ))}
+          </article>
+        ))}
+      </div>
 
       <ConfirmDialog
         open={pendingDemote !== null}
