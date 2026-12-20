@@ -11,6 +11,8 @@ export interface DesktopSidebarProps {
 export function DesktopSidebar({ activeTab, onSelect, onChat, onQuickAdd }: DesktopSidebarProps) {
   return (
     <aside className="app-sidebar">
+      {/* 桌面端 .app-header 被隐藏，侧栏补上全站唯一的 h1；手机端 .app-sidebar 是 display:none，不进无障碍树。 */}
+      <h1 className="sr-only">弹性任务清单</h1>
       <div className="sidebar-brand">
         <span className="sidebar-mark" aria-hidden="true" />
         <span className="sidebar-brand-text">弹性任务清单</span>
@@ -22,6 +24,7 @@ export function DesktopSidebar({ activeTab, onSelect, onChat, onQuickAdd }: Desk
             type="button"
             className="sidebar-item"
             aria-label={tab.label}
+            title={tab.label}
             aria-current={tab.key === activeTab ? 'page' : undefined}
             onClick={() => onSelect(tab.key)}
           >

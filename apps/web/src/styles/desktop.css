@@ -29,6 +29,7 @@
     width: var(--desktop-sidebar-compact);
     min-width: 0;
     padding: 22px 12px;
+    overflow-y: auto;
     background: var(--desk);
     border-right: 1px solid var(--line-strong);
   }
@@ -76,13 +77,15 @@
     gap: 10px;
     width: 100%;
     height: 44px;
+    flex-shrink: 0;
     min-width: 0;
     padding: 0;
     border: none;
     /* brief 指定的 8px：沿用 --radius（6px）加 2px，不新增圆角 token。 */
     border-radius: calc(var(--radius) + 2px);
     background: none;
-    color: var(--muted);
+    /* --ink-2 on --desk 为 7.51:1；--muted 只有 2.95:1，不达 AA。 */
+    color: var(--ink-2);
     font-family: var(--font-sans);
     font-size: 14px;
     cursor: pointer;

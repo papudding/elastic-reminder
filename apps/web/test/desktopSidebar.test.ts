@@ -21,6 +21,12 @@ function buttonTag(html: string, className: string): string {
   return tag[0];
 }
 
+function navButtonTag(html: string, label: string): string {
+  const tag = html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`));
+  if (tag === null) throw new Error(`找不到 ${label} 导航按钮`);
+  return tag[0];
+}
+
 describe('桌面侧栏', () => {
   it('六个主导航都有文字，且只标记一个当前页', () => {
     const html = render();
@@ -36,14 +42,21 @@ describe('桌面侧栏', () => {
     expect(html).toContain('记一条');
   });
 
-  it('六个主导航按钮都有 aria-label，当前页跟着 activeTab 走', () => {
+  it('六个主导航按钮都有 aria-label 与 title，标签在 .sidebar-label 里，当前页跟着 activeTab 走', () => {
     const html = render('schedule');
     for (const tab of PRIMARY_TABS) {
-      expect(html).toMatch(new RegExp(`<button[^>]*aria-label="${tab.label}"[^>]*>`));
+      expect(navButtonTag(html, tab.label)).toContain(`title="${tab.label}"`);
+      expect(html).toContain(`<span class="sidebar-label">${tab.label}</span>`);
     }
     const current = html.match(/<button[^>]*aria-current="page"[^>]*>/g) ?? [];
     expect(current).toHaveLength(1);
     expect(current[0]).toContain('aria-label="日程"');
+  });
+
+  it('桌面侧栏提供视觉隐藏的 h1', () => {
+    const html = render();
+    expect(html.match(/<h1\b/g) ?? []).toHaveLength(1);
+    expect(html).toContain('<h1 class="sr-only">弹性任务清单</h1>');
   });
 
   it('底部两个入口都有 aria-label 与 title，文字不套用会被隐藏的 .sidebar-label', () => {
