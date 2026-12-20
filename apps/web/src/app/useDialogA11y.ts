@@ -44,6 +44,10 @@ export function useDialogA11y<T extends HTMLElement>(
     }
 
     const onKeyDown = (event: KeyboardEvent): void => {
+      // 中文输入法组字时按 Esc 是取消候选，不能顺手把整个弹层关掉。
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -64,6 +68,11 @@ export function useDialogA11y<T extends HTMLElement>(
       if (active === null || !container.contains(active)) {
         event.preventDefault();
         first.focus();
+        return;
+      }
+      if (active === container) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
         return;
       }
       if (event.shiftKey && active === first) {
