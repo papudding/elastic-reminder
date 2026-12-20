@@ -79,7 +79,11 @@ export function TodayPage() {
   const [error, setError] = useState<string | null>(null);
   /** 读失败说「连不上服务端」，写失败只是这次没成功，别混成一句。 */
   const [errorKind, setErrorKind] = useState<'load' | 'action'>('load');
-  const [overdue, setOverdue] = useState<{ date: string; countedToday: number } | null>(null);
+  const [overdue, setOverdue] = useState<{
+    date: string;
+    countedToday: number;
+    tasks: { id: string; title: string; overdueCount: number }[];
+  } | null>(null);
   const [replaceTarget, setReplaceTarget] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<DrawCandidate[]>([]);
   const [drawNotice, setDrawNotice] = useState<string | null>(null);
@@ -182,7 +186,11 @@ export function TodayPage() {
       try {
         const res = await fetch(`/api/overdue?date=${date}`);
         if (!res.ok) return;
-        const body = (await res.json()) as { date: string; countedToday: number };
+        const body = (await res.json()) as {
+          date: string;
+          countedToday: number;
+          tasks: { id: string; title: string; overdueCount: number }[];
+        };
         if (cancelled) return;
         if (localStorage.getItem('elastic-reminder.overdue-dismissed') === date) return;
         setOverdue(body);
@@ -690,7 +698,16 @@ export function TodayPage() {
 
       {overdue !== null && overdue.countedToday > 0 && (
         <p className="notice notice-done">
-          有 {overdue.countedToday} 条过了约期，已记一次逾期、留在库里；想清掉就改约期或归档。
+          有 {overdue.countedToday} 条过了约期{overdue.tasks.length > 0 && (
+            <>
+              ：{overdue.tasks.map((task, index) => (
+                <span key={task.id}>
+                  {index > 0 && '、'}
+                  {task.title}
+                </span>
+              ))}
+            </>
+          )}，已记一次逾期、留在库里；想清掉就改约期或归档。
           <button
             type="button"
             className="btn-link"

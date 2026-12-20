@@ -22,4 +22,20 @@ describe('逾期结算', () => {
     const result = await overdueRun(container, '2026-12-13');
     expect(result.counted).toBe(0);
   });
+
+  it('归档之后不再继续计逾期，已经记过的次数保留', async () => {
+    const container = createContainer(':memory:');
+    const created = await container.services.taskPool.createTask({
+      title: '已经做完的任务',
+      kind: 'flexible',
+      dueDate: '2026-12-10',
+    });
+    expect((await overdueRun(container, '2026-12-13')).counted).toBe(1);
+    await container.services.taskPool.archiveTask(created.id);
+
+    expect((await overdueRun(container, '2026-12-14')).counted).toBe(0);
+    const after = await container.services.taskPool.getTask(created.id);
+    expect(after.overdueCount).toBe(1);
+    expect(after.overdueCountedOn).toBe('2026-12-13');
+  });
 });

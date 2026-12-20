@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { ServerContainer } from '../container.js';
+import { countsAsOverdue } from '../overdue/overdueRun.js';
 
 /** 首页提示用：今天被判逾期的任务（按 24:00 结算）。 */
 export function overdueRouter(container: ServerContainer): Router {
@@ -13,7 +14,7 @@ export function overdueRouter(container: ServerContainer): Router {
     }
     const tasks = await container.services.taskPool.listPool();
     const counted = tasks
-      .filter((task) => task.overdueCountedOn === date)
+      .filter((task) => task.overdueCountedOn === date && countsAsOverdue(task))
       .map((task) => ({ id: task.id, title: task.title, overdueCount: task.overdueCount ?? 0 }));
     res.json({ date, countedToday: counted.length, tasks: counted });
   });

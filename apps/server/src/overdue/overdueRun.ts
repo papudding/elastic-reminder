@@ -1,8 +1,14 @@
 import type { ServerContainer } from '../container.js';
+import type { Task } from '@elastic-reminder/domain';
 
 export interface OverdueResult {
   date: string;
   counted: number;
+}
+
+/** 只有还在池里 / 今日清单里的任务才计逾期；归档、冷冻、已完成的都不算。 */
+export function countsAsOverdue(task: Pick<Task, 'status'>): boolean {
+  return task.status === 'pool' || task.status === 'today';
 }
 
 /**
@@ -14,6 +20,9 @@ export async function overdueRun(container: ServerContainer, date: string): Prom
   const tasks = await services.taskPool.listPool();
   let counted = 0;
   for (const task of tasks) {
+    if (!countsAsOverdue(task)) {
+      continue;
+    }
     const due = task.dueDate ?? null;
     if (due === null || due >= date) {
       continue;
