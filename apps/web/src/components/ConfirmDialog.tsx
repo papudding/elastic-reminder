@@ -1,3 +1,5 @@
+import { useDialogA11y } from '../app/useDialogA11y';
+
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
@@ -18,13 +20,15 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, onCancel);
+
   if (!open) {
     return null;
   }
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="dialog">
+      <div className="dialog" ref={dialogRef} tabIndex={-1}>
         <h3>{title}</h3>
         <p>{message}</p>
         {details !== undefined && details.length > 0 && (

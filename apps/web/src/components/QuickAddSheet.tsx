@@ -4,6 +4,7 @@ import { useContainer } from '../app/ContainerContext';
 import { useRefresh } from '../app/RefreshContext';
 import { collectTagStats } from '../app/tags';
 import { draftToCreateTaskInput, emptyTaskDraft, type TaskDraft } from '../app/taskDraft';
+import { useDialogA11y } from '../app/useDialogA11y';
 import { TaskFormFields } from './TaskFormFields';
 
 interface QuickAddSheetProps {
@@ -18,6 +19,7 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
   const [draft, setDraft] = useState<TaskDraft>(emptyTaskDraft);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const formRef = useDialogA11y<HTMLFormElement>(open, onClose);
 
   useEffect(() => {
     if (!open) {
@@ -56,7 +58,7 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="快速加任务">
-      <form className="sheet" onSubmit={(event) => void submit(event)}>
+      <form className="sheet" ref={formRef} tabIndex={-1} onSubmit={(event) => void submit(event)}>
         <h3>加到任务库</h3>
         <TaskFormFields
           value={draft}

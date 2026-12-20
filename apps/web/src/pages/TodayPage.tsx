@@ -22,6 +22,7 @@ import type { AckInfo } from '../data/ackClient';
 import { useRefresh } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
 import { conflictIds, nextFreeStart } from '../app/conflicts';
+import { useDialogA11y } from '../app/useDialogA11y';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { packPointEntries } from '../app/timeline';
 import { DayTimeline } from '../components/DayTimeline';
@@ -152,6 +153,9 @@ export function TodayPage() {
   const [pendingBusyDelete, setPendingBusyDelete] = useState<string | null>(null);
   /** 固定项到点提醒的确认状态：只有服务端推过提醒的条目才有记录。 */
   const [acks, setAcks] = useState<Map<string, AckInfo>>(new Map());
+  const replaceDialogRef = useDialogA11y<HTMLDivElement>(replaceTarget !== null, () =>
+    setReplaceTarget(null),
+  );
 
   const load = useCallback(async () => {
     // 一个聚合接口拿全：排布、今日条目、日上下文、任务、统计、确认账本。
@@ -972,7 +976,7 @@ export function TodayPage() {
 
       {replaceTarget !== null && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="换一条">
-          <div className="sheet">
+          <div className="sheet" ref={replaceDialogRef} tabIndex={-1}>
             <h3>换成库里的哪一条</h3>
             {candidates.length === 0 && <p className="muted">库里没有可换的任务</p>}
             <ul className="picker">

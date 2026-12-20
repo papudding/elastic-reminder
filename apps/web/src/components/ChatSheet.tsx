@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useContainer } from '../app/ContainerContext';
 import type { ChatMessage } from '../data/chatClient';
+import { useDialogA11y } from '../app/useDialogA11y';
 
 interface ChatSheetProps {
   open: boolean;
@@ -27,6 +28,7 @@ export function ChatSheet({ open, onClose, onChanged }: ChatSheetProps) {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useDialogA11y<HTMLElement>(open, onClose);
 
   useEffect(() => {
     if (!open) {
@@ -90,6 +92,8 @@ export function ChatSheet({ open, onClose, onChanged }: ChatSheetProps) {
         role="dialog"
         aria-label="跟 AI 对话"
         aria-modal="true"
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <h3>跟 AI 说</h3>
