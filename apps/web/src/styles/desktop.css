@@ -345,8 +345,8 @@
     max-width: 780px;
   }
 
-  /* 两列顶边对齐：去掉每个页签首块的上边距。 */
-  .page-settings .settings-body > :first-child {
+  /* 两列顶边对齐：去掉每个页签首块的上边距（不要压到 .btn 自己的 12px）。 */
+  .page-settings .settings-body > :first-child:not(.btn) {
     margin-top: 0;
   }
 
@@ -465,5 +465,33 @@
   /* 空态 / 加载中 rail 是空的：收起第二列，让主列铺满整宽。 */
   .page-today .today-layout:has(> .today-rail:empty) {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ===== 共享收尾：PageColumns 的纵向节奏 ===== */
+
+@media (min-width: 1024px) {
+  /* grid 子项内 margin 不再折叠：首尾子项去掉跨栏 / 跨行的重复外边距，
+     让 1024 堆叠时卡片之间只留 gap 24，并让 1280 两列顶边对齐。 */
+  .page-columns > .page-primary > :first-child,
+  .page-columns > .page-rail > :first-child {
+    margin-top: 0;
+  }
+
+  .page-columns > .page-primary > :last-child,
+  .page-columns > .page-rail > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* 统计页：手机上 item-tabs 的 8px 下边距与图表卡 12px 上边距折叠成 12；
+     桌面在分栏前补 4px 内边距（不用 margin，避免与会折叠的下边距合并），
+     保持同一视觉间距（8 + 4 = 12）。 */
+  .page-stats .page-columns {
+    padding-top: 4px;
+  }
+
+  /* 固定项搜索无结果 / 空调度时，空的 routine-grid 不留下 12px 空带。 */
+  .routine-grid:empty {
+    display: none;
   }
 }

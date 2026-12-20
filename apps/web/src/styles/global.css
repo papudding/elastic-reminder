@@ -1432,6 +1432,7 @@ select.input {
   margin-top: 0;
 }
 
+/* Settings 的页签内容包进 .settings-body 后，这些直系按钮承接原 `.page > .btn` 的间距。 */
 .page > .btn,
 .page-settings .settings-body > .btn {
   margin: 12px 0 0;
