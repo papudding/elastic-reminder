@@ -105,4 +105,15 @@ describe('桌面响应式规则', () => {
     expect(declarations).toContain('color: var(--ink-2)');
     expect(declarations).not.toContain('color: var(--muted)');
   });
+
+  it('桌面今日时间线随视口拉长，不再只露出 6 小时高的聚焦视口', () => {
+    const rule = blocksOf(block1024).find(
+      (item) => item.prelude === '.page-today .today-rail .timeline-focus',
+    );
+    const maxHeight = rule?.body
+      .match(/max-height:\s*([^;]+)/)?.[1]
+      ?.replace(/\s+/g, ' ')
+      .trim();
+    expect(maxHeight).toBe('max(var(--timeline-focus-height), calc(100dvh - 96px))');
+  });
 });

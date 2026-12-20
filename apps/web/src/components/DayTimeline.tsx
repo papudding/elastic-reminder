@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { BusyBlock } from '@elastic-reminder/domain';
 import { buildTimeline, focusScrollTop, type TimelineEntry } from '../app/timeline';
 
@@ -32,6 +32,7 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
     now,
     focusHours: now === undefined ? undefined : FOCUS_HOURS,
   });
+  const focusHeight = layout.hourHeight * FOCUS_HOURS * 2;
   const wrapRef = useRef<HTMLDivElement>(null);
   /** 只在进入时间线时聚焦一次，之后不跟用户抢滚动条。 */
   const focusedRef = useRef(false);
@@ -140,7 +141,7 @@ export function DayTimeline({ entries, busy, now, onSelect, onMoveEntry }: DayTi
     <div
       ref={wrapRef}
       className={now === undefined ? 'timeline-wrap' : 'timeline-wrap timeline-focus'}
-      style={now === undefined ? undefined : { maxHeight: layout.hourHeight * FOCUS_HOURS * 2 }}
+      style={now === undefined ? undefined : ({ '--timeline-focus-height': `${focusHeight}px` } as CSSProperties)}
     >
       <div className="timeline" style={{ height: layout.totalHeight }}>
         {layout.hours.map((hour) => (

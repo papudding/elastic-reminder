@@ -1740,6 +1740,7 @@ select.input {
 }
 
 .timeline-focus {
+  max-height: var(--timeline-focus-height);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
