@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TodayEntry } from '@elastic-reminder/domain';
 import { createContainer } from '../src/data/container';
 import { openLocalDatabase } from '../src/data/indexedDb/database';
@@ -11,7 +11,13 @@ let server: FakeServer;
 const newContainer = () => createContainer({ request: server.request });
 
 beforeAll(async () => {
+  // 只冻结 Date：这个文件的“今天”是 2026-12-20，过了 22:00 空档收窄会抽不出任务。
+  vi.useFakeTimers({ now: new Date('2026-12-20T10:30:00+08:00'), toFake: ['Date'] });
   server = await createFakeServer();
+});
+
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 describe('本地容器（IndexedDB）', () => {
