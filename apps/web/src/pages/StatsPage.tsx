@@ -35,7 +35,11 @@ export function StatsPage() {
   const runRead = useTabRead();
   const runLatestRead = useTabLatestRead();
 
-  const handleReadError = useCallback((reason: unknown) => {
+  // 旧时间范围读取的失败不写回新范围界面：只有失败读取对应的范围仍是当前最新范围时才显示错误条。
+  const handleReadError = useCallback((failedRange: number, reason: unknown) => {
+    if (latestRangeRef.current !== failedRange) {
+      return;
+    }
     setRefreshError(toUserMessage(reason));
   }, []);
 
@@ -72,12 +76,14 @@ export function StatsPage() {
   }, [container, range]);
 
   // 对话后自动补读：锁占用时按 R-12 跳过本轮。
-  useRefreshOnChat(() => { void runRead(readStats).catch(handleReadError); });
+  useRefreshOnChat(() => {
+    void runRead(readStats).catch((reason) => handleReadError(range, reason));
+  });
 
   // 时间范围变更驱动读取：必须落地最新范围；锁被占用时登记待补读，前一轮结束后自动补跑。
   useEffect(() => {
-    void runLatestRead(readStats).catch(handleReadError);
-  }, [runLatestRead, readStats, handleReadError]);
+    void runLatestRead(readStats).catch((reason) => handleReadError(range, reason));
+  }, [runLatestRead, readStats, range, handleReadError]);
 
   // 写操作 bump version 后的自动补读：锁占用时跳过本轮，失败不自动重试。
   const versionRef = useRef(version);
@@ -86,14 +92,15 @@ export function StatsPage() {
       return;
     }
     versionRef.current = version;
-    void runRead(readStats).catch(handleReadError);
-  }, [version, runRead, readStats, handleReadError]);
+    void runRead(readStats).catch((reason) => handleReadError(range, reason));
+  }, [version, runRead, readStats, range, handleReadError]);
 
   useRegisterRefresh(async () => {
+    const startedRange = range;
     try {
       await readStats();
     } catch (reason: unknown) {
-      handleReadError(reason);
+      handleReadError(startedRange, reason);
     }
   });
 

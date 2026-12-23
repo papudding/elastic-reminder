@@ -101,10 +101,12 @@ export function AdminPage() {
     }
   }, [readOverview, readLogs, logs, autoLogs]);
 
+  // 首次进入与写操作 bump version 后自动读取运行状态：锁占用时按 R-12 跳过本轮。
   useEffect(() => {
     void runRead(readOverview);
   }, [runRead, readOverview]);
 
+  // 勾选每 5 秒刷新后定时读取日志：锁占用时按 R-12 跳过本轮。
   useEffect(() => {
     if (!autoLogs) return;
     void runRead(readLogs);

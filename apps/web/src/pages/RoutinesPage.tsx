@@ -81,8 +81,10 @@ export function RoutinesPage() {
     setRefreshError(toUserMessage(reason));
   }, []);
 
+  // 对话后自动补读：锁占用时按 R-12 跳过本轮。
   useRefreshOnChat(() => { void runRead(readRoutines).catch(handleReadError); });
 
+  // 首次进入与写操作 bump version 后自动补读：锁占用时按 R-12 跳过本轮。
   useEffect(() => {
     void runRead(readRoutines).catch(handleReadError);
   }, [runRead, readRoutines, handleReadError, version]);

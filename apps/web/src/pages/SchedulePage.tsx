@@ -133,17 +133,23 @@ export function SchedulePage() {
     setRefreshError(null);
   }, [container, date]);
 
-  const handleReadError = useCallback((reason: unknown) => {
+  // 旧日期读取的失败不写回新日期界面：只有失败读取对应的日期仍是当前最新日期时才显示错误条。
+  const handleReadError = useCallback((failedDate: string, reason: unknown) => {
+    if (latestDateRef.current !== failedDate) {
+      return;
+    }
     setRefreshError(toUserMessage(reason));
   }, []);
 
   // 对话后自动补读：锁占用时按 R-12 跳过本轮。
-  useRefreshOnChat(() => { void runRead(readSchedule).catch(handleReadError); });
+  useRefreshOnChat(() => {
+    void runRead(readSchedule).catch((reason) => handleReadError(date, reason));
+  });
 
   // 日期变更驱动读取：必须落地最新日期；锁被占用时登记待补读，前一轮结束后自动补跑。
   useEffect(() => {
-    void runLatestRead(readSchedule).catch(handleReadError);
-  }, [runLatestRead, readSchedule, handleReadError]);
+    void runLatestRead(readSchedule).catch((reason) => handleReadError(date, reason));
+  }, [runLatestRead, readSchedule, date, handleReadError]);
 
   // 写操作 bump version 后的自动补读：锁占用时跳过本轮，失败不自动重试。
   const versionRef = useRef(version);
@@ -152,14 +158,15 @@ export function SchedulePage() {
       return;
     }
     versionRef.current = version;
-    void runRead(readSchedule).catch(handleReadError);
-  }, [version, runRead, readSchedule, handleReadError]);
+    void runRead(readSchedule).catch((reason) => handleReadError(date, reason));
+  }, [version, runRead, readSchedule, date, handleReadError]);
 
   useRegisterRefresh(async () => {
+    const startedDate = date;
     try {
       await readSchedule();
     } catch (reason: unknown) {
-      handleReadError(reason);
+      handleReadError(startedDate, reason);
     }
   });
 

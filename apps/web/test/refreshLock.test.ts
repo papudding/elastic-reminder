@@ -204,6 +204,87 @@ describe('参数变更读取（runLatest）：锁被占用时补跑最新参数'
     expect(await pending).toBe('done');
     expect(order).toEqual(['日程首轮', '日程补读']);
   });
+
+  it('旧参数读取在途失败且已有新参数待补读：旧失败按 skipped 结算，新参数成功落地', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    const order: string[] = [];
+    const oldRead = coordinator.runLatest('schedule', async () => {
+      await gate.promise;
+      order.push('旧日期失败');
+      throw new Error('旧日期 HTTP 500');
+    });
+    const newRead = coordinator.runLatest('schedule', async () => {
+      order.push('新日期成功');
+    });
+    gate.resolve();
+    expect(await oldRead).toBe('skipped');
+    expect(await newRead).toBe('done');
+    expect(order).toEqual(['旧日期失败', '新日期成功']);
+    expect(coordinator.isBusy('schedule')).toBe(false);
+  });
+
+  it('旧参数读取在途失败且新参数待补读也失败：只有新参数失败拒绝，旧失败不写回', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    const oldRead = coordinator.runLatest('stats', async () => {
+      await gate.promise;
+      throw new Error('旧范围 HTTP 500');
+    });
+    const newRead = coordinator.runLatest('stats', async () => {
+      throw new Error('新范围 HTTP 503');
+    });
+    gate.resolve();
+    expect(await oldRead).toBe('skipped');
+    await expect(newRead).rejects.toThrow('新范围 HTTP 503');
+    expect(coordinator.isBusy('stats')).toBe(false);
+  });
+
+  it('待补读补跑期间再次切参数且自身失败：被取代的失败按 skipped 结算，最新参数继续补跑', async () => {
+    const coordinator = createTabLockCoordinator();
+    const firstGate = deferred();
+    const secondGate = deferred();
+    const order: string[] = [];
+    let signalSecondStarted!: () => void;
+    const secondStarted = new Promise<void>((resolve) => {
+      signalSecondStarted = resolve;
+    });
+    const first = coordinator.runRead('stats', async () => {
+      await firstGate.promise;
+      order.push('首轮结束');
+    });
+    const second = coordinator.runLatest('stats', async () => {
+      signalSecondStarted();
+      await secondGate.promise;
+      throw new Error('中间范围失败');
+    });
+    // 提前挂上拒绝处理，避免断言前出现未处理拒绝；正常修复后它以 skipped 兑现。
+    const secondResult = second.then(
+      (outcome) => outcome,
+      (reason: unknown) => reason,
+    );
+    firstGate.resolve();
+    await secondStarted;
+    const third = coordinator.runLatest('stats', async () => {
+      order.push('最新范围成功');
+    });
+    secondGate.resolve();
+    expect(await first).toBe('done');
+    expect(await secondResult).toBe('skipped');
+    expect(await third).toBe('done');
+    expect(order).toEqual(['首轮结束', '最新范围成功']);
+    expect(coordinator.isBusy('stats')).toBe(false);
+  });
+
+  it('没有新参数待补读时当前参数读取失败仍拒绝自身 Promise', async () => {
+    const coordinator = createTabLockCoordinator();
+    await expect(
+      coordinator.runLatest('schedule', async () => {
+        throw new Error('当前日期失败');
+      }),
+    ).rejects.toThrow('当前日期失败');
+    expect(coordinator.isBusy('schedule')).toBe(false);
+  });
 });
 
 describe('页签读锁协调器（TC-69）', () => {

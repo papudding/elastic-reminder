@@ -173,13 +173,15 @@ export function PoolPage() {
     setError(toUserMessage(reason));
   }, []);
 
+  // 对话后自动补读：锁占用时按 R-12 跳过本轮。
   useRefreshOnChat(() => { void runRead(readPool).catch(handleReadFailure); });
 
+  // 首次进入与写操作 bump version 后自动补读：锁占用时按 R-12 跳过本轮。
   useEffect(() => {
     void runRead(readPool).catch(handleReadFailure);
   }, [runRead, readPool, handleReadFailure, version]);
 
-  // 页签切回任务库时后台补一次读。
+  // 页签切回任务库时后台补一次读：锁占用时按 R-12 跳过本轮。
   useEffect(() => {
     function onShown(event: Event): void {
       if ((event as CustomEvent<string>).detail !== 'pool') {

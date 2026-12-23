@@ -213,6 +213,7 @@ export function TodayPage() {
 
   // 别的地方写了数据（快速记一条等）会 bump version；只在它变化时补一次读，首次挂载不重复读。
   const versionRef = useRef(version);
+  // 对话后自动补读：锁占用时按 R-12 跳过本轮。
   useRefreshOnChat(() => { void runRead(readToday).catch(handleReadFailure); });
 
   useRegisterRefresh(async () => {
@@ -247,6 +248,7 @@ export function TodayPage() {
     };
   }, [date]);
 
+  // 写操作 bump version 后自动补读：锁占用时按 R-12 跳过本轮。
   useEffect(() => {
     if (versionRef.current === version) {
       return;
@@ -255,12 +257,12 @@ export function TodayPage() {
     void withLoading(() => runRead(readToday)).catch(handleReadFailure);
   }, [version, withLoading, runRead, readToday, handleReadFailure]);
 
-  // 首次进入：服务端 /api/page/today 内部已经做完 openDay + 排布，一个来回就够。
+  // 首次进入：服务端 /api/page/today 内部已经做完 openDay + 排布，一个来回就够；锁占用时按 R-12 跳过本轮。
   useEffect(() => {
     void withLoading(() => runRead(readToday)).catch(handleReadFailure);
   }, [withLoading, runRead, readToday, handleReadFailure]);
 
-  // 页签切回今日时后台补一次读，界面先用旧数据顶着。
+  // 页签切回今日时后台补一次读（锁占用时按 R-12 跳过本轮），界面先用旧数据顶着。
   useEffect(() => {
     function onShown(event: Event): void {
       if ((event as CustomEvent<string>).detail !== 'today') {
@@ -287,6 +289,7 @@ export function TodayPage() {
         return;
       }
       lastVisibleRefresh.current = nowMs;
+      // 回到前台自动补读：锁占用时按 R-12 跳过本轮。
       void runRead(readToday).catch(handleReadFailure);
     }
     document.addEventListener('visibilitychange', refreshWhenVisible);
