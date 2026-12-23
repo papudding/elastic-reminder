@@ -69,6 +69,21 @@ export function useTabRead(): (read: () => Promise<unknown>) => Promise<ReadOutc
   );
 }
 
+/** 参数变更等必须落地最新值的读取：锁已占用时登记为最新待补读，本轮结束后自动补跑。 */
+export function useTabLatestRead(): (read: () => Promise<unknown>) => Promise<ReadOutcome> {
+  const coordinator = useContext(CoordinatorContext);
+  const tab = useContext(TabScopeContext);
+  return useCallback(
+    (read: () => Promise<unknown>): Promise<ReadOutcome> => {
+      if (coordinator === null || tab === null) {
+        return Promise.resolve<ReadOutcome>('skipped');
+      }
+      return coordinator.runLatest(tab, read);
+    },
+    [coordinator, tab],
+  );
+}
+
 /**
  * 登记当前页签的刷新处理器（始终调用最新闭包）。
  * 处理器内部不要再调用 useTabRead / 外壳刷新，否则外层已持锁会把自己跳过。

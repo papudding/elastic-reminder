@@ -5,7 +5,7 @@ import { barHeight } from '../app/barGeometry';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
-import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabLatestRead, useTabRead } from '../app/RefreshContext';
 import { PageColumns } from '../components/PageColumns';
 import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 
@@ -14,22 +14,26 @@ const RANGES = [4, 8, 12];
 /** FR-80 / FR-81：按周完成量与库健康度。 */
 export function StatsPage() {
   const container = useContainer();
-  const { version } = useRefresh();
+  const { version, bump } = useRefresh();
   const [weeks, setWeeks] = useState<WeeklyCompletion[]>([]);
   const [tab, setTab] = useState<'stats' | 'today'>('stats');
   const [health, setHealth] = useState<PoolHealth | null>(null);
-  const [range, setRange] = useState(4);
+  const [range, setRangeState] = useState(4);
+  // 参数变更同步刷新最新范围引用：旧范围发起、尚未返回的读取据此判定过期，不写回新范围状态。
+  const latestRangeRef = useRef(range);
+  const setRange = useCallback((next: number) => {
+    latestRangeRef.current = next;
+    setRangeState(next);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  // 语义占位：规格要求维护「已成功加载过」标记（首次成功后置 true、失败不复位）；
+  // 本页首屏失败与刷新失败共用同一条 RefreshErrorNotice（UI 规格 §5.3），当前不参与分支判断。
   const [, setHasLoaded] = useState(false);
   const [checkedIn, setCheckedIn] = useState<TodayItem[]>([]);
-  const { bump } = useRefresh();
   const descRef = useRef<HTMLParagraphElement | null>(null);
   const runRead = useTabRead();
-
-  const readCheckedIn = useCallback(async () => {
-    setCheckedIn(await container.today.completedRoutines(localDate()));
-  }, [container]);
+  const runLatestRead = useTabLatestRead();
 
   const handleReadError = useCallback((reason: unknown) => {
     setRefreshError(toUserMessage(reason));
@@ -42,7 +46,7 @@ export function StatsPage() {
       setError(toUserMessage(reason));
       return;
     }
-    await runRead(readCheckedIn).catch(handleReadError);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
     bump();
   };
 
@@ -56,6 +60,10 @@ export function StatsPage() {
       container.stats.poolHealth(),
       container.today.completedRoutines(localDate()),
     ]);
+    // 旧时间范围响应不得写回新范围界面；最新范围的读取由读锁待补读落地。
+    if (latestRangeRef.current !== range) {
+      return;
+    }
     setWeeks(weekly);
     setHealth(poolHealth);
     setCheckedIn(checked);
@@ -63,11 +71,23 @@ export function StatsPage() {
     setRefreshError(null);
   }, [container, range]);
 
+  // 对话后自动补读：锁占用时按 R-12 跳过本轮。
   useRefreshOnChat(() => { void runRead(readStats).catch(handleReadError); });
 
+  // 时间范围变更驱动读取：必须落地最新范围；锁被占用时登记待补读，前一轮结束后自动补跑。
   useEffect(() => {
+    void runLatestRead(readStats).catch(handleReadError);
+  }, [runLatestRead, readStats, handleReadError]);
+
+  // 写操作 bump version 后的自动补读：锁占用时跳过本轮，失败不自动重试。
+  const versionRef = useRef(version);
+  useEffect(() => {
+    if (versionRef.current === version) {
+      return;
+    }
+    versionRef.current = version;
     void runRead(readStats).catch(handleReadError);
-  }, [runRead, readStats, handleReadError, version]);
+  }, [version, runRead, readStats, handleReadError]);
 
   useRegisterRefresh(async () => {
     try {

@@ -216,7 +216,7 @@ export function PoolPage() {
     } finally {
       setSaving(false);
     }
-    await runRead(readPool).catch(handleReadFailure);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
     bump();
   }
 
@@ -247,7 +247,7 @@ export function PoolPage() {
       return;
     }
     setError(null);
-    await runRead(readPool).catch(handleReadFailure);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
     bump();
   }
 
@@ -515,7 +515,7 @@ export function PoolPage() {
             readOnly={task.status === 'archived'}
             tagSuggestions={tagSuggestions}
             onChanged={() => {
-              void runRead(readPool).catch(handleReadFailure);
+              // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
               bump();
             }}
           />

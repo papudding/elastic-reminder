@@ -76,4 +76,15 @@ describe('七个页面都接入共用刷新（静态接线守护）', () => {
     expect(source).toContain('useRegisterRefresh');
     expect(source).toContain('RefreshErrorNotice');
   });
+
+  it('日程与统计的参数变更走待补读通道，并在写入状态前拦截旧参数响应', () => {
+    const schedule = readFileSync(new URL('../src/pages/SchedulePage.tsx', import.meta.url), 'utf8');
+    const stats = readFileSync(new URL('../src/pages/StatsPage.tsx', import.meta.url), 'utf8');
+    for (const source of [schedule, stats]) {
+      expect(source).toContain('useTabLatestRead');
+      expect(source).toContain('runLatestRead');
+    }
+    expect(schedule).toContain('latestDateRef.current !== date');
+    expect(stats).toContain('latestRangeRef.current !== range');
+  });
 });

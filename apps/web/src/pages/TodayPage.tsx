@@ -317,7 +317,7 @@ export function TodayPage() {
       return;
     }
     setError(null);
-    await runRead(readToday).catch(handleReadFailure);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
     bump();
   }
 
@@ -473,7 +473,7 @@ export function TodayPage() {
       return false;
     }
     setError(null);
-    await runRead(readToday).catch(handleReadFailure);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
     bump();
     return true;
   };

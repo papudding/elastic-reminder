@@ -56,6 +56,8 @@ export function RoutinesPage() {
   const [pendingDemote, setPendingDemote] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  // 语义占位：规格要求维护「已成功加载过」标记（首次成功后置 true、失败不复位）；
+  // 本页首屏失败与刷新失败共用同一条 RefreshErrorNotice（UI 规格 §5.3），当前不参与分支判断。
   const [, setHasLoaded] = useState(false);
   const descRef = useRef<HTMLParagraphElement | null>(null);
   const runRead = useTabRead();
@@ -101,7 +103,7 @@ export function RoutinesPage() {
       return;
     }
     setError(null);
-    await runRead(readRoutines).catch(handleReadError);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
     bump();
   }
 

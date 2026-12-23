@@ -12,13 +12,21 @@ export interface TabLockCoordinator {
   release(tab: string): void;
   registerHandler(tab: string, handler: RefreshHandler | null): void;
   runRead(tab: string, read: () => Promise<unknown>): Promise<ReadOutcome>;
+  runLatest(tab: string, read: () => Promise<unknown>): Promise<ReadOutcome>;
   requestRefresh(tab: string): Promise<ReadOutcome>;
   subscribe(listener: () => void): () => void;
+}
+
+interface PendingLatest {
+  read: () => Promise<unknown>;
+  resolve: (outcome: ReadOutcome) => void;
+  reject: (reason: unknown) => void;
 }
 
 export function createTabLockCoordinator(): TabLockCoordinator {
   const locked = new Set<string>();
   const handlers = new Map<string, RefreshHandler>();
+  const pendingLatest = new Map<string, PendingLatest>();
   const listeners = new Set<() => void>();
 
   const emit = (): void => {
@@ -51,17 +59,55 @@ export function createTabLockCoordinator(): TabLockCoordinator {
     }
   };
 
+  /** 锁仍由调用方持有时执行：先补跑期间登记的最新待补读（只保留最新一次），再交由调用方释放锁。 */
+  const drainLatest = async (tab: string): Promise<void> => {
+    let next = pendingLatest.get(tab);
+    while (next !== undefined) {
+      pendingLatest.delete(tab);
+      try {
+        await next.read();
+        next.resolve('done');
+      } catch (reason) {
+        next.reject(reason);
+      }
+      next = pendingLatest.get(tab);
+    }
+  };
+
+  const runExclusive = async (tab: string, read: () => Promise<unknown>): Promise<ReadOutcome> => {
+    try {
+      await read();
+      return 'done';
+    } finally {
+      await drainLatest(tab);
+      release(tab);
+    }
+  };
+
   /** 自动读取与写后重读：锁已占用就跳过本轮，读取失败原样抛给调用方决定怎么写提示。 */
   const runRead = async (tab: string, read: () => Promise<unknown>): Promise<ReadOutcome> => {
     if (!tryAcquire(tab)) {
       return 'skipped';
     }
-    try {
-      await read();
-      return 'done';
-    } finally {
-      release(tab);
+    return runExclusive(tab, read);
+  };
+
+  /**
+   * 参数变更（日期、时间范围等）驱动的读取：最新参数必须落到界面。
+   * 锁空闲立即执行；锁被占用时登记为最新待补读，当前读取结束后自动补跑最新闭包。
+   * 被更新一次待补读取代的旧待补读按 skipped 结算，不执行。
+   */
+  const runLatest = (tab: string, read: () => Promise<unknown>): Promise<ReadOutcome> => {
+    if (!tryAcquire(tab)) {
+      const superseded = pendingLatest.get(tab);
+      if (superseded !== undefined) {
+        superseded.resolve('skipped');
+      }
+      return new Promise<ReadOutcome>((resolve, reject) => {
+        pendingLatest.set(tab, { read, resolve, reject });
+      });
     }
+    return runExclusive(tab, read);
   };
 
   /** 外壳刷新按钮：锁已占用就忽略本次触发，否则调用该页签最新登记的处理器。 */
@@ -69,7 +115,7 @@ export function createTabLockCoordinator(): TabLockCoordinator {
     if (!tryAcquire(tab)) {
       return 'skipped';
     }
-    try {
+    return runExclusive(tab, async () => {
       const handler = handlers.get(tab);
       if (handler !== undefined) {
         try {
@@ -78,10 +124,7 @@ export function createTabLockCoordinator(): TabLockCoordinator {
           // 处理器自己把失败写回页面；这里兜底避免点击处理留下未处理的 Promise 拒绝。
         }
       }
-      return 'done';
-    } finally {
-      release(tab);
-    }
+    });
   };
 
   const subscribe = (listener: () => void): (() => void) => {
@@ -91,7 +134,7 @@ export function createTabLockCoordinator(): TabLockCoordinator {
     };
   };
 
-  return { isBusy, tryAcquire, release, registerHandler, runRead, requestRefresh, subscribe };
+  return { isBusy, tryAcquire, release, registerHandler, runRead, runLatest, requestRefresh, subscribe };
 }
 
 export interface ScrollCompensationInput {

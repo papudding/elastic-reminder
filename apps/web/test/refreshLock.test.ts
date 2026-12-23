@@ -45,6 +45,167 @@ describe('滚动补偿纯函数 scrollCompensation（TC-66）', () => {
   });
 });
 
+describe('参数变更读取（runLatest）：锁被占用时补跑最新参数', () => {
+  it('锁空闲时立即执行并返回 done', async () => {
+    const coordinator = createTabLockCoordinator();
+    let calls = 0;
+    expect(
+      await coordinator.runLatest('schedule', async () => {
+        calls += 1;
+      }),
+    ).toBe('done');
+    expect(calls).toBe(1);
+    expect(coordinator.isBusy('schedule')).toBe(false);
+  });
+
+  it('读取在途时登记待补读：前一轮结束后补跑，同一时刻只有一轮读取', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    const order: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const inFlight = coordinator.runRead('schedule', async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      order.push('旧');
+      await gate.promise;
+      active -= 1;
+    });
+    let queuedSettled = false;
+    const queued = coordinator
+      .runLatest('schedule', async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        order.push('新');
+        active -= 1;
+      })
+      .then((outcome) => {
+        queuedSettled = true;
+        return outcome;
+      });
+    // 待补读不会在当前读取结束前启动。
+    expect(order).toEqual(['旧']);
+    expect(queuedSettled).toBe(false);
+    expect(coordinator.isBusy('schedule')).toBe(true);
+    gate.resolve();
+    expect(await inFlight).toBe('done');
+    expect(await queued).toBe('done');
+    expect(order).toEqual(['旧', '新']);
+    expect(maxActive).toBe(1);
+    expect(coordinator.isBusy('schedule')).toBe(false);
+  });
+
+  it('连续多次参数变更只保留最新一次：被取代的待补读以 skipped 结算且不执行', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    const order: string[] = [];
+    const inFlight = coordinator.runRead('schedule', async () => {
+      await gate.promise;
+      order.push('首轮');
+    });
+    const firstQueued = coordinator.runLatest('schedule', async () => {
+      order.push('明天');
+    });
+    const secondQueued = coordinator.runLatest('schedule', async () => {
+      order.push('后天');
+    });
+    expect(await firstQueued).toBe('skipped');
+    gate.resolve();
+    expect(await inFlight).toBe('done');
+    expect(await secondQueued).toBe('done');
+    expect(order).toEqual(['首轮', '后天']);
+  });
+
+  it('待补读失败会拒绝自己的 Promise，锁释放后可再次读取', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    const inFlight = coordinator.runRead('stats', async () => {
+      await gate.promise;
+    });
+    const queued = coordinator.runLatest('stats', async () => {
+      throw new Error('新范围读取失败');
+    });
+    gate.resolve();
+    expect(await inFlight).toBe('done');
+    await expect(queued).rejects.toThrow('新范围读取失败');
+    expect(coordinator.isBusy('stats')).toBe(false);
+    let again = 0;
+    expect(
+      await coordinator.runRead('stats', async () => {
+        again += 1;
+      }),
+    ).toBe('done');
+    expect(again).toBe(1);
+  });
+
+  it('当前读取失败也仍补跑待补读，最新参数读取不丢', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    let queuedCalls = 0;
+    const inFlight = coordinator.runRead('schedule', async () => {
+      await gate.promise;
+      throw new Error('旧日期失败');
+    });
+    const queued = coordinator.runLatest('schedule', async () => {
+      queuedCalls += 1;
+    });
+    gate.resolve();
+    await expect(inFlight).rejects.toThrow('旧日期失败');
+    expect(await queued).toBe('done');
+    expect(queuedCalls).toBe(1);
+    expect(coordinator.isBusy('schedule')).toBe(false);
+  });
+
+  it('手动刷新在途时自动 runRead 仍跳过，但参数变更 runLatest 排队到本轮结束后执行', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    const order: string[] = [];
+    coordinator.registerHandler('stats', async () => {
+      await gate.promise;
+      order.push('手动刷新');
+    });
+    const manual = coordinator.requestRefresh('stats');
+    expect(
+      await coordinator.runRead('stats', async () => {
+        order.push('自动读取');
+      }),
+    ).toBe('skipped');
+    const queued = coordinator.runLatest('stats', async () => {
+      order.push('切换范围');
+    });
+    expect(order).toEqual([]);
+    gate.resolve();
+    expect(await manual).toBe('done');
+    expect(await queued).toBe('done');
+    expect(order).toEqual(['手动刷新', '切换范围']);
+    expect(coordinator.isBusy('stats')).toBe(false);
+  });
+
+  it('不同页签的待补读互不阻塞', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    const order: string[] = [];
+    const schedule = coordinator.runRead('schedule', async () => {
+      await gate.promise;
+      order.push('日程首轮');
+    });
+    const pending = coordinator.runLatest('schedule', async () => {
+      order.push('日程补读');
+    });
+    let statsDone = false;
+    expect(
+      await coordinator.runLatest('stats', async () => {
+        statsDone = true;
+      }),
+    ).toBe('done');
+    expect(statsDone).toBe(true);
+    gate.resolve();
+    expect(await schedule).toBe('done');
+    expect(await pending).toBe('done');
+    expect(order).toEqual(['日程首轮', '日程补读']);
+  });
+});
+
 describe('页签读锁协调器（TC-69）', () => {
   it('同一 tick 两次获取只成功一次，第二次直接跳过', async () => {
     const coordinator = createTabLockCoordinator();
