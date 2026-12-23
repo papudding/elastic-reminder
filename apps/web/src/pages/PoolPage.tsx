@@ -4,7 +4,7 @@ import { useContainer } from '../app/ContainerContext';
 import { fetchPoolPage } from '../data/pageClient';
 import { localDate } from '../app/format';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
-import { useRefresh } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContext';
 import { groupChildren, matchesFilter, type PoolFilter } from '../app/tasks';
 import { collectTagStats, matchesTagFilter, type TagFilter } from '../app/tags';
 import {
@@ -15,6 +15,7 @@ import {
 import { PoolTaskCard } from '../components/PoolTaskCard';
 import { TaskFormFields } from '../components/TaskFormFields';
 import { ErrorPanel } from '../components/ErrorPanel';
+import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 
 const FILTERS: { key: PoolFilter; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -95,11 +96,15 @@ export function PoolPage() {
   const [tagFilter, setTagFilter] = useState<TagFilter | null>(null);
   const [query, setQuery] = useState('');
   const [recents, setRecents] = useState<string[]>(readRecents);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [, setHasLoaded] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const descRef = useRef<HTMLParagraphElement | null>(null);
+  const hasLoadedRef = useRef(false);
+  const errorKindRef = useRef<'load' | 'action'>('load');
+  const runRead = useTabRead();
 
   // 按 / 直接跳到搜索框；正在别的输入框里打字时不抢。
-  useRefreshOnChat(() => { void load(); });
-
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
@@ -127,28 +132,52 @@ export function PoolPage() {
     writeRecents(next);
   }
 
-  const load = useCallback(async () => {
+  const readPool = useCallback(async () => {
     // 一个聚合接口拿全，少十几个往返（Tailscale 上每跳 100~200ms）。
     const { tasks: all, stale: report } = await fetchPoolPage(localDate());
-    setTasks(
-      all.filter(
-        (task) =>
-          task.kind === 'flexible' &&
-          task.parentId === null &&
-          (task.status === 'pool' ||
-            task.status === 'today' ||
-            task.status === 'frozen' ||
-            task.status === 'archived'),
-      ),
+    const nextTasks = all.filter(
+      (task) =>
+        task.kind === 'flexible' &&
+        task.parentId === null &&
+        (task.status === 'pool' ||
+          task.status === 'today' ||
+          task.status === 'frozen' ||
+          task.status === 'archived'),
     );
+    setTasks(nextTasks);
     setChildren(groupChildren(all));
     setStaleIds(new Set(report.remind.map((task) => task.id)));
     setFreezeIds(new Set(report.freeze.map((task) => task.id)));
-  }, [container]);
+    hasLoadedRef.current = true;
+    setHasLoaded(true);
+    setRefreshError(null);
+    if (errorKindRef.current === 'load') {
+      setError(null);
+    }
+  }, []);
+
+  const handleReadFailure = useCallback((reason: unknown) => {
+    const message = toUserMessage(reason);
+    if (hasLoadedRef.current) {
+      setRefreshError(message);
+      return;
+    }
+    errorKindRef.current = 'load';
+    setErrorKind('load');
+    setError(message);
+  }, []);
+
+  const showActionError = useCallback((reason: unknown) => {
+    errorKindRef.current = 'action';
+    setErrorKind('action');
+    setError(toUserMessage(reason));
+  }, []);
+
+  useRefreshOnChat(() => { void runRead(readPool).catch(handleReadFailure); });
 
   useEffect(() => {
-    void load().catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })());
-  }, [load, version]);
+    void runRead(readPool).catch(handleReadFailure);
+  }, [runRead, readPool, handleReadFailure, version]);
 
   // 页签切回任务库时后台补一次读。
   useEffect(() => {
@@ -156,11 +185,19 @@ export function PoolPage() {
       if ((event as CustomEvent<string>).detail !== 'pool') {
         return;
       }
-      void load().catch(() => undefined);
+      void runRead(readPool).catch(handleReadFailure);
     }
     window.addEventListener('app:tab-shown', onShown);
     return () => window.removeEventListener('app:tab-shown', onShown);
-  }, [load]);
+  }, [runRead, readPool, handleReadFailure]);
+
+  useRegisterRefresh(async () => {
+    try {
+      await readPool();
+    } catch (reason: unknown) {
+      handleReadFailure(reason);
+    }
+  });
 
   async function addTask(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -173,14 +210,14 @@ export function PoolPage() {
       setDraft(emptyTaskDraft());
       setFormOpen(false);
       setError(null);
-      await load();
-      bump();
     } catch (reason: unknown) {
-      setErrorKind('action');
-      setError(toUserMessage(reason));
+      showActionError(reason);
+      return;
     } finally {
       setSaving(false);
     }
+    await runRead(readPool).catch(handleReadFailure);
+    bump();
   }
 
   /** FR-62：季度扫库——走服务侧排序，再把最久没动的那条摆到眼前。 */
@@ -198,21 +235,20 @@ export function PoolPage() {
       });
       setError(null);
     } catch (reason: unknown) {
-      setErrorKind('action');
-      setError(toUserMessage(reason));
+      showActionError(reason);
     }
   }
 
   async function freezeNow(): Promise<void> {
     try {
       await container.stale.freezeStale();
-      setError(null);
-      await load();
-      bump();
     } catch (reason: unknown) {
-      setErrorKind('action');
-      setError(toUserMessage(reason));
+      showActionError(reason);
+      return;
     }
+    setError(null);
+    await runRead(readPool).catch(handleReadFailure);
+    bump();
   }
 
   const visible = tasks.filter((task) => matchesFilter(task, filter, staleIds));
@@ -272,7 +308,8 @@ export function PoolPage() {
           </button>
         )}
       </div>
-      <p className="page-description">弹性任务池：想做但不必今天做的事，抽取的唯一来源。</p>
+      <p className="page-description" ref={descRef}>弹性任务池：想做但不必今天做的事，抽取的唯一来源。</p>
+      <RefreshErrorNotice message={refreshError} afterRef={descRef} />
 
       {staleIds.size > 0 && filter !== 'stale' && filter !== 'archived' && (
         <p className="notice">
@@ -446,11 +483,13 @@ export function PoolPage() {
         <ErrorPanel
           message={error}
           title={errorKind === 'action' ? '这次操作没成功' : undefined}
-          onRetry={() =>
-            void load()
-              .then(() => setError(null))
-              .catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })())
-          }
+          onRetry={() => {
+            void runRead(readPool)
+              .then((outcome) => {
+                if (outcome === 'done') setError(null);
+              })
+              .catch(handleReadFailure);
+          }}
         />
       )}
 
@@ -476,7 +515,7 @@ export function PoolPage() {
             readOnly={task.status === 'archived'}
             tagSuggestions={tagSuggestions}
             onChanged={() => {
-              void load();
+              void runRead(readPool).catch(handleReadFailure);
               bump();
             }}
           />

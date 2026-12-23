@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { DrawEngine, DrawGranularity, Settings } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { HttpAdvisor, fetchAdvisorStatus } from '../data/httpAdvisor';
 import { useContainer } from '../app/ContainerContext';
-import { useRefresh } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContext';
 import { localDate } from '../app/format';
 import {
   readReminderStatus,
@@ -12,6 +12,7 @@ import {
   type ReminderStatus,
 } from '../app/reminders';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 import { navigateTo } from '../app/nav';
 
 const REVIEW_NODE_OPTIONS = [
@@ -24,6 +25,15 @@ const REVIEW_NODE_OPTIONS = [
 function clockOf(iso: string): string {
   const date = new Date(iso);
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function reminderText(status: ReminderStatus): string {
+  if (!status.configured) {
+    return '服务端没配 BARK_KEY，提醒发不出去。';
+  }
+  return status.syncedAt === null
+    ? 'Bark 已配置，等待同步节点时间（改一次设置或重开应用即可）。'
+    : `Bark 已接通，节点时间已同步（${clockOf(status.syncedAt)}），关掉页面也会推送。`;
 }
 
 /** FR-15 / FR-16 / NFR-05：抽取口径、标签比例与回顾节点偏好。 */
@@ -43,23 +53,57 @@ export function SettingsPage() {
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [bias, setBias] = useState<{ ratio: number; samples: number } | null>(null);
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [reminderUnavailable, setReminderUnavailable] = useState(false);
+  const [aiUnavailable, setAiUnavailable] = useState(false);
+  const descRef = useRef<HTMLParagraphElement | null>(null);
+  const runRead = useTabRead();
 
-  const load = useCallback(async () => {
-    const [next, learned, status, advisorStatus] = await Promise.all([
+  const readSettings = useCallback(async () => {
+    const [settingsResult, biasResult, reminderResult, advisorResult] = await Promise.allSettled([
       container.settings.getSettings(),
       container.schedule.biasFor(localDate()),
-      readReminderStatus().catch(() => null),
-      fetchAdvisorStatus().catch(() => null),
+      readReminderStatus(),
+      fetchAdvisorStatus(),
     ]);
-    setSettings(next);
-    setBias(learned);
-    setReminder(status);
-    setAiConfigured(advisorStatus?.configured ?? null);
+
+    // 提醒状态与 AI 配置状态各自独立：设置项/排布校准失败时也照常更新或保留上次值。
+    if (reminderResult.status === 'fulfilled') {
+      setReminder(reminderResult.value);
+      setReminderUnavailable(false);
+    } else {
+      setReminderUnavailable(true);
+    }
+    if (advisorResult.status === 'fulfilled') {
+      setAiConfigured(advisorResult.value.configured);
+      setAiUnavailable(false);
+    } else {
+      setAiUnavailable(true);
+    }
+
+    // 设置项与排布校准原子：两者都成功才一起替换，否则都保留旧值并计为刷新失败。
+    if (settingsResult.status === 'rejected') {
+      throw settingsResult.reason;
+    }
+    if (biasResult.status === 'rejected') {
+      throw biasResult.reason;
+    }
+    setSettings(settingsResult.value);
+    setBias(biasResult.value);
+    setRefreshError(null);
   }, [container]);
 
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
-  }, [load, version]);
+    void runRead(readSettings).catch((reason: unknown) => setRefreshError(toUserMessage(reason)));
+  }, [runRead, readSettings, version]);
+
+  useRegisterRefresh(async () => {
+    try {
+      await readSettings();
+    } catch (reason: unknown) {
+      setRefreshError(toUserMessage(reason));
+    }
+  });
 
   async function save(patch: Partial<Settings>): Promise<void> {
     try {
@@ -122,15 +166,17 @@ export function SettingsPage() {
     }
   }
 
-  if (settings === null) {
+  if (settings === null && refreshError === null) {
     return <p className="notice">正在读取设置…</p>;
   }
 
   return (
     <section className="page page-settings">
       <h2 className="page-title">设置</h2>
-      <p className="page-description">抽取口径。数据存在本机浏览器里，不需要登录。</p>
+      <p className="page-description" ref={descRef}>抽取口径。数据存在本机浏览器里，不需要登录。</p>
+      <RefreshErrorNotice message={refreshError} afterRef={descRef} />
 
+      {settings !== null && (
       <div className="settings-layout">
         <div className="settings-nav">
             <div className="chips item-tabs" role="tablist" aria-label="设置分组">
@@ -389,15 +435,16 @@ export function SettingsPage() {
         </select>
       </label>
 
-      <p className="muted">
-        {reminder === null
-          ? '连不上服务端：提醒状态读不到。'
-          : reminder.configured
-            ? reminder.syncedAt === null
-              ? 'Bark 已配置，等待同步节点时间（改一次设置或重开应用即可）。'
-              : `Bark 已接通，节点时间已同步（${clockOf(reminder.syncedAt)}），关掉页面也会推送。`
-            : '服务端没配 BARK_KEY，提醒发不出去。'}
-      </p>
+      {reminderUnavailable ? (
+        <>
+          <p className="muted">连不上服务端：提醒状态读不到。</p>
+          {reminder !== null && <p className="muted">{`上次读到：${reminderText(reminder)}`}</p>}
+        </>
+      ) : (
+        <p className="muted">
+          {reminder === null ? '连不上服务端：提醒状态读不到。' : reminderText(reminder)}
+        </p>
+      )}
       <button
         type="button"
         className="btn"
@@ -442,8 +489,17 @@ export function SettingsPage() {
         页面和服务端同源，不用再填地址和 token。DeepSeek 的 key 只放服务端：在服务器 `.env` 里配
         `DEEPSEEK_API_KEY` 后重启即可。
       </p>
-      {aiConfigured === false && (
-        <p className="muted">服务端还没配 `DEEPSEEK_API_KEY`，选「AI 推荐」也会退回基础规则。</p>
+      {aiUnavailable && <p className="muted">连不上服务端：AI 配置状态读不到。</p>}
+      {aiUnavailable ? (
+        aiConfigured !== null && (
+          <p className="muted">
+            {`上次读到：${aiConfigured ? '服务端已配置 `DEEPSEEK_API_KEY`。' : '服务端还没配 `DEEPSEEK_API_KEY`，选「AI 推荐」也会退回基础规则。'}`}
+          </p>
+        )
+      ) : (
+        aiConfigured === false && (
+          <p className="muted">服务端还没配 `DEEPSEEK_API_KEY`，选「AI 推荐」也会退回基础规则。</p>
+        )
       )}
       <button
         type="button"
@@ -516,6 +572,7 @@ export function SettingsPage() {
       )}
         </div>
       </div>
+      )}
     </section>
   );
 }

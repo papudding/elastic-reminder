@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PoolHealth, TodayItem, WeeklyCompletion } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { barHeight } from '../app/barGeometry';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
-import { useRefresh } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContext';
 import { PageColumns } from '../components/PageColumns';
+import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 
 const RANGES = [4, 8, 12];
 
@@ -19,41 +20,62 @@ export function StatsPage() {
   const [health, setHealth] = useState<PoolHealth | null>(null);
   const [range, setRange] = useState(4);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [, setHasLoaded] = useState(false);
   const [checkedIn, setCheckedIn] = useState<TodayItem[]>([]);
   const { bump } = useRefresh();
+  const descRef = useRef<HTMLParagraphElement | null>(null);
+  const runRead = useTabRead();
 
-  const loadCheckedIn = useCallback(async () => {
+  const readCheckedIn = useCallback(async () => {
     setCheckedIn(await container.today.completedRoutines(localDate()));
   }, [container]);
+
+  const handleReadError = useCallback((reason: unknown) => {
+    setRefreshError(toUserMessage(reason));
+  }, []);
 
   const undo = async (item: TodayItem): Promise<void> => {
     try {
       await container.today.revertEntry(localDate(), item.entry.id);
-      await loadCheckedIn();
-      bump();
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
+      return;
     }
+    await runRead(readCheckedIn).catch(handleReadError);
+    bump();
   };
 
-  const load = useCallback(async () => {
+  const readStats = useCallback(async () => {
     const to = new Date();
     const from = new Date();
     from.setDate(from.getDate() - (range * 7 - 1));
-    const [weekly, poolHealth] = await Promise.all([
+    // 三路全部成功后再一次性写入，第三路失败也不留下半更新。
+    const [weekly, poolHealth, checked] = await Promise.all([
       container.stats.weeklyCompletion(localDate(from), localDate(to)),
       container.stats.poolHealth(),
+      container.today.completedRoutines(localDate()),
     ]);
     setWeeks(weekly);
     setHealth(poolHealth);
-    await loadCheckedIn();
-  }, [container, range, loadCheckedIn]);
+    setCheckedIn(checked);
+    setHasLoaded(true);
+    setRefreshError(null);
+  }, [container, range]);
 
-  useRefreshOnChat(() => { void load(); });
+  useRefreshOnChat(() => { void runRead(readStats).catch(handleReadError); });
 
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
-  }, [load, version]);
+    void runRead(readStats).catch(handleReadError);
+  }, [runRead, readStats, handleReadError, version]);
+
+  useRegisterRefresh(async () => {
+    try {
+      await readStats();
+    } catch (reason: unknown) {
+      handleReadError(reason);
+    }
+  });
 
   // 柱高按「每周完成量」定标：卡片的标题和总数都只看 completedCount，所以分母也取它。
   const maxCompleted = Math.max(...weeks.map((week) => week.completedCount), 1);
@@ -61,7 +83,8 @@ export function StatsPage() {
   return (
     <section className="page page-stats">
       <h2 className="page-title">统计复盘</h2>
-      <p className="page-description">按周看完成量，调整抽取数量与节奏。完成数不含固定项打卡。</p>
+      <p className="page-description" ref={descRef}>按周看完成量，调整抽取数量与节奏。完成数不含固定项打卡。</p>
+      <RefreshErrorNotice message={refreshError} afterRef={descRef} />
 
       <div className="row">
         {RANGES.map((option) => (

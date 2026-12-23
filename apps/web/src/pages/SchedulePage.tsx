@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BusyBlock, DayContext, Task } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
-import { useRefresh } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
 import { splitEndedBlocks, upcomingRows } from '../app/ended';
@@ -11,6 +11,7 @@ import { DayTimeline } from '../components/DayTimeline';
 import { DateStrip } from '../components/DateStrip';
 import { PageColumns } from '../components/PageColumns';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 
 const UPCOMING_DAYS = 7;
 
@@ -90,7 +91,11 @@ export function SchedulePage() {
   const [formOpen, setFormOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<BusyBlock | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [, setHasLoaded] = useState(false);
   const [dueTasks, setDueTasks] = useState<Task[]>([]);
+  const descRef = useRef<HTMLParagraphElement | null>(null);
+  const runRead = useTabRead();
 
   // 「加一段」在表单收起时也能点：表单刚挂载时 ref 还是 null，展开后再把光标放进标题。
   useEffect(() => {
@@ -98,33 +103,51 @@ export function SchedulePage() {
     titleRef.current?.focus({ preventScroll: true });
   }, [formOpen, editingId]);
 
-  const load = useCallback(async () => {
+  const readSchedule = useCallback(async () => {
     const today = localDate();
-    const range = await container.dayContext.listRange(today, shiftDate(today, UPCOMING_DAYS - 1));
+    const end = shiftDate(today, UPCOMING_DAYS - 1);
+    // 三路全部成功才一次性写入，失败不留下半更新。
+    const [range, current, pool] = await Promise.all([
+      container.dayContext.listRange(today, end),
+      container.dayContext.getContext(date),
+      container.taskPool.listPool(),
+    ]);
     setContexts(range);
-    const current = await container.dayContext.getContext(date);
     setBlocks(current.busyBlocks);
     // 「接下来 7 天」里也把约期任务带上，一眼看全。
-    const end = shiftDate(today, UPCOMING_DAYS - 1);
-    const pool = await container.taskPool.listPool();
     setDueTasks(pool.filter((task) => task.dueDate && task.dueDate >= today && task.dueDate <= end));
+    setHasLoaded(true);
+    setRefreshError(null);
   }, [container, date]);
 
-  useRefreshOnChat(() => { void load(); });
+  const handleReadError = useCallback((reason: unknown) => {
+    setRefreshError(toUserMessage(reason));
+  }, []);
+
+  useRefreshOnChat(() => { void runRead(readSchedule).catch(handleReadError); });
 
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
-  }, [load, version]);
+    void runRead(readSchedule).catch(handleReadError);
+  }, [runRead, readSchedule, handleReadError, version]);
+
+  useRegisterRefresh(async () => {
+    try {
+      await readSchedule();
+    } catch (reason: unknown) {
+      handleReadError(reason);
+    }
+  });
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
       await action();
-      setError(null);
-      await load();
-      bump();
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
+      return;
     }
+    setError(null);
+    await runRead(readSchedule).catch(handleReadError);
+    bump();
   }
 
   const remindValue = draft.remind === '' ? null : Number(draft.remind);
@@ -250,7 +273,8 @@ export function SchedulePage() {
           加一段
         </button>
       </div>
-      <p className="page-description">会议、外出这类占时间的安排。这里维护，抽取和排布都会避开。</p>
+      <p className="page-description" ref={descRef}>会议、外出这类占时间的安排。这里维护，抽取和排布都会避开。</p>
+      <RefreshErrorNotice message={refreshError} afterRef={descRef} />
 
       <PageColumns
         railLabel="接下来 7 天"

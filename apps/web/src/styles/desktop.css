@@ -5,6 +5,8 @@
   --desktop-sidebar: 216px;
   --desktop-content: 1144px;
   --desktop-rail: 336px;
+  --refresh-desktop-height: 38px;
+  --refresh-desktop-gap: 12px;
 }
 
 /* 手机端保持原样；桌面侧栏不占位置 */
@@ -23,13 +25,14 @@
   .app-sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    z-index: 4;
+    z-index: 3;
     display: flex;
     flex-direction: column;
     width: var(--desktop-sidebar-compact);
     min-width: 0;
     padding: 22px 12px;
-    overflow-y: auto;
+    /* 品牌/刷新/底部固定，只让 .sidebar-nav 内部滚动，极矮视口也不遮导航。 */
+    overflow: hidden;
     background: var(--desk);
     border-right: 1px solid var(--line-strong);
   }
@@ -47,7 +50,7 @@
     gap: 10px;
     min-width: 0;
     height: 44px;
-    margin-bottom: 20px;
+    margin-bottom: calc(var(--refresh-desktop-gap) * 2 + var(--refresh-desktop-height));
   }
 
   .sidebar-mark {
@@ -68,6 +71,14 @@
     flex: 1 1 auto;
     gap: 4px;
     min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    /* 给导航项的全局焦点环（2px 描边 + 2px 偏移）留空间，不被滚动容器裁切。 */
+    padding-block: 4px;
+    padding-inline: 4px;
+    margin-inline: -4px;
   }
 
   .sidebar-item {
@@ -173,6 +184,69 @@
     color: var(--ink);
   }
 
+  /* 刷新按钮固定到侧栏顶部：品牌下方、主导航上方；AI 在桌面走侧栏「说一句」。 */
+  .app-top-actions {
+    position: static;
+    display: block;
+    top: auto;
+    right: auto;
+    z-index: auto;
+  }
+
+  .app-top-actions .header-action-ai {
+    display: none;
+  }
+
+  .app-refresh {
+    position: fixed;
+    z-index: 4;
+    left: 12px;
+    top: calc(22px + 44px + var(--refresh-desktop-gap));
+    right: auto;
+    width: calc(var(--desktop-sidebar-compact) - 24px);
+    height: var(--refresh-desktop-height);
+    min-width: 0;
+    padding: 0 2px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .app-refresh::before {
+    content: none;
+  }
+
+  .app-refresh:hover {
+    border-color: var(--ink-2);
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
+
+  .app-refresh:active {
+    background: var(--paper-deep);
+    color: var(--ink);
+    transform: translateY(0.5px);
+  }
+
+  .app-refresh[aria-busy='true'] {
+    border-color: var(--line-strong);
+    background: var(--paper-deep);
+    color: var(--ink-2);
+    cursor: progress;
+  }
+
+  .notice.refresh-error {
+    top: 16px;
+  }
+
   .app-header,
   .app-tabs,
   .fab {
@@ -215,7 +289,7 @@
     justify-content: flex-start;
     /* 5px 让 32px 品牌标记的中心与 18px 导航图标的中心对齐。 */
     padding-inline: 5px 0;
-    margin-bottom: 24px;
+    margin-bottom: calc(var(--refresh-desktop-gap) * 2 + var(--refresh-desktop-height));
   }
 
   .app-sidebar .sidebar-label {
@@ -239,8 +313,13 @@
   }
 
   .sidebar-chat,
-  .sidebar-quick-add {
+  .sidebar-quick-add,
+  .app-refresh {
     font-size: 14px;
+  }
+
+  .app-refresh {
+    width: calc(var(--desktop-sidebar) - 24px);
   }
 
   .app-main {

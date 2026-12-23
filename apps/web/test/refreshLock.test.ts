@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import { createTabLockCoordinator, scrollCompensation } from '../src/app/refreshLock';
+
+interface Deferred<T = void> {
+  promise: Promise<T>;
+  resolve: (value: T | PromiseLike<T>) => void;
+  reject: (reason?: unknown) => void;
+}
+
+function deferred<T = void>(): Deferred<T> {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe('滚动补偿纯函数 scrollCompensation（TC-66）', () => {
+  it('插入提示条把下方内容推下且插入点已在视口上方：返回正值（向下滚回原位）', () => {
+    expect(scrollCompensation({ scrollY: 420, beforeTop: -60, afterTop: -20, inserted: true })).toBe(40);
+  });
+
+  it('移除提示条内容回弹且插入点仍在视口上方：返回负值（向上滚回原位）', () => {
+    expect(scrollCompensation({ scrollY: 420, beforeTop: -20, afterTop: -60, inserted: false })).toBe(-40);
+  });
+
+  it('提示条已粘住（scrollY > 0 且无提示条状态下插入点在上方）：按锚点差值补偿', () => {
+    expect(scrollCompensation({ scrollY: 800, beforeTop: -320, afterTop: -286, inserted: true })).toBe(34);
+  });
+
+  it('插入点在视口内或下方（restingTop >= 0）：不滚动', () => {
+    expect(scrollCompensation({ scrollY: 120, beforeTop: 80, afterTop: 120, inserted: true })).toBe(0);
+    expect(scrollCompensation({ scrollY: 120, beforeTop: 120, afterTop: 80, inserted: false })).toBe(0);
+  });
+
+  it('scrollY 为 0：不补偿', () => {
+    expect(scrollCompensation({ scrollY: 0, beforeTop: -60, afterTop: -20, inserted: true })).toBe(0);
+  });
+
+  it('|delta| <= 1：视为浏览器已自动锚定或高度未变，不再滚动', () => {
+    expect(scrollCompensation({ scrollY: 420, beforeTop: -60, afterTop: -59.5, inserted: true })).toBe(0);
+    expect(scrollCompensation({ scrollY: 420, beforeTop: -60, afterTop: -60, inserted: false })).toBe(0);
+  });
+});
+
+describe('页签读锁协调器（TC-69）', () => {
+  it('同一 tick 两次获取只成功一次，第二次直接跳过', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    let reads = 0;
+    const first = coordinator.runRead('today', async () => {
+      reads += 1;
+      await gate.promise;
+    });
+    const second = await coordinator.runRead('today', async () => {
+      reads += 1;
+    });
+    expect(second).toBe('skipped');
+    expect(coordinator.isBusy('today')).toBe(true);
+    expect(reads).toBe(1);
+    gate.resolve();
+    expect(await first).toBe('done');
+  });
+
+  it('自动读取在途时手动刷新被忽略，释放后可再取', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    let refreshCalls = 0;
+    coordinator.registerHandler('pool', async () => {
+      refreshCalls += 1;
+    });
+    const auto = coordinator.runRead('pool', async () => {
+      await gate.promise;
+    });
+    expect(await coordinator.requestRefresh('pool')).toBe('skipped');
+    expect(refreshCalls).toBe(0);
+    gate.resolve();
+    await auto;
+    expect(coordinator.isBusy('pool')).toBe(false);
+    expect(await coordinator.requestRefresh('pool')).toBe('done');
+    expect(refreshCalls).toBe(1);
+  });
+
+  it('手动刷新在途时自动读取跳过本轮', async () => {
+    const coordinator = createTabLockCoordinator();
+    const gate = deferred();
+    let refreshDone = false;
+    coordinator.registerHandler('stats', async () => {
+      await gate.promise;
+      refreshDone = true;
+    });
+    const manual = coordinator.requestRefresh('stats');
+    let readCalls = 0;
+    expect(
+      await coordinator.runRead('stats', async () => {
+        readCalls += 1;
+      }),
+    ).toBe('skipped');
+    expect(readCalls).toBe(0);
+    gate.resolve();
+    expect(await manual).toBe('done');
+    expect(refreshDone).toBe(true);
+  });
+
+  it('调用最新登记的刷新处理器', async () => {
+    const coordinator = createTabLockCoordinator();
+    const calls: string[] = [];
+    coordinator.registerHandler('routines', () => {
+      calls.push('旧');
+    });
+    coordinator.registerHandler('routines', () => {
+      calls.push('新');
+    });
+    await coordinator.requestRefresh('routines');
+    expect(calls).toEqual(['新']);
+  });
+
+  it('刷新处理器内部再次上锁会被跳过（处理器不得重复上锁）', async () => {
+    const coordinator = createTabLockCoordinator();
+    let nestedRead = false;
+    coordinator.registerHandler('schedule', async () => {
+      const nested = await coordinator.runRead('schedule', async () => {
+        nestedRead = true;
+      });
+      expect(nested).toBe('skipped');
+    });
+    expect(await coordinator.requestRefresh('schedule')).toBe('done');
+    expect(nestedRead).toBe(false);
+  });
+
+  it('不同页签互不阻塞，忙碌变化向订阅者广播', async () => {
+    const coordinator = createTabLockCoordinator();
+    const snapshots: boolean[] = [];
+    const unsubscribe = coordinator.subscribe(() => snapshots.push(coordinator.isBusy('today')));
+    const gate = deferred();
+    const pending = coordinator.runRead('today', async () => {
+      await gate.promise;
+    });
+    expect(coordinator.isBusy('today')).toBe(true);
+    expect(coordinator.isBusy('admin')).toBe(false);
+    let adminRead = false;
+    expect(
+      await coordinator.runRead('admin', async () => {
+        adminRead = true;
+      }),
+    ).toBe('done');
+    expect(adminRead).toBe(true);
+    gate.resolve();
+    await pending;
+    expect(coordinator.isBusy('today')).toBe(false);
+    unsubscribe();
+    expect(snapshots[0]).toBe(true);
+    expect(snapshots.at(-1)).toBe(false);
+  });
+});
