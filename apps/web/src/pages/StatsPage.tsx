@@ -1,59 +1,108 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PoolHealth, TodayItem, WeeklyCompletion } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { barHeight } from '../app/barGeometry';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
-import { useRefresh } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabLatestRead, useTabRead } from '../app/RefreshContext';
 import { PageColumns } from '../components/PageColumns';
+import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 
 const RANGES = [4, 8, 12];
 
 /** FR-80 / FR-81：按周完成量与库健康度。 */
 export function StatsPage() {
   const container = useContainer();
-  const { version } = useRefresh();
+  const { version, bump } = useRefresh();
   const [weeks, setWeeks] = useState<WeeklyCompletion[]>([]);
   const [tab, setTab] = useState<'stats' | 'today'>('stats');
   const [health, setHealth] = useState<PoolHealth | null>(null);
-  const [range, setRange] = useState(4);
+  const [range, setRangeState] = useState(4);
+  // 参数变更同步刷新最新范围引用：旧范围发起、尚未返回的读取据此判定过期，不写回新范围状态。
+  const latestRangeRef = useRef(range);
+  const setRange = useCallback((next: number) => {
+    latestRangeRef.current = next;
+    setRangeState(next);
+  }, []);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  // 语义占位：规格要求维护「已成功加载过」标记（首次成功后置 true、失败不复位）；
+  // 本页首屏失败与刷新失败共用同一条 RefreshErrorNotice（UI 规格 §5.3），当前不参与分支判断。
+  const [, setHasLoaded] = useState(false);
   const [checkedIn, setCheckedIn] = useState<TodayItem[]>([]);
-  const { bump } = useRefresh();
+  const descRef = useRef<HTMLParagraphElement | null>(null);
+  const runRead = useTabRead();
+  const runLatestRead = useTabLatestRead();
 
-  const loadCheckedIn = useCallback(async () => {
-    setCheckedIn(await container.today.completedRoutines(localDate()));
-  }, [container]);
+  // 旧时间范围读取的失败不写回新范围界面：只有失败读取对应的范围仍是当前最新范围时才显示错误条。
+  const handleReadError = useCallback((failedRange: number, reason: unknown) => {
+    if (latestRangeRef.current !== failedRange) {
+      return;
+    }
+    setRefreshError(toUserMessage(reason));
+  }, []);
 
   const undo = async (item: TodayItem): Promise<void> => {
     try {
       await container.today.revertEntry(localDate(), item.entry.id);
-      await loadCheckedIn();
-      bump();
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
+      return;
     }
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
+    bump();
   };
 
-  const load = useCallback(async () => {
+  const readStats = useCallback(async () => {
     const to = new Date();
     const from = new Date();
     from.setDate(from.getDate() - (range * 7 - 1));
-    const [weekly, poolHealth] = await Promise.all([
+    // 三路全部成功后再一次性写入，第三路失败也不留下半更新。
+    const [weekly, poolHealth, checked] = await Promise.all([
       container.stats.weeklyCompletion(localDate(from), localDate(to)),
       container.stats.poolHealth(),
+      container.today.completedRoutines(localDate()),
     ]);
+    // 旧时间范围响应不得写回新范围界面；最新范围的读取由读锁待补读落地。
+    if (latestRangeRef.current !== range) {
+      return;
+    }
     setWeeks(weekly);
     setHealth(poolHealth);
-    await loadCheckedIn();
-  }, [container, range, loadCheckedIn]);
+    setCheckedIn(checked);
+    setHasLoaded(true);
+    setRefreshError(null);
+  }, [container, range]);
 
-  useRefreshOnChat(() => { void load(); });
+  // 对话后自动补读：锁占用时按 R-12 跳过本轮。
+  useRefreshOnChat(() => {
+    void runRead(readStats).catch((reason) => handleReadError(range, reason));
+  });
 
+  // 时间范围变更驱动读取：必须落地最新范围；锁被占用时登记待补读，前一轮结束后自动补跑。
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
-  }, [load, version]);
+    void runLatestRead(readStats).catch((reason) => handleReadError(range, reason));
+  }, [runLatestRead, readStats, range, handleReadError]);
+
+  // 写操作 bump version 后的自动补读：锁占用时跳过本轮，失败不自动重试。
+  const versionRef = useRef(version);
+  useEffect(() => {
+    if (versionRef.current === version) {
+      return;
+    }
+    versionRef.current = version;
+    void runRead(readStats).catch((reason) => handleReadError(range, reason));
+  }, [version, runRead, readStats, range, handleReadError]);
+
+  useRegisterRefresh(async () => {
+    const startedRange = range;
+    try {
+      await readStats();
+    } catch (reason: unknown) {
+      handleReadError(startedRange, reason);
+    }
+  });
 
   // 柱高按「每周完成量」定标：卡片的标题和总数都只看 completedCount，所以分母也取它。
   const maxCompleted = Math.max(...weeks.map((week) => week.completedCount), 1);
@@ -61,7 +110,8 @@ export function StatsPage() {
   return (
     <section className="page page-stats">
       <h2 className="page-title">统计复盘</h2>
-      <p className="page-description">按周看完成量，调整抽取数量与节奏。完成数不含固定项打卡。</p>
+      <p className="page-description" ref={descRef}>按周看完成量，调整抽取数量与节奏。完成数不含固定项打卡。</p>
+      <RefreshErrorNotice message={refreshError} afterRef={descRef} />
 
       <div className="row">
         {RANGES.map((option) => (

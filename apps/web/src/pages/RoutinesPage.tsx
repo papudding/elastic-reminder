@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cycle, Task } from '@elastic-reminder/domain';
 import { toUserMessage, weekdayOf } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { daysBefore, localDate } from '../app/format';
-import { useRefresh } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContext';
 import { useLoading } from '../app/LoadingContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 
 const SKIP_WINDOW_DAYS = 30;
 
@@ -54,8 +55,14 @@ export function RoutinesPage() {
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
   const [pendingDemote, setPendingDemote] = useState<Task | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  // 语义占位：规格要求维护「已成功加载过」标记（首次成功后置 true、失败不复位）；
+  // 本页首屏失败与刷新失败共用同一条 RefreshErrorNotice（UI 规格 §5.3），当前不参与分支判断。
+  const [, setHasLoaded] = useState(false);
+  const descRef = useRef<HTMLParagraphElement | null>(null);
+  const runRead = useTabRead();
 
-  const load = useCallback(async () => {
+  const readRoutines = useCallback(async () => {
     const today = localDate();
     const from = daysBefore(today, SKIP_WINDOW_DAYS - 1);
     const [list, counts, settings] = await Promise.all([
@@ -66,23 +73,40 @@ export function RoutinesPage() {
     setRoutines(list);
     setSkips(Object.fromEntries(counts.map((item) => [item.taskId, item.count])));
     setThreshold(settings.skipSuggestThreshold);
+    setHasLoaded(true);
+    setRefreshError(null);
   }, [container]);
 
-  useRefreshOnChat(() => { void load(); });
+  const handleReadError = useCallback((reason: unknown) => {
+    setRefreshError(toUserMessage(reason));
+  }, []);
 
+  // 对话后自动补读：锁占用时按 R-12 跳过本轮。
+  useRefreshOnChat(() => { void runRead(readRoutines).catch(handleReadError); });
+
+  // 首次进入与写操作 bump version 后自动补读：锁占用时按 R-12 跳过本轮。
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
-  }, [load, version]);
+    void runRead(readRoutines).catch(handleReadError);
+  }, [runRead, readRoutines, handleReadError, version]);
+
+  useRegisterRefresh(async () => {
+    try {
+      await readRoutines();
+    } catch (reason: unknown) {
+      handleReadError(reason);
+    }
+  });
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
       await withLoading(action);
-      setError(null);
-      await load();
-      bump();
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
+      return;
     }
+    setError(null);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
+    bump();
   }
 
   const keyword = query.trim().toLowerCase();
@@ -96,7 +120,8 @@ export function RoutinesPage() {
   return (
     <section className="page page-routines">
       <h2 className="page-title">每日固定项</h2>
-      <p className="page-description">按天或按周重复的打卡，固定出现在今日列表最前，不占抽取名额。</p>
+      <p className="page-description" ref={descRef}>按天或按周重复的打卡，固定出现在今日列表最前，不占抽取名额。</p>
+      <RefreshErrorNotice message={refreshError} afterRef={descRef} />
 
       <input
         className="input search-input"

@@ -19,7 +19,7 @@ import { localDate } from '../app/format';
 import { chineseDateLabel } from '../app/dateLabel';
 import { pickReplacement } from '../app/quickSwap';
 import type { AckInfo } from '../data/ackClient';
-import { useRefresh } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
 import { conflictIds, nextFreeStart } from '../app/conflicts';
 import { useDialogA11y } from '../app/useDialogA11y';
@@ -32,6 +32,7 @@ import { TodayCard } from '../components/TodayCard';
 import { TodaySkeleton } from '../components/TodaySkeleton';
 import { DrawingCard } from '../components/DrawingCard';
 import { ErrorPanel } from '../components/ErrorPanel';
+import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 import type { TimelineEntry } from '../app/timeline';
 
 const CYCLE_OPTIONS: { value: Cycle | null; label: string }[] = [
@@ -80,6 +81,11 @@ export function TodayPage() {
   const [error, setError] = useState<string | null>(null);
   /** 读失败说「连不上服务端」，写失败只是这次没成功，别混成一句。 */
   const [errorKind, setErrorKind] = useState<'load' | 'action'>('load');
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const errorKindRef = useRef<'load' | 'action'>('load');
+  const readyRef = useRef(false);
+  const pageMetaRef = useRef<HTMLParagraphElement | null>(null);
+  const runRead = useTabRead();
   const [overdue, setOverdue] = useState<{
     date: string;
     countedToday: number;
@@ -157,31 +163,66 @@ export function TodayPage() {
     setReplaceTarget(null),
   );
 
-  const load = useCallback(async () => {
+  const readToday = useCallback(async () => {
     // 一个聚合接口拿全：排布、今日条目、日上下文、任务、统计、确认账本。
     const page = await fetchTodayPage(date);
     const todayItems = page.items as TodayItem[];
     const dayContext = page.context as DayContext;
     const allTasks = page.tasks as Task[];
     const ackList = page.acks as AckInfo[];
+    const nextItems = todayItems.filter(
+      (item) =>
+        item.entry.source !== 'routine' ||
+        isRoutineTaskActive(item.task, date, dayContext),
+    );
     setAcks(new Map(ackList.map((record) => [record.entryId, record])));
     setDoneToday(page.doneToday);
-    setItems(
-      todayItems.filter(
-        (item) =>
-          item.entry.source !== 'routine' ||
-          isRoutineTaskActive(item.task, date, dayContext),
-      ),
-    );
+    setItems(nextItems);
     setContext(dayContext);
     setScheduling((page.settings as Settings | null | undefined) ?? null);
     setChildren(groupChildren(allTasks));
+    readyRef.current = true;
     setReady(true);
+    setRefreshError(null);
+    if (errorKindRef.current === 'load') {
+      setError(null);
+    }
+  }, [date]);
+
+  const handleReadFailure = useCallback((reason: unknown) => {
+    const message = toUserMessage(reason);
+    if (readyRef.current) {
+      setRefreshError(message);
+      return;
+    }
+    errorKindRef.current = 'load';
+    setErrorKind('load');
+    setError(message);
+  }, []);
+
+  const showActionError = useCallback((reason: unknown) => {
+    errorKindRef.current = 'action';
+    setErrorKind('action');
+    setError(toUserMessage(reason));
+  }, []);
+
+  const readAcks = useCallback(async () => {
+    const list = await container.ack.list(date);
+    setAcks(new Map(list.map((record) => [record.entryId, record])));
   }, [container, date]);
 
   // 别的地方写了数据（快速记一条等）会 bump version；只在它变化时补一次读，首次挂载不重复读。
   const versionRef = useRef(version);
-  useRefreshOnChat(() => { void load(); });
+  // 对话后自动补读：锁占用时按 R-12 跳过本轮。
+  useRefreshOnChat(() => { void runRead(readToday).catch(handleReadFailure); });
+
+  useRegisterRefresh(async () => {
+    try {
+      await readToday();
+    } catch (reason: unknown) {
+      handleReadFailure(reason);
+    }
+  });
 
   // 逾期提示：服务端 24:00 结算过今天是哪些条；同一天点过「知道了」就不再弹。
   useEffect(() => {
@@ -207,31 +248,32 @@ export function TodayPage() {
     };
   }, [date]);
 
+  // 写操作 bump version 后自动补读：锁占用时按 R-12 跳过本轮。
   useEffect(() => {
     if (versionRef.current === version) {
       return;
     }
     versionRef.current = version;
-    void withLoading(load).catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })());
-  }, [version, load]);
+    void withLoading(() => runRead(readToday)).catch(handleReadFailure);
+  }, [version, withLoading, runRead, readToday, handleReadFailure]);
 
-  // 首次进入：服务端 /api/page/today 内部已经做完 openDay + 排布，一个来回就够。
+  // 首次进入：服务端 /api/page/today 内部已经做完 openDay + 排布，一个来回就够；锁占用时按 R-12 跳过本轮。
   useEffect(() => {
-    void withLoading(load).catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })());
-  }, [load]);
+    void withLoading(() => runRead(readToday)).catch(handleReadFailure);
+  }, [withLoading, runRead, readToday, handleReadFailure]);
 
-  // 页签切回今日时后台补一次读，界面先用旧数据顶着。
+  // 页签切回今日时后台补一次读（锁占用时按 R-12 跳过本轮），界面先用旧数据顶着。
   useEffect(() => {
     function onShown(event: Event): void {
       if ((event as CustomEvent<string>).detail !== 'today') {
         return;
       }
       // 后台补数据不弹遮罩：遮罩只在用户主动操作时要，否则每次切换都闪一下。
-      void load().catch(() => undefined);
+      void runRead(readToday).catch(handleReadFailure);
     }
     window.addEventListener('app:tab-shown', onShown);
     return () => window.removeEventListener('app:tab-shown', onShown);
-  }, [load]);
+  }, [runRead, readToday, handleReadFailure]);
 
   // 页面保活后从后台回来（手机切回 App、浏览器页签重新可见）不会自己重读；
   // 到点提醒是服务端在后台落的账，回来时补一次读，别等切页签才看到「确认开始」。
@@ -247,7 +289,8 @@ export function TodayPage() {
         return;
       }
       lastVisibleRefresh.current = nowMs;
-      void load().catch(() => undefined);
+      // 回到前台自动补读：锁占用时按 R-12 跳过本轮。
+      void runRead(readToday).catch(handleReadFailure);
     }
     document.addEventListener('visibilitychange', refreshWhenVisible);
     window.addEventListener('focus', refreshWhenVisible);
@@ -255,7 +298,7 @@ export function TodayPage() {
       document.removeEventListener('visibilitychange', refreshWhenVisible);
       window.removeEventListener('focus', refreshWhenVisible);
     };
-  }, [load]);
+  }, [runRead, readToday, handleReadFailure]);
 
   // 页面一直开着时，提醒到点后服务端才写确认账本；这里每 20 秒对一次账本，
   // 「已提醒 n/5」和「确认开始」不用等下一次切页签或重新打开。
@@ -264,35 +307,32 @@ export function TodayPage() {
       if (document.visibilityState !== 'visible') {
         return;
       }
-      void container.ack
-        .list(date)
-        .then((list) => setAcks(new Map(list.map((record) => [record.entryId, record]))))
-        .catch(() => undefined);
+      void runRead(readAcks).catch(() => undefined);
     }, 20_000);
     return () => window.clearInterval(timer);
-  }, [container, date]);
+  }, [runRead, readAcks]);
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
       await action();
-      setError(null);
-      await load();
-      bump();
     } catch (reason: unknown) {
-      setErrorKind('action');
-      setError(toUserMessage(reason));
+      showActionError(reason);
+      return;
     }
+    setError(null);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
+    bump();
   }
 
   /** 固定项到点提醒：在页面上补一次「确认开始」。 */
   async function confirmStart(entryId: string): Promise<void> {
     try {
       await container.ack.confirm(date, entryId);
-      await load();
     } catch (reason: unknown) {
-      setErrorKind('action');
-      setError(toUserMessage(reason));
+      showActionError(reason);
+      return;
     }
+    await runRead(readToday).catch(handleReadFailure);
   }
 
   /** FR-91：下拉换一条——从库里挑第一条不在今日列表的换进来。 */
@@ -431,15 +471,14 @@ export function TodayPage() {
   const addSubtask = async (item: TodayItem, title: string): Promise<boolean> => {
     try {
       await container.taskPool.addSubtask(item.task.id, { title, kind: item.task.kind });
-      setError(null);
-      await load();
-      bump();
-      return true;
     } catch (reason: unknown) {
-      setErrorKind('action');
-      setError(toUserMessage(reason));
+      showActionError(reason);
       return false;
     }
+    setError(null);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
+    bump();
+    return true;
   };
 
   const routineItems = items
@@ -553,9 +592,10 @@ export function TodayPage() {
               今日完成
             </button>
           </div>
-          <p className="page-meta">
+          <p className="page-meta" ref={pageMetaRef}>
             待办 {items.length} 条 · 今日完成 {doneToday} 条 · 固定项 {fixedCount} 条
           </p>
+          <RefreshErrorNotice message={refreshError} afterRef={pageMetaRef} />
 
           <div className="view-switch" role="group" aria-label="今日视图">
             {(['list', 'timeline'] as TodayView[]).map((option) => (
@@ -642,11 +682,13 @@ export function TodayPage() {
         <ErrorPanel
           message={error}
           title={errorKind === 'action' ? '这次操作没成功' : undefined}
-          onRetry={() =>
-            void withLoading(load)
-              .then(() => setError(null))
-              .catch((reason: unknown) => (() => { setErrorKind('load'); setError(toUserMessage(reason)); })())
-          }
+          onRetry={() => {
+            void withLoading(() => runRead(readToday))
+              .then((outcome) => {
+                if (outcome === 'done') setError(null);
+              })
+              .catch(handleReadFailure);
+          }}
         />
       )}
 

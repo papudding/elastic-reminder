@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BusyBlock, DayContext, Task } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { useContainer } from '../app/ContainerContext';
-import { useRefresh } from '../app/RefreshContext';
+import { useRefresh, useRegisterRefresh, useTabLatestRead, useTabRead } from '../app/RefreshContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
 import { splitEndedBlocks, upcomingRows } from '../app/ended';
@@ -11,6 +11,7 @@ import { DayTimeline } from '../components/DayTimeline';
 import { DateStrip } from '../components/DateStrip';
 import { PageColumns } from '../components/PageColumns';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 
 const UPCOMING_DAYS = 7;
 
@@ -66,7 +67,13 @@ const EMPTY_DRAFT: Draft = {
 export function SchedulePage() {
   const container = useContainer();
   const { version, bump } = useRefresh();
-  const [date, setDate] = useState(() => localDate());
+  const [date, setDateState] = useState(() => localDate());
+  // 参数变更同步刷新最新日期引用：旧日期发起、尚未返回的读取据此判定过期，不写回新日期状态。
+  const latestDateRef = useRef(date);
+  const setDate = useCallback((next: string) => {
+    latestDateRef.current = next;
+    setDateState(next);
+  }, []);
   /** 每分钟对一次表：到点的日程自己从列表里收起来，不用手动刷新。 */
   const [now, setNow] = useState(currentTime);
   const [contexts, setContexts] = useState<DayContext[]>([]);
@@ -90,7 +97,14 @@ export function SchedulePage() {
   const [formOpen, setFormOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<BusyBlock | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  // 语义占位：规格要求维护「已成功加载过」标记（首次成功后置 true、失败不复位）；
+  // 本页首屏失败与刷新失败共用同一条 RefreshErrorNotice（UI 规格 §5.3），当前不参与分支判断。
+  const [, setHasLoaded] = useState(false);
   const [dueTasks, setDueTasks] = useState<Task[]>([]);
+  const descRef = useRef<HTMLParagraphElement | null>(null);
+  const runRead = useTabRead();
+  const runLatestRead = useTabLatestRead();
 
   // 「加一段」在表单收起时也能点：表单刚挂载时 ref 还是 null，展开后再把光标放进标题。
   useEffect(() => {
@@ -98,33 +112,74 @@ export function SchedulePage() {
     titleRef.current?.focus({ preventScroll: true });
   }, [formOpen, editingId]);
 
-  const load = useCallback(async () => {
+  const readSchedule = useCallback(async () => {
     const today = localDate();
-    const range = await container.dayContext.listRange(today, shiftDate(today, UPCOMING_DAYS - 1));
+    const end = shiftDate(today, UPCOMING_DAYS - 1);
+    // 三路全部成功才一次性写入，失败不留下半更新。
+    const [range, current, pool] = await Promise.all([
+      container.dayContext.listRange(today, end),
+      container.dayContext.getContext(date),
+      container.taskPool.listPool(),
+    ]);
+    // 旧日期响应不得写回新日期界面；最新日期的读取由读锁待补读落地。
+    if (latestDateRef.current !== date) {
+      return;
+    }
     setContexts(range);
-    const current = await container.dayContext.getContext(date);
     setBlocks(current.busyBlocks);
     // 「接下来 7 天」里也把约期任务带上，一眼看全。
-    const end = shiftDate(today, UPCOMING_DAYS - 1);
-    const pool = await container.taskPool.listPool();
     setDueTasks(pool.filter((task) => task.dueDate && task.dueDate >= today && task.dueDate <= end));
+    setHasLoaded(true);
+    setRefreshError(null);
   }, [container, date]);
 
-  useRefreshOnChat(() => { void load(); });
+  // 旧日期读取的失败不写回新日期界面：只有失败读取对应的日期仍是当前最新日期时才显示错误条。
+  const handleReadError = useCallback((failedDate: string, reason: unknown) => {
+    if (latestDateRef.current !== failedDate) {
+      return;
+    }
+    setRefreshError(toUserMessage(reason));
+  }, []);
 
+  // 对话后自动补读：锁占用时按 R-12 跳过本轮。
+  useRefreshOnChat(() => {
+    void runRead(readSchedule).catch((reason) => handleReadError(date, reason));
+  });
+
+  // 日期变更驱动读取：必须落地最新日期；锁被占用时登记待补读，前一轮结束后自动补跑。
   useEffect(() => {
-    void load().catch((reason: unknown) => setError(toUserMessage(reason)));
-  }, [load, version]);
+    void runLatestRead(readSchedule).catch((reason) => handleReadError(date, reason));
+  }, [runLatestRead, readSchedule, date, handleReadError]);
+
+  // 写操作 bump version 后的自动补读：锁占用时跳过本轮，失败不自动重试。
+  const versionRef = useRef(version);
+  useEffect(() => {
+    if (versionRef.current === version) {
+      return;
+    }
+    versionRef.current = version;
+    void runRead(readSchedule).catch((reason) => handleReadError(date, reason));
+  }, [version, runRead, readSchedule, date, handleReadError]);
+
+  useRegisterRefresh(async () => {
+    const startedDate = date;
+    try {
+      await readSchedule();
+    } catch (reason: unknown) {
+      handleReadError(startedDate, reason);
+    }
+  });
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
       await action();
-      setError(null);
-      await load();
-      bump();
     } catch (reason: unknown) {
       setError(toUserMessage(reason));
+      return;
     }
+    setError(null);
+    // 写后由 version effect 经读锁重读一次；失败只显示刷新错误条，不自动重试。
+    bump();
   }
 
   const remindValue = draft.remind === '' ? null : Number(draft.remind);
@@ -250,7 +305,8 @@ export function SchedulePage() {
           加一段
         </button>
       </div>
-      <p className="page-description">会议、外出这类占时间的安排。这里维护，抽取和排布都会避开。</p>
+      <p className="page-description" ref={descRef}>会议、外出这类占时间的安排。这里维护，抽取和排布都会避开。</p>
+      <RefreshErrorNotice message={refreshError} afterRef={descRef} />
 
       <PageColumns
         railLabel="接下来 7 天"

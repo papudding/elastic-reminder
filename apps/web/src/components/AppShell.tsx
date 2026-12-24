@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { PRIMARY_TABS, type TabKey } from '../app/tabs';
 import { useReminderSync } from '../app/useReminderSync';
+import { useRefreshButton } from '../app/RefreshContext';
 import { DesktopSidebar } from './DesktopSidebar';
 import { DraggableFab } from './DraggableFab';
 import { ChatSheet } from './ChatSheet';
 import { QuickAddSheet } from './QuickAddSheet';
+import { RefreshButton } from './RefreshButton';
 import { TAB_ICONS } from './TabIcons';
 
 export type { TabKey } from '../app/tabs';
@@ -18,11 +20,20 @@ interface AppShellProps {
 export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const { busy, refresh } = useRefreshButton(activeTab);
 
   useReminderSync();
 
   return (
     <div className="app-shell">
+      {/* DOM 顺序在最前：手机端刷新 → AI → 正文，桌面端刷新 → 6 导航 → 页面正文。 */}
+      <div className="app-top-actions">
+        <RefreshButton busy={busy} onRefresh={refresh} />
+        <button type="button" className="header-action header-action-ai" onClick={() => setChatOpen(true)}>
+          AI
+        </button>
+      </div>
+
       <DesktopSidebar
         activeTab={activeTab}
         onSelect={onSelect}
@@ -32,11 +43,6 @@ export function AppShell({ activeTab, onSelect, children }: AppShellProps) {
 
       <header className="app-header">
         <h1>弹性任务清单</h1>
-        <div className="header-actions">
-          <button type="button" className="header-action header-action-ai" onClick={() => setChatOpen(true)}>
-            AI
-          </button>
-        </div>
       </header>
 
       <main className="app-main">{children}</main>

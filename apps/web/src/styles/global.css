@@ -5,6 +5,11 @@
 
   --shell: 600px;
 
+  /* 刷新入口与顶栏布局（只加布局值，不改既有颜色/字号 token） */
+  --refresh-mobile-width: 44px;
+  --refresh-mobile-gap: 12px;
+  --app-header-min-height: 51.6px;
+
   /* 纸与墨 */
   --desk: #e9e1d2;
   --paper: #f7f2e8;
@@ -115,6 +120,8 @@ select {
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--line);
+  /* AI 移入 .app-top-actions 后顶栏保持加入按钮前的基线高度。 */
+  min-height: calc(var(--app-header-min-height) + env(safe-area-inset-top));
 }
 
 .app-header h1 {
@@ -144,6 +151,72 @@ select {
 .header-action:hover {
   border-bottom-color: var(--ink);
   color: var(--ink);
+}
+
+/* ---------- 共用刷新入口（手机顶栏右侧；桌面由 desktop.css 移到侧栏顶部） ---------- */
+
+.app-top-actions {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  right: max(
+    calc(20px + env(safe-area-inset-right)),
+    calc(50% - var(--shell) / 2 + 20px + env(safe-area-inset-right))
+  );
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: var(--refresh-mobile-gap);
+}
+
+.app-refresh {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--refresh-mobile-width);
+  padding: 4px 0 3px;
+  border: none;
+  border-bottom: 1px solid var(--line-strong);
+  background: none;
+  color: var(--ink-2);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  line-height: inherit;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+/* 命中区纵向扩展，视觉高度不变；不横向扩展，避免与 AI 的 12px 间距重叠。 */
+.app-refresh::before {
+  content: '';
+  position: absolute;
+  inset: -9px 0;
+}
+
+.app-refresh:active {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+@media (hover: hover) {
+  .app-refresh:hover {
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+  }
+}
+
+.app-refresh[aria-busy='true'] {
+  cursor: progress;
+}
+
+.refresh-spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
 }
 
 .app-main {
@@ -1291,6 +1364,22 @@ select.input {
   color: var(--danger);
 }
 
+/* 刷新失败提示条：页内粘性；插入/移除时的滚动补偿见 RefreshErrorNotice。 */
+.notice.refresh-error {
+  position: sticky;
+  z-index: 2;
+  top: calc(var(--app-header-min-height) + env(safe-area-inset-top) + 8px);
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--danger-soft);
+  border-left: 2px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--danger);
+  font-size: var(--type-body);
+  line-height: 1.6;
+}
+
 /* ---------- 可重试的失败面板 ---------- */
 
 .error-panel {
@@ -1990,10 +2079,27 @@ select.input {
 /* ---------- 窄屏（iPhone 16 等 393–430 宽） ---------- */
 
 @media (max-width: 480px) {
+  :root {
+    --app-header-min-height: 60.4px;
+  }
+
   .app-header {
     padding-top: calc(10px + env(safe-area-inset-top));
     padding-right: calc(16px + env(safe-area-inset-right));
     padding-left: calc(16px + env(safe-area-inset-left));
+  }
+
+  .app-top-actions {
+    top: calc(10px + env(safe-area-inset-top));
+    right: max(
+      calc(16px + env(safe-area-inset-right)),
+      calc(50% - var(--shell) / 2 + 16px + env(safe-area-inset-right))
+    );
+  }
+
+  .app-refresh {
+    padding: 9px 0 8px;
+    font-size: 12.5px;
   }
 
   .app-main {

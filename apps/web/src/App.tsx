@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { registerNavigate } from './app/nav';
 import { ContainerProvider } from './app/ContainerContext';
 import { LoadingProvider } from './app/LoadingContext';
-import { RefreshProvider } from './app/RefreshContext';
+import { RefreshProvider, TabScope } from './app/RefreshContext';
 import { ToastProvider } from './app/ToastContext';
 import { AppShell, type TabKey } from './components/AppShell';
 import { AdminPage } from './pages/AdminPage';
@@ -53,7 +53,9 @@ export function App() {
               const active = key === tab;
               return (
                 <div key={key} className={active ? 'page-slot is-active' : 'page-slot'} hidden={!active}>
-                  <Page />
+                  <TabScope tab={key}>
+                    <Page />
+                  </TabScope>
                 </div>
               );
             })}
