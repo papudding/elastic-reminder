@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PoolHealth, TodayItem, WeeklyCompletion } from '@elastic-reminder/domain';
+import type { PoolHealth, RoutineCheckinReport, TodayItem, WeeklyCompletion } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { barHeight } from '../app/barGeometry';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
+import {
+  ROUTINE_STATUS_LABELS,
+  ROUTINE_TODAY_STATUS_LABELS,
+  formatCheckinRate,
+  formatCheckinTime,
+} from '../app/routineCheckins';
 import { useRefresh, useRegisterRefresh, useTabLatestRead, useTabRead } from '../app/RefreshContext';
 import { PageColumns } from '../components/PageColumns';
 import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 
 const RANGES = [4, 8, 12];
+const ROUTINE_RANGES = [7, 30] as const;
+type RoutineRange = (typeof ROUTINE_RANGES)[number];
+type StatsTab = 'stats' | 'today' | 'routines';
 
-/** FR-80 / FR-81：按周完成量与库健康度。 */
+/** FR-80 / FR-81：按周完成量与库健康度；新增固定项打卡统计与逐日明细。 */
 export function StatsPage() {
   const container = useContainer();
   const { version, bump } = useRefresh();
   const [weeks, setWeeks] = useState<WeeklyCompletion[]>([]);
-  const [tab, setTab] = useState<'stats' | 'today'>('stats');
+  const [tab, setTabState] = useState<StatsTab>('stats');
+  const tabRef = useRef<StatsTab>('stats');
   const [health, setHealth] = useState<PoolHealth | null>(null);
   const [range, setRangeState] = useState(4);
   // 参数变更同步刷新最新范围引用：旧范围发起、尚未返回的读取据此判定过期，不写回新范围状态。
@@ -32,6 +42,16 @@ export function StatsPage() {
   const [, setHasLoaded] = useState(false);
   const [checkedIn, setCheckedIn] = useState<TodayItem[]>([]);
   const descRef = useRef<HTMLParagraphElement | null>(null);
+  const routineAnchorRef = useRef<HTMLHeadingElement | null>(null);
+
+  const [routineRange, setRoutineRange] = useState<RoutineRange>(7);
+  const routineRangeRef = useRef<RoutineRange>(7);
+  const [routineReport, setRoutineReport] = useState<RoutineCheckinReport | null>(null);
+  const [routineLoading, setRoutineLoading] = useState(false);
+  const [routineError, setRoutineError] = useState<string | null>(null);
+  // 固定项读取的单调序号：进入/离开页签、切换范围、重读都自增，旧响应据此整次丢弃。
+  const routineSeqRef = useRef(0);
+
   const runRead = useTabRead();
   const runLatestRead = useTabLatestRead();
 
@@ -75,8 +95,98 @@ export function StatsPage() {
     setRefreshError(null);
   }, [container, range]);
 
+  const readRoutines = useCallback(
+    async (requestedRange: RoutineRange, seq: number): Promise<void> => {
+      try {
+        const report = await container.stats.routineCheckins(localDate(), requestedRange);
+        if (
+          tabRef.current !== 'routines' ||
+          routineSeqRef.current !== seq ||
+          routineRangeRef.current !== requestedRange
+        ) {
+          return;
+        }
+        setRoutineReport(report);
+        setRoutineLoading(false);
+        setRoutineError(null);
+      } catch (reason: unknown) {
+        if (
+          tabRef.current !== 'routines' ||
+          routineSeqRef.current !== seq ||
+          routineRangeRef.current !== requestedRange
+        ) {
+          return;
+        }
+        setRoutineLoading(false);
+        setRoutineError(toUserMessage(reason));
+      }
+    },
+    [container],
+  );
+
+  const beginRoutineRead = useCallback(
+    (nextRange: RoutineRange): void => {
+      const seq = routineSeqRef.current + 1;
+      routineSeqRef.current = seq;
+      routineRangeRef.current = nextRange;
+      setRoutineRange(nextRange);
+      setRoutineReport(null);
+      setRoutineError(null);
+      setRoutineLoading(true);
+      void readRoutines(nextRange, seq);
+    },
+    [readRoutines],
+  );
+
+  const rereadRoutines = useCallback((): Promise<void> => {
+    const seq = routineSeqRef.current + 1;
+    routineSeqRef.current = seq;
+    const requestedRange = routineRangeRef.current;
+    // 写后重读/刷新保留已展示内容与错误条；只有既无内容也无错误时才显示加载占位。
+    if (routineReport === null && routineError === null) {
+      setRoutineLoading(true);
+    }
+    return readRoutines(requestedRange, seq);
+  }, [readRoutines, routineReport, routineError]);
+
+  const selectTab = useCallback(
+    (next: StatsTab): void => {
+      const previous = tabRef.current;
+      if (next === previous) {
+        return;
+      }
+      tabRef.current = next;
+      setTabState(next);
+      if (next === 'routines') {
+        beginRoutineRead(7);
+        return;
+      }
+      if (previous === 'routines') {
+        routineSeqRef.current += 1;
+        setRoutineReport(null);
+        setRoutineError(null);
+        setRoutineLoading(false);
+      }
+    },
+    [beginRoutineRead],
+  );
+
+  const selectRoutineRange = useCallback(
+    (next: RoutineRange): void => {
+      if (tabRef.current !== 'routines' || routineRangeRef.current === next) {
+        return;
+      }
+      beginRoutineRead(next);
+    },
+    [beginRoutineRead],
+  );
+
   // 对话后自动补读：锁占用时按 R-12 跳过本轮。
   useRefreshOnChat(() => {
+    if (tabRef.current === 'routines') {
+      void runRead(() => rereadRoutines());
+      return;
+    }
     void runRead(readStats).catch((reason) => handleReadError(range, reason));
   });
 
@@ -92,10 +202,18 @@ export function StatsPage() {
       return;
     }
     versionRef.current = version;
+    if (tabRef.current === 'routines') {
+      void runRead(() => rereadRoutines());
+      return;
+    }
     void runRead(readStats).catch((reason) => handleReadError(range, reason));
-  }, [version, runRead, readStats, range, handleReadError]);
+  }, [version, runRead, readStats, range, handleReadError, rereadRoutines]);
 
   useRegisterRefresh(async () => {
+    if (tabRef.current === 'routines') {
+      await rereadRoutines();
+      return;
+    }
     const startedRange = range;
     try {
       await readStats();
@@ -111,20 +229,22 @@ export function StatsPage() {
     <section className="page page-stats">
       <h2 className="page-title">统计复盘</h2>
       <p className="page-description" ref={descRef}>按周看完成量，调整抽取数量与节奏。完成数不含固定项打卡。</p>
-      <RefreshErrorNotice message={refreshError} afterRef={descRef} />
+      <RefreshErrorNotice message={tab === 'routines' ? null : refreshError} afterRef={descRef} />
 
-      <div className="row">
-        {RANGES.map((option) => (
-          <button
-            key={option}
-            type="button"
-            className={range === option ? 'chip chip-on' : 'chip'}
-            onClick={() => setRange(option)}
-          >
-            近 {option} 周
-          </button>
-        ))}
-      </div>
+      {tab !== 'routines' && (
+        <div className="row">
+          {RANGES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={range === option ? 'chip chip-on' : 'chip'}
+              onClick={() => setRange(option)}
+            >
+              近 {option} 周
+            </button>
+          ))}
+        </div>
+      )}
 
       {error !== null && <p className="notice notice-error">{error}</p>}
 
@@ -134,7 +254,7 @@ export function StatsPage() {
           role="tab"
           aria-selected={tab === 'stats'}
           className={tab === 'stats' ? 'chip chip-on' : 'chip'}
-          onClick={() => setTab('stats')}
+          onClick={() => selectTab('stats')}
         >
           统计
         </button>
@@ -143,11 +263,88 @@ export function StatsPage() {
           role="tab"
           aria-selected={tab === 'today'}
           className={tab === 'today' ? 'chip chip-on' : 'chip'}
-          onClick={() => setTab('today')}
+          onClick={() => selectTab('today')}
         >
           今天打过的卡 {checkedIn.length}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'routines'}
+          className={tab === 'routines' ? 'chip chip-on' : 'chip'}
+          onClick={() => selectTab('routines')}
+        >
+          固定项打卡
+        </button>
       </div>
+
+      {tab === 'routines' && (
+        <>
+          <div className="row" role="group" aria-label="固定项打卡范围">
+            {ROUTINE_RANGES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={routineRange === option ? 'chip chip-on' : 'chip'}
+                onClick={() => selectRoutineRange(option)}
+              >
+                近 {option} 天
+              </button>
+            ))}
+          </div>
+          <h3 className="section-title" ref={routineAnchorRef}>固定项打卡</h3>
+          <RefreshErrorNotice message={routineError} afterRef={routineAnchorRef} />
+          {routineLoading && routineReport === null ? (
+            <>
+              <p className="sr-only">正在读取固定项打卡记录…</p>
+              <div className="today-skeleton" aria-hidden="true">
+                {[0, 1, 2].map((index) => (
+                  <div key={index} className="card skeleton-card">
+                    <div className="skeleton-block skeleton-line" />
+                    <div className="skeleton-block skeleton-line skeleton-line-short" />
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : routineReport === null ? null : routineReport.summaries.length === 0 ? (
+            <div className="empty-state">近 {routineRange} 天没有固定项打卡记录</div>
+          ) : (
+            <>
+              <h3 className="section-title">固定项汇总</h3>
+              <ul className="routine-summary-list">
+                {routineReport.summaries.map((summary) => (
+                  <li key={summary.taskId} className="card">
+                    <div className="card-head card-head-static">
+                      <span className="muted">今日状态</span>
+                      <span className="badge">{ROUTINE_TODAY_STATUS_LABELS[summary.todayStatus]}</span>
+                      <span className="muted">打卡率 {formatCheckinRate(summary.completionRate)}</span>
+                    </div>
+                    <h4 className="card-title">{summary.title}</h4>
+                    <p className="routine-metrics">
+                      <span>应打卡 <strong>{summary.dueDays}</strong> 天</span>
+                      <span>已打卡 <strong>{summary.completedDays}</strong> 天</span>
+                      <span>未打卡 <strong>{summary.missedDays}</strong> 天</span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <h3 className="section-title">逐日明细</h3>
+              <ul className="undo-list">
+                {routineReport.details.map((detail) => (
+                  <li key={`${detail.taskId}:${detail.date}`} className="undo-row routine-detail-row">
+                    <span className="routine-detail-date">{detail.date}</span>
+                    <span className="undo-title">{detail.title}</span>
+                    <span className="badge">{ROUTINE_STATUS_LABELS[detail.status]}</span>
+                    {detail.status === 'completed' && detail.completedAt !== null && (
+                      <span className="routine-detail-time">{formatCheckinTime(detail.completedAt)}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
 
       {tab === 'today' && (
       <>
