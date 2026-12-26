@@ -23,6 +23,7 @@ import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContex
 import { groupChildren } from '../app/tasks';
 import { conflictIds, nextFreeStart } from '../app/conflicts';
 import { useDialogA11y } from '../app/useDialogA11y';
+import { useHapticFeedback } from '../app/useHapticFeedback';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { packPointEntries } from '../app/timeline';
 import { DayTimeline } from '../components/DayTimeline';
@@ -71,6 +72,7 @@ function currentTime(): string {
 
 export function TodayPage() {
   const container = useContainer();
+  const { trigger: onHaptic } = useHapticFeedback();
   const { run: withLoading } = useLoading();
   const { version, bump } = useRefresh();
   const [date] = useState(() => localDate());
@@ -851,6 +853,7 @@ export function TodayPage() {
               group
               items={routineItems}
               acks={acks}
+              onHaptic={onHaptic}
               onCheck={checkIn}
               onSkip={(item) => void run(() => container.today.skipEntry(date, item.entry.id))}
               onConfirmStart={(entryId) => void confirmStart(entryId)}
@@ -868,6 +871,7 @@ export function TodayPage() {
               >
                 <TodayCard
                   item={item}
+                  onHaptic={onHaptic}
                   subtasks={children[item.task.id] ?? []}
                   onComplete={() => checkIn(item)}
                   onRequestComplete={(progress) => requestComplete(item, progress)}

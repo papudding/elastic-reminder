@@ -5,6 +5,7 @@ import { clampProgress, progressToast, saveFailureMessage } from '../app/progres
 import { QUICK_SWAP_DISTANCE } from '../app/quickSwap';
 import { canRemoveSubtask } from '../app/tasks';
 import { useToast } from '../app/ToastContext';
+import type { HapticTrigger } from '../app/useHapticFeedback';
 import type { AckInfo } from '../data/ackClient';
 
 const SOURCE_LABEL: Record<TodayItem['entry']['source'], string> = {
@@ -26,6 +27,7 @@ function hhmmOf(iso: string | null): string {
 
 interface TodayCardProps {
   item: TodayItem;
+  onHaptic: HapticTrigger;
   subtasks: Task[];
   onComplete: () => void;
   onRequestComplete: (progress: number) => void;
@@ -51,6 +53,7 @@ interface TodayCardProps {
 /** FR-90 / FR-91：打开即可操作的单列卡片。 */
 export function TodayCard({
   item,
+  onHaptic,
   subtasks,
   onComplete,
   onRequestComplete,
@@ -486,10 +489,24 @@ export function TodayCard({
           <>
             {subtasks.length === 0 && (
               <>
-                <button type="button" className="btn" onClick={() => bumpProgress(-10)}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={(event) => {
+                    onHaptic('progress-down', event.currentTarget);
+                    bumpProgress(-10);
+                  }}
+                >
                   −10
                 </button>
-                <button type="button" className="btn" onClick={() => bumpProgress(10)}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={(event) => {
+                    onHaptic('progress-up', event.currentTarget);
+                    bumpProgress(10);
+                  }}
+                >
                   +10
                 </button>
               </>
@@ -499,7 +516,14 @@ export function TodayCard({
               className="btn btn-primary"
               disabled={closing || mode === 'blocked'}
               title={mode === 'blocked' ? blockedTitle : undefined}
-              onClick={mode === 'confirm-fill' ? () => void requestComplete() : () => void finish()}
+              onClick={(event) => {
+                onHaptic('complete', event.currentTarget);
+                if (mode === 'confirm-fill') {
+                  void requestComplete();
+                } else {
+                  void finish();
+                }
+              }}
             >
               完成
             </button>

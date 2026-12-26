@@ -2,9 +2,11 @@ import { useState } from 'react';
 import type { TodayItem } from '@elastic-reminder/domain';
 import type { AckInfo } from '../data/ackClient';
 import { needsStartConfirm, splitStartConfirm } from '../app/routineOrder';
+import type { HapticTrigger } from '../app/useHapticFeedback';
 
 interface RoutineChecklistProps {
   items: TodayItem[];
+  onHaptic: HapticTrigger;
   /** 有分类时按分类分段显示，未分类排最后。 */
   group?: boolean;
   acks: Map<string, AckInfo>;
@@ -32,7 +34,15 @@ function clockOf(iso: string | null): string {
 }
 
 /** 固定项多了以后，一条卡片一个太占地；这里收成一张打卡清单。 */
-export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, onConfirmStart }: RoutineChecklistProps) {
+export function RoutineChecklist({
+  items,
+  group = false,
+  acks,
+  onCheck,
+  onSkip,
+  onConfirmStart,
+  onHaptic,
+}: RoutineChecklistProps) {
   const [pendingSkip, setPendingSkip] = useState<string | null>(null);
   // 每个分类各自可折叠，记住哪些被手动收起。
   const [closed, setClosed] = useState<string[]>(() => {
@@ -107,11 +117,23 @@ export function RoutineChecklist({ items, group = false, acks, onCheck, onSkip, 
             </div>
             <div className="routine-actions">
               {showConfirm && (
-                <button className="btn btn-sm" onClick={() => onConfirmStart(item.entry.id)}>
+                <button
+                  className="btn btn-sm"
+                  onClick={(event) => {
+                    onHaptic('confirm-start', event.currentTarget);
+                    onConfirmStart(item.entry.id);
+                  }}
+                >
                   确认开始
                 </button>
               )}
-              <button className="btn btn-sm routine-hit" onClick={() => onCheck(item)}>
+              <button
+                className="btn btn-sm routine-hit"
+                onClick={(event) => {
+                  onHaptic('check-in', event.currentTarget);
+                  onCheck(item);
+                }}
+              >
                 打卡
               </button>
               {pendingSkip === item.entry.id ? (
