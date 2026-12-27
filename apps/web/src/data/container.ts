@@ -46,7 +46,7 @@ const READ_METHODS: Record<string, readonly string[]> = {
   today: ['getToday'],
   settings: ['getSettings'],
   dayContext: ['getContext'],
-  stats: ['weeklyCompletion', 'poolHealth'],
+  stats: ['weeklyCompletion', 'poolHealth', 'routineCheckins'],
   schedule: ['biasFor'],
   stale: ['listRemindCandidates', 'inspect'],
   routines: ['listRoutines', 'skipCounts'],

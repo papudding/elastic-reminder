@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TodayEntry } from '@elastic-reminder/domain';
 import { createContainer } from '../src/data/container';
+import type { HttpRequest } from '../src/data/httpClient';
 import { openLocalDatabase } from '../src/data/indexedDb/database';
 import { IndexedDbDayPlanRepository } from '../src/data/indexedDb/repositories';
 import { createFakeServer, type FakeServer } from './fakeServer';
@@ -381,5 +382,171 @@ describe('AI 抽取不卡住界面队列', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe('固定项打卡统计（R-15）', () => {
+  it('routineCheckins 在途时写调用不被排到后面（TC-33）', async () => {
+    let releaseRead: (() => void) | undefined;
+    const readGate = new Promise<void>((resolve) => {
+      releaseRead = resolve;
+    });
+    const events: string[] = [];
+    const request: HttpRequest = async (path, init = {}) => {
+      const method = init.method ?? 'GET';
+      if (path.startsWith('/day-plans')) {
+        events.push('read-start');
+        await readGate;
+        events.push('read-end');
+        return [] as never;
+      }
+      if (path.startsWith('/tasks')) {
+        if (method === 'GET') {
+          events.push('write-list');
+          return [] as never;
+        }
+        if (method === 'POST') {
+          events.push('write-post');
+          return JSON.parse(String(init.body)) as never;
+        }
+      }
+      throw new Error(`unexpected ${method} ${path}`);
+    };
+    const container = await createContainer({ request });
+    const routinePromise = container.stats.routineCheckins('2026-12-20', 7);
+    const writePromise = container.taskPool.createTask({ title: '写任务', kind: 'flexible', weight: 'light' });
+    const outcome = await Promise.race([
+      writePromise.then(() => 'done' as const),
+      new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 100)),
+    ]);
+    try {
+      expect(outcome).toBe('done');
+      expect(events).not.toContain('read-end');
+    } finally {
+      releaseRead?.();
+    }
+    await routinePromise;
+    expect(events.indexOf('write-post')).toBeLessThan(events.indexOf('read-end'));
+  });
+
+  it('写调用在途时 routineCheckins 等待写完成再读（TC-34）', async () => {
+    let releaseWrite: (() => void) | undefined;
+    const writeGate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    let postStarted: (() => void) | undefined;
+    const postStartedPromise = new Promise<void>((resolve) => {
+      postStarted = resolve;
+    });
+    const events: string[] = [];
+    const request: HttpRequest = async (path, init = {}) => {
+      const method = init.method ?? 'GET';
+      if (path.startsWith('/tasks')) {
+        if (method === 'GET') {
+          events.push('write-list');
+          return [] as never;
+        }
+        if (method === 'POST') {
+          events.push('write-post-start');
+          postStarted?.();
+          await writeGate;
+          events.push('write-post-end');
+          return JSON.parse(String(init.body)) as never;
+        }
+      }
+      if (path.startsWith('/day-plans')) {
+        events.push('read-start');
+        return [] as never;
+      }
+      throw new Error(`unexpected ${method} ${path}`);
+    };
+    const container = await createContainer({ request });
+    const writePromise = container.taskPool.createTask({ title: '先写', kind: 'flexible', weight: 'light' });
+    await postStartedPromise;
+    const routinePromise = container.stats.routineCheckins('2026-12-20', 7);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(events).not.toContain('read-start');
+    releaseWrite?.();
+    await writePromise;
+    const report = await routinePromise;
+    expect(report.summaries).toEqual([]);
+    expect(events.indexOf('write-post-end')).toBeLessThan(events.indexOf('read-start'));
+  });
+
+  it('经既有 /api/repos 组合 day-plans 与 tasks?ids（TC-35）', async () => {
+    const container = await newContainer();
+    const routine = await container.routines.createRoutine({
+      title: '统计固定项',
+      kind: 'routine',
+      cycle: 'daily',
+    });
+    const date = '2027-01-15';
+    await server.dayPlans.save({
+      date,
+      entries: [
+        {
+          id: 'routine-entry-1',
+          date,
+          taskId: routine.id,
+          source: 'routine',
+          order: 0,
+          recommendedSlot: null,
+          suggestedSlot: null,
+          completedAt: null,
+          skippedAt: null,
+          closedAt: null,
+          slotIgnored: false,
+          aiReason: '',
+          createdAt: `${date}T01:00:00.000Z`,
+        },
+      ],
+    });
+    const paths: string[] = [];
+    const recorded: HttpRequest = async (path, init) => {
+      paths.push(path);
+      return server.request(path, init);
+    };
+    const recordedContainer = await createContainer({ request: recorded });
+
+    const report = await recordedContainer.stats.routineCheckins(date, 7);
+
+    expect(paths).toEqual([
+      '/day-plans?from=2027-01-09&to=2027-01-15',
+      `/tasks?ids=${encodeURIComponent(routine.id)}`,
+    ]);
+    expect(report.summaries).toEqual([
+      {
+        taskId: routine.id,
+        title: '统计固定项',
+        dueDays: 1,
+        completedDays: 0,
+        missedDays: 1,
+        completionRate: 0,
+        todayStatus: 'pending',
+      },
+    ]);
+    expect(report.details[0]).toMatchObject({
+      date,
+      taskId: routine.id,
+      title: '统计固定项',
+      status: 'pending',
+      entryId: 'routine-entry-1',
+      completedAt: null,
+    });
+  });
+
+  it('窗口无 routine 条目时只发 day-plans 请求，不发 tasks?ids（TC-35）', async () => {
+    const paths: string[] = [];
+    const recorded: HttpRequest = async (path, init) => {
+      paths.push(path);
+      return server.request(path, init);
+    };
+    const container = await createContainer({ request: recorded });
+
+    const report = await container.stats.routineCheckins('2026-11-10', 7);
+
+    expect(paths).toEqual(['/day-plans?from=2026-11-04&to=2026-11-10']);
+    expect(report.summaries).toEqual([]);
+    expect(report.details).toEqual([]);
   });
 });

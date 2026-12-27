@@ -1,4 +1,10 @@
 import type { DayPlanRepository, SettingsRepository, TaskRepository } from '../ports/index.js';
+import {
+  parseRoutineCheckinWindowDays,
+  routineCheckinWindow,
+  summarizeRoutineCheckins,
+  type RoutineCheckinReport,
+} from '../rules/routineCheckins.js';
 import type { StaleGovernanceService } from './staleGovernanceService.js';
 
 export interface WeeklyCompletion {
@@ -57,6 +63,23 @@ export class StatsService {
       buckets.set(weekStart, bucket);
     }
     return [...buckets.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+  }
+
+  /** 固定项打卡汇总与逐日明细（只读）：窗口内 routine 条目按固定项与日期聚合。 */
+  async routineCheckins(today: string, windowDays: 7 | 30): Promise<RoutineCheckinReport> {
+    const days = parseRoutineCheckinWindowDays(windowDays);
+    const { from, to } = routineCheckinWindow(today, days);
+    const plans = await this.deps.dayPlans.listRange(from, to);
+    const taskIds = new Set<string>();
+    for (const plan of plans) {
+      for (const entry of plan.entries) {
+        if (entry.source === 'routine' && entry.date >= from && entry.date <= to) {
+          taskIds.add(entry.taskId);
+        }
+      }
+    }
+    const tasks = taskIds.size > 0 ? await this.deps.tasks.listByIds([...taskIds]) : [];
+    return summarizeRoutineCheckins(plans, tasks, today, days);
   }
 
   /** FR-81：库健康度，按滞留提醒阈值统计在库弹性任务的数量与占比。 */

@@ -2657,6 +2657,45 @@ select.input {
   white-space: nowrap;
 }
 
+/* ---------- 固定项打卡统计 ---------- */
+
+.routine-summary-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.routine-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: var(--type-body);
+  letter-spacing: 0.02em;
+}
+
+.routine-metrics strong {
+  margin: 0 2px;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: var(--type-card-title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.routine-detail-row {
+  flex-wrap: wrap;
+}
+
+.routine-detail-date,
+.routine-detail-time {
+  color: var(--muted);
+  font-size: var(--type-meta);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- 重复日程 ---------- */
 
 .repeat-row {
