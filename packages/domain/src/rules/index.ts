@@ -9,3 +9,4 @@ export * from './review.js';
 export * from './history.js';
 export * from './rhythm.js';
 export * from './schedule.js';
+export * from './routineCheckins.js';

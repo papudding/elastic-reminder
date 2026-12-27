@@ -47,6 +47,10 @@ export async function createFakeServer(): Promise<FakeServer> {
 
     if (segments[0] === 'tasks') {
       if (segments.length === 1 && method === 'GET') {
+        const ids = params.get('ids');
+        if (ids !== null) {
+          return (await tasks.listByIds(ids.split(',').filter((id) => id !== ''))) as never;
+        }
         const filter: TaskFilter = {};
         const status = params.get('status');
         if (status !== null && status !== '') {
