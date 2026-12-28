@@ -1,4 +1,4 @@
-import type { BusyBlock, TimeSlot } from '@elastic-reminder/domain';
+import type { BusyBlock, TimeSlot, TodayEntrySource } from '@elastic-reminder/domain';
 
 const toMin = (hhmm: string): number => {
   const [h, m] = hhmm.split(':').map(Number);
@@ -28,6 +28,30 @@ export function conflictIds(items: SlotHolder[], busyBlocks: BusyBlock[]): Set<s
     }
   }
   return result;
+}
+
+export interface ConflictCandidate {
+  /** TodayEntry.id，调用方保证唯一。 */
+  id: string;
+  /** TodayEntry.recommendedSlot；null 表示该条没有推荐时段。 */
+  slot: TimeSlot | null;
+  /** TodayEntry.source：'routine' 为固定项，双向排除；'draw' / 'manual' 为任务项。 */
+  source: TodayEntrySource;
+}
+
+/**
+ * 今日页冲突判定：只统计任务项（source 为 draw / manual）与忙碌时段、
+ * 以及任务项之间的重叠；固定项（routine）在比较前整体剔除，双向排除。
+ * 需要纯时段相交判定的通用场景请继续使用 conflictIds。
+ */
+export function todayConflictIds(
+  items: readonly ConflictCandidate[],
+  busyBlocks: BusyBlock[],
+): Set<string> {
+  const tasks: SlotHolder[] = items
+    .filter((item) => item.source === 'draw' || item.source === 'manual')
+    .map((item) => ({ id: item.id, slot: item.slot }));
+  return conflictIds(tasks, busyBlocks);
 }
 
 const DEFAULT_RANGE: TimeSlot = { start: '07:00', end: '22:00' };
