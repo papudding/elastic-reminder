@@ -463,6 +463,10 @@ select.input {
   transform: translateY(0.5px);
 }
 
+.btn.btn-haptic-pulse {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
 .btn:disabled {
   cursor: not-allowed;
   border-style: dashed;
