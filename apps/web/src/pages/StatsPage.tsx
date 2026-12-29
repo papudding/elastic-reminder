@@ -1,36 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PoolHealth, RoutineCheckinReport, TodayItem, WeeklyCompletion } from '@elastic-reminder/domain';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { PoolHealth, TodayItem, WeeklyCompletion } from '@elastic-reminder/domain';
 import { toUserMessage } from '@elastic-reminder/domain';
 import { barHeight } from '../app/barGeometry';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
 import { createLocalDateWatcher } from '../app/localDateWatcher';
-import {
-  shouldTriggerRoutineAutoRefresh,
-  shouldWriteBackRoutineRead,
-  type StatsTab,
-} from '../app/routineAutoRefresh';
-import {
-  ROUTINE_STATUS_LABELS,
-  ROUTINE_TODAY_STATUS_LABELS,
-  formatCheckinRate,
-  formatCheckinTime,
-} from '../app/routineCheckins';
+import type { StatsTab } from '../app/routineAutoRefresh';
+import { createRoutineCheckinsController } from '../app/routineCheckinsController';
 import { useRefresh, useRegisterRefresh, useTabLatestRead, useTabRead } from '../app/RefreshContext';
 import { PageColumns } from '../components/PageColumns';
 import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
+import { RoutineCheckinsPanel } from '../components/RoutineCheckinsPanel';
 
 const RANGES = [4, 8, 12];
 const ROUTINE_RANGES = [7, 30] as const;
 type RoutineRange = (typeof ROUTINE_RANGES)[number];
-
-interface RoutineReadDescriptor {
-  seq: number;
-  requestedDate: string;
-  requestedRange: RoutineRange;
-  startedOnRoutinesTab: boolean;
-}
 
 /** FR-80 / FR-81：按周完成量与库健康度；新增固定项打卡统计与逐日明细。 */
 export function StatsPage() {
@@ -54,17 +39,22 @@ export function StatsPage() {
   const [, setHasLoaded] = useState(false);
   const [checkedIn, setCheckedIn] = useState<TodayItem[]>([]);
   const descRef = useRef<HTMLParagraphElement | null>(null);
-  const routineAnchorRef = useRef<HTMLHeadingElement | null>(null);
 
-  const [routineRange, setRoutineRange] = useState<RoutineRange>(7);
-  const routineRangeRef = useRef<RoutineRange>(7);
-  const [routineReport, setRoutineReport] = useState<RoutineCheckinReport | null>(null);
-  const routineReportRef = useRef<RoutineCheckinReport | null>(null);
-  const [routineLoading, setRoutineLoading] = useState(false);
-  const [routineError, setRoutineError] = useState<string | null>(null);
-  const routineErrorRef = useRef<string | null>(null);
-  // 固定项读取的单调序号：进入/离开页签、切换范围、重读、自动刷新都自增，旧响应据此整次丢弃。
-  const routineSeqRef = useRef(0);
+  const [routineController] = useState(() =>
+    createRoutineCheckinsController({
+      readReport: (requestedDate, requestedRange) =>
+        container.stats.routineCheckins(requestedDate, requestedRange),
+      localDate: () => localDate(),
+      formatError: (reason) => toUserMessage(reason),
+      isVisible: () => typeof document !== 'undefined' && document.visibilityState === 'visible',
+      currentTab: () => tabRef.current,
+    }),
+  );
+  const routine = useSyncExternalStore(
+    routineController.subscribe,
+    routineController.getSnapshot,
+    routineController.getSnapshot,
+  );
 
   const runRead = useTabRead();
   const runLatestRead = useTabLatestRead();
@@ -109,118 +99,6 @@ export function StatsPage() {
     setRefreshError(null);
   }, [container, range]);
 
-  const applyRoutineReport = useCallback((report: RoutineCheckinReport | null): void => {
-    routineReportRef.current = report;
-    setRoutineReport(report);
-  }, []);
-
-  const applyRoutineError = useCallback((message: string | null): void => {
-    routineErrorRef.current = message;
-    setRoutineError(message);
-  }, []);
-
-  const readRoutines = useCallback(
-    async (read: RoutineReadDescriptor): Promise<void> => {
-      const { seq, requestedDate, requestedRange, startedOnRoutinesTab } = read;
-      try {
-        const report = await container.stats.routineCheckins(requestedDate, requestedRange);
-        if (
-          !shouldWriteBackRoutineRead({
-            seq,
-            latestSeq: routineSeqRef.current,
-            readDate: requestedDate,
-            currentDate: localDate(),
-            readRange: requestedRange,
-            currentRange: routineRangeRef.current,
-            startedOnRoutinesTab,
-            currentTab: tabRef.current,
-          })
-        ) {
-          return;
-        }
-        applyRoutineReport(report);
-        setRoutineLoading(false);
-        applyRoutineError(null);
-      } catch (reason: unknown) {
-        if (
-          !shouldWriteBackRoutineRead({
-            seq,
-            latestSeq: routineSeqRef.current,
-            readDate: requestedDate,
-            currentDate: localDate(),
-            readRange: requestedRange,
-            currentRange: routineRangeRef.current,
-            startedOnRoutinesTab,
-            currentTab: tabRef.current,
-          })
-        ) {
-          return;
-        }
-        setRoutineLoading(false);
-        applyRoutineError(toUserMessage(reason));
-      }
-    },
-    [applyRoutineError, applyRoutineReport, container],
-  );
-
-  const startRoutineRead = useCallback(
-    (requestedRange: RoutineRange, requestedDate: string = localDate()): Promise<void> => {
-      const seq = routineSeqRef.current + 1;
-      routineSeqRef.current = seq;
-      return readRoutines({
-        seq,
-        requestedDate,
-        requestedRange,
-        startedOnRoutinesTab: tabRef.current === 'routines',
-      });
-    },
-    [readRoutines],
-  );
-
-  const beginRoutineRead = useCallback(
-    (nextRange: RoutineRange): void => {
-      routineRangeRef.current = nextRange;
-      setRoutineRange(nextRange);
-      applyRoutineReport(null);
-      applyRoutineError(null);
-      setRoutineLoading(true);
-      void startRoutineRead(nextRange);
-    },
-    [applyRoutineError, applyRoutineReport, startRoutineRead],
-  );
-
-  const rereadRoutines = useCallback((): Promise<void> => {
-    const requestedRange = routineRangeRef.current;
-    // 写后重读/刷新保留已展示内容与错误条；只有既无内容也无错误时才显示加载占位。
-    if (routineReportRef.current === null && routineErrorRef.current === null) {
-      setRoutineLoading(true);
-    }
-    return startRoutineRead(requestedRange);
-  }, [startRoutineRead]);
-
-  const triggerAutoRefresh = useCallback(
-    (currentDate: string): void => {
-      const visible = typeof document !== 'undefined' && document.visibilityState === 'visible';
-      if (
-        !shouldTriggerRoutineAutoRefresh({
-          currentDate,
-          reportToday: routineReportRef.current?.today ?? null,
-          tab: tabRef.current,
-          visible,
-        })
-      ) {
-        return;
-      }
-      // 已有报告或错误条时保留现状，不显示加载占位；仅在全新首读时置加载。
-      if (routineReportRef.current === null && routineErrorRef.current === null) {
-        setRoutineLoading(true);
-      }
-      // 自动刷新直接发起新读取并同步自增序号：不经过会跳过的 runRead / runLatestRead。
-      void startRoutineRead(routineRangeRef.current, currentDate);
-    },
-    [startRoutineRead],
-  );
-
   const selectTab = useCallback(
     (next: StatsTab): void => {
       const previous = tabRef.current;
@@ -230,27 +108,21 @@ export function StatsPage() {
       tabRef.current = next;
       setTabState(next);
       if (next === 'routines') {
-        beginRoutineRead(7);
+        routineController.begin(7);
         return;
       }
       if (previous === 'routines') {
-        routineSeqRef.current += 1;
-        applyRoutineReport(null);
-        applyRoutineError(null);
-        setRoutineLoading(false);
+        routineController.leave();
       }
     },
-    [applyRoutineError, applyRoutineReport, beginRoutineRead],
+    [routineController],
   );
 
   const selectRoutineRange = useCallback(
     (next: RoutineRange): void => {
-      if (tabRef.current !== 'routines' || routineRangeRef.current === next) {
-        return;
-      }
-      beginRoutineRead(next);
+      routineController.selectRange(next);
     },
-    [beginRoutineRead],
+    [routineController],
   );
 
   // 只在固定项打卡页签选中时观察本地日期变化与可见性恢复；离开页签或卸载即停止。
@@ -275,18 +147,18 @@ export function StatsPage() {
         },
       },
       {
-        onDateChange: (nextDate) => triggerAutoRefresh(nextDate),
-        onVisible: (currentDate) => triggerAutoRefresh(currentDate),
+        onDateChange: (nextDate) => routineController.triggerAutoRefresh(nextDate),
+        onVisible: (currentDate) => routineController.triggerAutoRefresh(currentDate),
       },
     );
     watcher.start();
     return () => watcher.stop();
-  }, [tab, triggerAutoRefresh]);
+  }, [tab, routineController]);
 
   // 对话后自动补读：锁占用时按 R-12 跳过本轮。
   useRefreshOnChat(() => {
     if (tabRef.current === 'routines') {
-      void runRead(() => rereadRoutines());
+      void runRead(() => routineController.reread());
       return;
     }
     void runRead(readStats).catch((reason) => handleReadError(range, reason));
@@ -305,15 +177,15 @@ export function StatsPage() {
     }
     versionRef.current = version;
     if (tabRef.current === 'routines') {
-      void runRead(() => rereadRoutines());
+      void runRead(() => routineController.reread());
       return;
     }
     void runRead(readStats).catch((reason) => handleReadError(range, reason));
-  }, [version, runRead, readStats, range, handleReadError, rereadRoutines]);
+  }, [version, runRead, readStats, range, handleReadError, routineController]);
 
   useRegisterRefresh(async () => {
     if (tabRef.current === 'routines') {
-      await rereadRoutines();
+      await routineController.reread();
       return;
     }
     const startedRange = range;
@@ -387,64 +259,19 @@ export function StatsPage() {
               <button
                 key={option}
                 type="button"
-                className={routineRange === option ? 'chip chip-on' : 'chip'}
+                className={routine.range === option ? 'chip chip-on' : 'chip'}
                 onClick={() => selectRoutineRange(option)}
               >
                 近 {option} 天
               </button>
             ))}
           </div>
-          <h3 className="section-title" ref={routineAnchorRef}>固定项打卡</h3>
-          <RefreshErrorNotice message={routineError} afterRef={routineAnchorRef} />
-          {routineLoading && routineReport === null ? (
-            <>
-              <p className="sr-only">正在读取固定项打卡记录…</p>
-              <div className="today-skeleton" aria-hidden="true">
-                {[0, 1, 2].map((index) => (
-                  <div key={index} className="card skeleton-card">
-                    <div className="skeleton-block skeleton-line" />
-                    <div className="skeleton-block skeleton-line skeleton-line-short" />
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : routineReport === null ? null : routineReport.summaries.length === 0 ? (
-            <div className="empty-state">近 {routineRange} 天没有固定项打卡记录</div>
-          ) : (
-            <>
-              <h3 className="section-title">固定项汇总</h3>
-              <ul className="routine-summary-list">
-                {routineReport.summaries.map((summary) => (
-                  <li key={summary.taskId} className="card">
-                    <div className="card-head card-head-static">
-                      <span className="muted">今日状态</span>
-                      <span className="badge">{ROUTINE_TODAY_STATUS_LABELS[summary.todayStatus]}</span>
-                      <span className="muted">打卡率 {formatCheckinRate(summary.completionRate)}</span>
-                    </div>
-                    <h4 className="card-title">{summary.title}</h4>
-                    <p className="routine-metrics">
-                      <span>应打卡 <strong>{summary.dueDays}</strong> 天</span>
-                      <span>已打卡 <strong>{summary.completedDays}</strong> 天</span>
-                      <span>未打卡 <strong>{summary.missedDays}</strong> 天</span>
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              <h3 className="section-title">逐日明细</h3>
-              <ul className="undo-list">
-                {routineReport.details.map((detail) => (
-                  <li key={`${detail.taskId}:${detail.date}`} className="undo-row routine-detail-row">
-                    <span className="routine-detail-date">{detail.date}</span>
-                    <span className="undo-title">{detail.title}</span>
-                    <span className="badge">{ROUTINE_STATUS_LABELS[detail.status]}</span>
-                    {detail.status === 'completed' && detail.completedAt !== null && (
-                      <span className="routine-detail-time">{formatCheckinTime(detail.completedAt)}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          <RoutineCheckinsPanel
+            range={routine.range}
+            report={routine.report}
+            loading={routine.loading}
+            error={routine.error}
+          />
         </>
       )}
 
