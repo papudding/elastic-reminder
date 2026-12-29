@@ -5,6 +5,12 @@ import { barHeight } from '../app/barGeometry';
 import { useContainer } from '../app/ContainerContext';
 import { useRefreshOnChat } from '../app/useRefreshOnChat';
 import { localDate } from '../app/format';
+import { createLocalDateWatcher } from '../app/localDateWatcher';
+import {
+  shouldTriggerRoutineAutoRefresh,
+  shouldWriteBackRoutineRead,
+  type StatsTab,
+} from '../app/routineAutoRefresh';
 import {
   ROUTINE_STATUS_LABELS,
   ROUTINE_TODAY_STATUS_LABELS,
@@ -18,7 +24,13 @@ import { RefreshErrorNotice } from '../components/RefreshErrorNotice';
 const RANGES = [4, 8, 12];
 const ROUTINE_RANGES = [7, 30] as const;
 type RoutineRange = (typeof ROUTINE_RANGES)[number];
-type StatsTab = 'stats' | 'today' | 'routines';
+
+interface RoutineReadDescriptor {
+  seq: number;
+  requestedDate: string;
+  requestedRange: RoutineRange;
+  startedOnRoutinesTab: boolean;
+}
 
 /** FR-80 / FR-81：按周完成量与库健康度；新增固定项打卡统计与逐日明细。 */
 export function StatsPage() {
@@ -47,9 +59,11 @@ export function StatsPage() {
   const [routineRange, setRoutineRange] = useState<RoutineRange>(7);
   const routineRangeRef = useRef<RoutineRange>(7);
   const [routineReport, setRoutineReport] = useState<RoutineCheckinReport | null>(null);
+  const routineReportRef = useRef<RoutineCheckinReport | null>(null);
   const [routineLoading, setRoutineLoading] = useState(false);
   const [routineError, setRoutineError] = useState<string | null>(null);
-  // 固定项读取的单调序号：进入/离开页签、切换范围、重读都自增，旧响应据此整次丢弃。
+  const routineErrorRef = useRef<string | null>(null);
+  // 固定项读取的单调序号：进入/离开页签、切换范围、重读、自动刷新都自增，旧响应据此整次丢弃。
   const routineSeqRef = useRef(0);
 
   const runRead = useTabRead();
@@ -95,59 +109,117 @@ export function StatsPage() {
     setRefreshError(null);
   }, [container, range]);
 
+  const applyRoutineReport = useCallback((report: RoutineCheckinReport | null): void => {
+    routineReportRef.current = report;
+    setRoutineReport(report);
+  }, []);
+
+  const applyRoutineError = useCallback((message: string | null): void => {
+    routineErrorRef.current = message;
+    setRoutineError(message);
+  }, []);
+
   const readRoutines = useCallback(
-    async (requestedRange: RoutineRange, seq: number): Promise<void> => {
+    async (read: RoutineReadDescriptor): Promise<void> => {
+      const { seq, requestedDate, requestedRange, startedOnRoutinesTab } = read;
       try {
-        const report = await container.stats.routineCheckins(localDate(), requestedRange);
+        const report = await container.stats.routineCheckins(requestedDate, requestedRange);
         if (
-          tabRef.current !== 'routines' ||
-          routineSeqRef.current !== seq ||
-          routineRangeRef.current !== requestedRange
+          !shouldWriteBackRoutineRead({
+            seq,
+            latestSeq: routineSeqRef.current,
+            readDate: requestedDate,
+            currentDate: localDate(),
+            readRange: requestedRange,
+            currentRange: routineRangeRef.current,
+            startedOnRoutinesTab,
+            currentTab: tabRef.current,
+          })
         ) {
           return;
         }
-        setRoutineReport(report);
+        applyRoutineReport(report);
         setRoutineLoading(false);
-        setRoutineError(null);
+        applyRoutineError(null);
       } catch (reason: unknown) {
         if (
-          tabRef.current !== 'routines' ||
-          routineSeqRef.current !== seq ||
-          routineRangeRef.current !== requestedRange
+          !shouldWriteBackRoutineRead({
+            seq,
+            latestSeq: routineSeqRef.current,
+            readDate: requestedDate,
+            currentDate: localDate(),
+            readRange: requestedRange,
+            currentRange: routineRangeRef.current,
+            startedOnRoutinesTab,
+            currentTab: tabRef.current,
+          })
         ) {
           return;
         }
         setRoutineLoading(false);
-        setRoutineError(toUserMessage(reason));
+        applyRoutineError(toUserMessage(reason));
       }
     },
-    [container],
+    [applyRoutineError, applyRoutineReport, container],
   );
 
-  const beginRoutineRead = useCallback(
-    (nextRange: RoutineRange): void => {
+  const startRoutineRead = useCallback(
+    (requestedRange: RoutineRange, requestedDate: string = localDate()): Promise<void> => {
       const seq = routineSeqRef.current + 1;
       routineSeqRef.current = seq;
-      routineRangeRef.current = nextRange;
-      setRoutineRange(nextRange);
-      setRoutineReport(null);
-      setRoutineError(null);
-      setRoutineLoading(true);
-      void readRoutines(nextRange, seq);
+      return readRoutines({
+        seq,
+        requestedDate,
+        requestedRange,
+        startedOnRoutinesTab: tabRef.current === 'routines',
+      });
     },
     [readRoutines],
   );
 
+  const beginRoutineRead = useCallback(
+    (nextRange: RoutineRange): void => {
+      routineRangeRef.current = nextRange;
+      setRoutineRange(nextRange);
+      applyRoutineReport(null);
+      applyRoutineError(null);
+      setRoutineLoading(true);
+      void startRoutineRead(nextRange);
+    },
+    [applyRoutineError, applyRoutineReport, startRoutineRead],
+  );
+
   const rereadRoutines = useCallback((): Promise<void> => {
-    const seq = routineSeqRef.current + 1;
-    routineSeqRef.current = seq;
     const requestedRange = routineRangeRef.current;
     // 写后重读/刷新保留已展示内容与错误条；只有既无内容也无错误时才显示加载占位。
-    if (routineReport === null && routineError === null) {
+    if (routineReportRef.current === null && routineErrorRef.current === null) {
       setRoutineLoading(true);
     }
-    return readRoutines(requestedRange, seq);
-  }, [readRoutines, routineReport, routineError]);
+    return startRoutineRead(requestedRange);
+  }, [startRoutineRead]);
+
+  const triggerAutoRefresh = useCallback(
+    (currentDate: string): void => {
+      const visible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+      if (
+        !shouldTriggerRoutineAutoRefresh({
+          currentDate,
+          reportToday: routineReportRef.current?.today ?? null,
+          tab: tabRef.current,
+          visible,
+        })
+      ) {
+        return;
+      }
+      // 已有报告或错误条时保留现状，不显示加载占位；仅在全新首读时置加载。
+      if (routineReportRef.current === null && routineErrorRef.current === null) {
+        setRoutineLoading(true);
+      }
+      // 自动刷新直接发起新读取并同步自增序号：不经过会跳过的 runRead / runLatestRead。
+      void startRoutineRead(routineRangeRef.current, currentDate);
+    },
+    [startRoutineRead],
+  );
 
   const selectTab = useCallback(
     (next: StatsTab): void => {
@@ -163,12 +235,12 @@ export function StatsPage() {
       }
       if (previous === 'routines') {
         routineSeqRef.current += 1;
-        setRoutineReport(null);
-        setRoutineError(null);
+        applyRoutineReport(null);
+        applyRoutineError(null);
         setRoutineLoading(false);
       }
     },
-    [beginRoutineRead],
+    [applyRoutineError, applyRoutineReport, beginRoutineRead],
   );
 
   const selectRoutineRange = useCallback(
@@ -180,6 +252,36 @@ export function StatsPage() {
     },
     [beginRoutineRead],
   );
+
+  // 只在固定项打卡页签选中时观察本地日期变化与可见性恢复；离开页签或卸载即停止。
+  useEffect(() => {
+    if (tab !== 'routines') {
+      return;
+    }
+    const watcher = createLocalDateWatcher(
+      {
+        now: () => new Date(),
+        localDateOf: localDate,
+        isVisible: () => typeof document !== 'undefined' && document.visibilityState === 'visible',
+        setTimer: (callback, delayMs) => window.setTimeout(callback, delayMs),
+        clearTimer: (id) => window.clearTimeout(id),
+        onVisibilityChange: (listener) => {
+          document.addEventListener('visibilitychange', listener);
+          return () => document.removeEventListener('visibilitychange', listener);
+        },
+        onFocus: (listener) => {
+          window.addEventListener('focus', listener);
+          return () => window.removeEventListener('focus', listener);
+        },
+      },
+      {
+        onDateChange: (nextDate) => triggerAutoRefresh(nextDate),
+        onVisible: (currentDate) => triggerAutoRefresh(currentDate),
+      },
+    );
+    watcher.start();
+    return () => watcher.stop();
+  }, [tab, triggerAutoRefresh]);
 
   // 对话后自动补读：锁占用时按 R-12 跳过本轮。
   useRefreshOnChat(() => {
