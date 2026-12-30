@@ -21,7 +21,7 @@ import { pickReplacement } from '../app/quickSwap';
 import type { AckInfo } from '../data/ackClient';
 import { useRefresh, useRegisterRefresh, useTabRead } from '../app/RefreshContext';
 import { groupChildren } from '../app/tasks';
-import { conflictIds, nextFreeStart } from '../app/conflicts';
+import { nextFreeStart, todayConflictIds } from '../app/conflicts';
 import { useDialogA11y } from '../app/useDialogA11y';
 import { useHapticFeedback } from '../app/useHapticFeedback';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -531,13 +531,17 @@ export function TodayPage() {
     </button>
   );
 
-  // 冲突：与忙碌时段或其它条目（含另一个约期）重叠就算。
+  // 冲突：仅任务项参与冲突判定，固定项（routine）双向排除。
   const busyBlocks = context?.busyBlocks ?? [];
   // 午休是设置里的隐形忙碌时段：冲突判断、时间线和「挪到空闲」都要绕开。
   const scheduleBusy =
     scheduling === null ? busyBlocks : withLunchBreak(busyBlocks, scheduling);
-  const conflictSet = conflictIds(
-    items.map((item) => ({ id: item.entry.id, slot: item.entry.recommendedSlot })),
+  const conflictSet = todayConflictIds(
+    items.map((item) => ({
+      id: item.entry.id,
+      slot: item.entry.recommendedSlot,
+      source: item.entry.source,
+    })),
     scheduleBusy,
   );
   // 已结束的忙碌时段只从列表里收起来；冲突判断和时间线仍用完整的 busyBlocks。
