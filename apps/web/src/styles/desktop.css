@@ -7,6 +7,11 @@
   --desktop-rail: 336px;
   --refresh-desktop-height: 38px;
   --refresh-desktop-gap: 12px;
+  /* 任务库桌面端「记一条」表单布局 */
+  --desktop-form-max: 756px;
+  --desktop-form-control: 36px;
+  --desktop-form-column-gap: 16px;
+  --desktop-form-row-gap: 4px;
 }
 
 /* 手机端保持原样；桌面侧栏不占位置 */
@@ -578,5 +583,92 @@
   /* 固定项搜索无结果 / 空调度时，空的 routine-grid 不留下 12px 空带。 */
   .routine-grid:empty {
     display: none;
+  }
+}
+
+/* ===== 任务库桌面端「记一条」表单：受限宽度 + 两列网格 ===== */
+
+@media (min-width: 1024px) {
+  .add-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--desktop-form-column-gap);
+    row-gap: var(--desktop-form-row-gap);
+    align-items: start;
+    width: 100%;
+    max-width: var(--desktop-form-max);
+    margin-top: 8px;
+    padding-block: 8px;
+  }
+
+  .add-form > * {
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* 标题、标签占整行；其余按 DOM 顺序自动落到两列（轻重|备注、链接|截止日、预估分钟|操作区）。 */
+  .add-form > .input,
+  .add-form > div.field {
+    grid-column: 1 / -1;
+  }
+
+  /* 抵消 global.css 的 .add-form .field:last-of-type 2px 下边距（权重同为 (0,3,0)，desktop.css 后加载生效）。 */
+  .add-form > .field:last-of-type {
+    margin-bottom: 0;
+  }
+
+  .add-form .field {
+    gap: 4px;
+  }
+
+  /* 桌面字段标签统一行高（12px × 1.3 = 15.6px）；「轻重」标签与字段标签同字号。 */
+  .add-form .field > span,
+  .add-form > .row > .muted {
+    line-height: 1.3;
+  }
+
+  .add-form > .row > .muted {
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  /* 轻重：标签在上、下拉在下，与同行「备注」顶对齐。 */
+  .add-form > .row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .add-form > .row > .input {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  /* 截止日：日期 + 时间并排且同高，去掉内层 .row 手机版的上下外边距。 */
+  .add-form .field > .row {
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+
+  /* 控件统一 36px 高（16px×1.55 + 4px×2 + 2px 边框 = 34.8 ≤ 36，min-height 生效）。 */
+  .add-form .input {
+    min-height: var(--desktop-form-control);
+    padding-block: 4px;
+  }
+
+  /* 标签编辑器 36px = tag-input 30px + 上下内边距 4px + 边框 2px；标签芯片 28px 不变。 */
+  .add-form .tag-editor {
+    min-height: var(--desktop-form-control);
+    padding: 2px 8px;
+  }
+
+  /* 操作区并入第 5 行右列：去掉整行虚线与上下外边距，右对齐、底对齐预估分钟输入框。 */
+  .add-form > .card-actions {
+    align-self: end;
+    justify-content: flex-end;
+    margin: 0;
+    padding-top: 0;
+    border-top: none;
   }
 }
